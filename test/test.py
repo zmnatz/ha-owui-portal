@@ -1,0 +1,149 @@
+"""Build the app and run it as the Supervisor does. Needs Docker."""
+
+import json
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).parent.parent
+NAME = "portal-app-test"
+IMAGE = f"{NAME}:latest"
+INTEGRATION = "/private/homeassistant/custom_components/openwebui_portal"
+
+
+def docker(*args, check=True):
+    result = subprocess.run(["docker", *args], capture_output=True, text=True)
+    if check and result.returncode:
+        sys.exit(f"docker {' '.join(args)}\n{result.stdout}{result.stderr}")
+    return result.stdout.strip()
+
+
+def clean():
+    docker("rm", "-f", NAME, f"{NAME}-supervisor", check=False)
+    docker("volume", "rm", "-f", f"{NAME}-data", f"{NAME}-config", check=False)
+    docker("network", "rm", NAME, check=False)
+
+
+def options(**values):
+    """Write the app's options, as root on its volume."""
+    docker(
+        *("run", "--rm", "--user", "0", "-v", f"{NAME}-data:/data", IMAGE, "sh", "-c"),
+        f"echo '{json.dumps(values)}' > /data/options.json",
+    )
+
+
+def start():
+    docker("rm", "-f", NAME, check=False)
+    docker(
+        *("run", "-d", "--init", "--name", NAME, "--hostname", "abc-portal"),
+        *("--network", NAME, "-e", "SUPERVISOR_TOKEN=supervisor-token"),
+        *("-p", "127.0.0.1::8000", "-v", f"{NAME}-data:/data"),
+        *("-v", f"{NAME}-config:/private/homeassistant", IMAGE),
+    )
+    port = docker("port", NAME, "8000").split(":")[-1]
+    return f"http://127.0.0.1:{port}"
+
+
+def sent():
+    return [json.loads(line) for line in docker("logs", f"{NAME}-supervisor").splitlines()]
+
+
+def wait(check, what, seconds=30):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if result := check():
+            return result
+        time.sleep(0.3)
+    sys.exit(f"Timed out: {what}\n{docker('logs', NAME)}")
+
+
+def viewers(url, key):
+    request = urllib.request.Request(f"{url}/admin/viewers", headers={"X-API-Key": key})
+    try:
+        with urllib.request.urlopen(request, timeout=5) as response:
+            return response.status
+    except urllib.error.HTTPError as err:
+        return err.code
+
+
+def sh(command, user="0"):
+    return docker("exec", "-u", user, NAME, "sh", "-c", command, check=False)
+
+
+def main():
+    clean()
+    docker("build", "-q", "-t", IMAGE, str(ROOT / "portal"))
+    docker("network", "create", NAME)
+    docker(
+        *("run", "-d", "--user", "0", "--name", f"{NAME}-supervisor", "--network", NAME),
+        *("--network-alias", "supervisor", "-v", f"{ROOT / 'test'}:/test:ro"),
+        *(IMAGE, "python", "/test/supervisor.py"),
+    )
+
+    # The first start installs, announces Portal, and asks for a restart.
+    options(install_integration=True)
+    url = start()
+    first, second = wait(lambda: len(sent()) >= 2 and sent(), "first messages")
+    assert first["path"] == "/discovery" and first["ok"], first
+    assert first["body"]["service"] == "openwebui_portal"
+    config = first["body"]["config"]
+    assert (config["host"], config["port"]) == ("abc-portal", 8000), config
+    key = config["api_key"]
+    assert second["path"].endswith("persistent_notification/create") and second["ok"], second
+    assert viewers(url, key) == 200 and viewers(url, "wrong") == 401
+    assert json.loads(sh(f"cat {INTEGRATION}/manifest.json"))["domain"] == "openwebui_portal"
+    assert key not in docker("logs", NAME)
+
+    # What Portal, which the network can reach, may touch.
+    found = sh(
+        "for p in /proc/[0-9]*; do grep -qa '[o]portal' $p/cmdline"
+        " && echo $(stat -c %u $p) ${p#/proc/}; done"
+    )
+    processes = [line.split() for line in found.splitlines()]
+    assert processes and {owner for owner, _ in processes} == {"10001"}, found
+    portal = processes[0][1]
+    environment = sh(f"tr '\\0' '\\n' < /proc/{portal}/environ", user="10001")
+    assert "PORTAL_DATA" in environment and "SUPERVISOR" not in environment
+    for path in ("/private", "/private/homeassistant", "/data/admin_key", "/proc/1/environ"):
+        assert not sh(f"head -c 9 {path}/* {path} 2>/dev/null", user="10001"), path
+
+    # It stops quickly, and a restart changes nothing.
+    began = time.monotonic()
+    docker("stop", "-t", "20", NAME)
+    assert time.monotonic() - began < 8, "slow to stop"
+    assert docker("inspect", "-f", "{{.State.ExitCode}}", NAME) == "0"
+    url = start()
+    third = wait(lambda: len(sent()) >= 3 and sent()[2], "second announcement")
+    assert third["body"] == first["body"]
+    time.sleep(2)
+    assert len(sent()) == 3, "asked for a restart again"
+
+    # An outdated copy of its own is updated.
+    sh(
+        f"cd {INTEGRATION} && echo '# old' >> const.py && python -I -c \"import sys;"
+        "sys.path.insert(0,'/private'); import run; from pathlib import Path;"
+        "p=Path('.'); (p/run.MARKER).write_text(run.digest(p))\""
+    )
+    start()
+    wait(lambda: len(sent()) >= 5, "update")
+    assert "# old" not in sh(f"cat {INTEGRATION}/const.py")
+
+    # Someone else's copy is not. The user's own key replaces the generated one.
+    sh(f"echo '# mine' >> {INTEGRATION}/const.py")
+    options(install_integration=True, admin_api_key="my-own-key")
+    url = start()
+    last = wait(lambda: len(sent()) >= 6 and sent()[5], "own key")
+    assert last["body"]["config"]["api_key"] == "my-own-key"
+    assert viewers(url, "my-own-key") == 200 and viewers(url, key) == 401
+    assert "# mine" in sh(f"cat {INTEGRATION}/const.py")
+    print("ok")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    finally:
+        clean()
