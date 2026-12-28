@@ -19,6 +19,7 @@ from homeassistant.helpers.llm import (
 )
 
 from . import PortalConfigEntry, PortalData, pages
+from .api import Viewer
 from .const import DOMAIN, MESSAGE_SECONDS
 from .dashboards import Dashboard
 from .screens import area_name, find_entities, find_viewer, viewer_place
@@ -76,12 +77,29 @@ class PortalTool(Tool):
         # Find the screen first, so that a wrong name saves nothing.
         viewer = find_viewer(hass, self.coordinator, args.get("screen"), context.device_id)
         replaced = await self.manager.async_save(dashboard, [viewer.id])
-        return {
+        return await self._async_shown(dashboard, viewer) | {"replaced_existing": replaced}
+
+    async def _async_responds(self, viewer: Viewer) -> bool:
+        """Check that a screen is really there, and update its sensor if not."""
+        if await self.manager.client.async_responds(viewer.id):
+            return True
+        await self.coordinator.async_request_refresh()
+        return False
+
+    async def _async_shown(self, dashboard: Dashboard, viewer: Viewer) -> dict[str, Any]:
+        """Describe what happened, without claiming more than the screen confirmed."""
+        result: dict[str, Any] = {
             "dashboard": dashboard.name,
             "screen": viewer_place(self.coordinator, viewer)[0],
-            "screen_connected": viewer.connected,
-            "replaced_existing": replaced,
+            "shown": await self._async_responds(viewer),
         }
+        if not result["shown"]:
+            result["problem"] = (
+                "The screen did not respond, so it is probably off or offline. Tell the "
+                "user. The dashboard is saved, and appears when the screen is back. "
+                "Trying again now does not help."
+            )
+        return result
 
 
 class ListScreensTool(PortalTool):
@@ -227,11 +245,7 @@ class ShowDashboardTool(PortalTool):
         dashboard = self._dashboard(args["name"])
         viewer = find_viewer(hass, self.coordinator, args.get("screen"), context.device_id)
         await self.manager.async_show(viewer.id, dashboard.name)
-        return {
-            "dashboard": dashboard.name,
-            "screen": viewer_place(self.coordinator, viewer)[0],
-            "screen_connected": viewer.connected,
-        }
+        return await self._async_shown(dashboard, viewer)
 
 
 class ClearScreenTool(PortalTool):
@@ -271,12 +285,18 @@ class ShowMessageTool(PortalTool):
         self, hass: HomeAssistant, args: dict[str, Any], context: LLMContext
     ) -> dict[str, Any]:
         viewer = find_viewer(hass, self.coordinator, args.get("screen"), context.device_id)
+        screen = viewer_place(self.coordinator, viewer)[0]
+        if not await self._async_responds(viewer):
+            raise HomeAssistantError(
+                f"{screen} did not respond, so it is probably off or offline. "
+                "The message was not shown."
+            )
         await self.manager.client.async_overlay(
             viewer.id,
             pages.message_overlay(args["message"]),
             args.get("seconds", MESSAGE_SECONDS),
         )
-        return {"shown_on": viewer_place(self.coordinator, viewer)[0]}
+        return {"shown_on": screen}
 
 
 TOOLS: tuple[type[PortalTool], ...] = (

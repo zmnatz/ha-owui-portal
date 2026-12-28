@@ -117,6 +117,7 @@ With `html`, `make_dashboard` shows your own page. `<span data-entity="lock.fron
 
 - Pages only show things; nothing on them can be tapped yet.
 - The weather tile shows current conditions, not the forecast.
+- Portal can list a tablet as connected for a while after it drops off the network, and so can its connection sensor. When an assistant shows something, the integration checks that the screen responds.
 - Portal is an alpha project, so an update there can break this.
 
 ## Test
