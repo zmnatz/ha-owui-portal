@@ -20,6 +20,10 @@ If you already connected the integration to another Portal server, the app leave
 - **Admin key:** only needed to open Portal's own page at `/admin`. Set your own and sign in there with it. Home Assistant learns the new key by itself.
 - **Trusted proxies:** if screens open Portal through a reverse proxy with HTTPS, enter the proxy's address. Otherwise pairing is blocked.
 
+## MCP
+
+Other AI apps can use Portal at your Home Assistant address, followed by `/api/openwebui_portal/mcp`, with your Home Assistant login. Portal needs no hostname of its own for this. See [the guide](https://github.com/zmnatz/ha-owui-portal#mcp).
+
 ## Good to know
 
 - Anyone on your network can open Portal and ask to be added, but sees nothing until you approve the code.
