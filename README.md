@@ -24,6 +24,23 @@ A Home Assistant custom integration that puts live dashboards on [Portal](https:
 
 ## Install
 
+There are two ways:
+
+- **[With the app](#install-everything-with-the-app)**, if you don't have Portal yet and run Home Assistant OS. It installs Portal and this integration, and connects them without an API key.
+- **The integration only**, below, if Portal already runs somewhere.
+
+### Install everything with the app
+
+[![Add the app repository to your Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fzmnatz%2Fha-owui-portal%23app)
+
+1. Select the button. By hand, add the repository `https://github.com/zmnatz/ha-owui-portal#app`, including `#app`, in the app store.
+2. Install **Open WebUI Portal** and start it. The first install can take a few minutes.
+3. Restart Home Assistant when it asks.
+4. In **Settings** > **Devices & services**, **Portal app** is discovered. Select **Add**.
+5. [Add your screens](#add-screens), then continue from [step 4](#4-let-your-assistant-use-it).
+
+### Install the integration only
+
 You need:
 
 - Home Assistant 2026.10 or later. The Marketplace is built in from 2026.11; on 2026.10, [use HACS](#home-assistant-202610-hacs).
@@ -48,7 +65,10 @@ You must be a Home Assistant administrator, with a GitHub account.
 
 ### 2. Create a Portal key
 
-In Portal's Admin (`/admin`) > **API Keys**, create a key named `Home Assistant` and select the viewers it may use.
+Choose one:
+
+- **Portal's admin key.** New screens are discovered in Home Assistant, and you add them there. It can manage all of Portal.
+- **A limited key.** In Portal's Admin (`/admin`) > **API Keys**, create a key named `Home Assistant` and select the viewers it may use. You then approve new screens in Portal, and add them to the key.
 
 ### 3. Set up the integration
 
@@ -85,9 +105,11 @@ Copy `custom_components/openwebui_portal` to `/config/custom_components/` and re
 - **Update:** updates appear in **Settings** > **Updates**. Restart Home Assistant afterwards.
 - **Remove:** open the repository in the Marketplace, then select the three-dot menu > **Uninstall**.
 
-### Which viewers it sees
+### Add screens
 
-A key for selected viewers sees only those, so add a newly paired viewer to the key in Admin. With the admin key new viewers appear on their own, but that key can manage all of Portal.
+Open Portal on the screen. It shows a code. Within about 15 seconds the screen is discovered in **Settings** > **Devices & services**. Select **Add**, check that the code is the same, and choose a name and area.
+
+This needs Portal's admin key, which the app sets up for you. To change the key later, open the integration's three-dot menu > **Reconfigure**.
 
 ## Ask for
 
@@ -112,6 +134,20 @@ data:
 ```
 
 With `html`, `make_dashboard` shows your own page. `<span data-entity="lock.front"></span>` becomes that entity's live state, and `data-attribute` picks an attribute.
+
+## MCP
+
+Other AI apps can use Portal through Home Assistant. Portal needs no hostname or key of its own for this:
+
+- **Address:** your Home Assistant address, followed by `/api/openwebui_portal/mcp`
+- **Type:** Streamable HTTP
+- **Sign-in:** OAuth, with a Home Assistant administrator's login. This needs Home Assistant 2026.12 and an app that supports OAuth with client ID metadata documents.
+
+If the app can't sign in that way, give it a long-lived access token as the bearer token. Create one in your Home Assistant profile > **Security**.
+
+It offers everything the integration's own Portal key allows. Either way of signing in also gives access to Home Assistant itself, so only connect apps you trust. An app that runs in the cloud can only connect if your Home Assistant is reachable from the internet.
+
+This is not an ingress address. Ingress only accepts a browser session from Home Assistant's own pages, which MCP apps don't have.
 
 ## Limits
 

@@ -16,6 +16,7 @@ from .api import PortalClient
 from .const import DOMAIN
 from .coordinator import PortalCoordinator
 from .dashboards import DashboardManager
+from .mcp import PortalMcpView
 from .services import async_setup_services
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.NOTIFY, Platform.SENSOR]
@@ -34,8 +35,9 @@ type PortalConfigEntry = ConfigEntry[PortalData]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the actions."""
+    """Register the actions and the MCP address."""
     async_setup_services(hass)
+    hass.http.register_view(PortalMcpView())
     return True
 
 
@@ -45,6 +47,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: PortalConfigEntry) -> bo
         async_get_clientsession(hass), entry.data[CONF_URL], entry.data[CONF_API_KEY]
     )
     coordinator = PortalCoordinator(hass, entry, client)
+    entry.async_on_unload(coordinator.async_withdraw_all)
     await coordinator.async_config_entry_first_refresh()
     manager = DashboardManager(hass, coordinator)
     await manager.async_start()

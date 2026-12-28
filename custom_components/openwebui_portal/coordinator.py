@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import SOURCE_INTEGRATION_DISCOVERY, ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import discovery_flow
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import PortalAuthError, PortalClient, PortalError, Viewer
+from .api import PendingScreen, PortalAuthError, PortalClient, PortalError, Viewer
 from .const import DOMAIN, LOGGER, POLL_INTERVAL
 
 
@@ -29,6 +30,8 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
             update_interval=POLL_INTERVAL,
         )
         self.client = client
+        # Screens that Home Assistant offers to add.
+        self._offered: set[str] = set()
 
     @callback
     def device(self, viewer_id: str) -> dr.DeviceEntry | None:
@@ -53,15 +56,17 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
     async def _async_update_data(self) -> dict[str, Viewer]:
         """Fetch the viewers."""
         try:
-            viewers, complete = await self.client.async_viewers()
+            listing = await self.client.async_viewers()
         except PortalAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except PortalError as err:
             raise UpdateFailed(str(err)) from err
 
+        self._offer(listing.pending)
+        viewers = listing.viewers
         registry = dr.async_get(self.hass)
         known = self._known()
-        if complete:
+        if listing.complete:
             for viewer_id in known.keys() - viewers.keys():
                 if device := self.device(viewer_id):
                     registry.async_remove_device(device.id)
@@ -75,3 +80,49 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
             if device and device.name != viewer.name:
                 registry.async_update_device(device.id, name=viewer.name)
         return viewers
+
+    @callback
+    def _offer(self, pending: dict[str, PendingScreen]) -> None:
+        """Show screens that wait for approval as discovered, for as long as they wait."""
+        for viewer_id in self._offered - pending.keys():
+            self._withdraw(viewer_id)
+        for viewer_id in pending.keys() - self._offered:
+            self._offered.add(viewer_id)
+            discovery_flow.async_create_flow(
+                self.hass,
+                DOMAIN,
+                context={"source": SOURCE_INTEGRATION_DISCOVERY},
+                data=pending[viewer_id],
+            )
+
+    @callback
+    def _withdraw(self, viewer_id: str) -> None:
+        self._offered.discard(viewer_id)
+        flows = self.hass.config_entries.flow
+        for flow in flows.async_progress_by_handler(DOMAIN, match_context={"unique_id": viewer_id}):
+            flows.async_abort(flow["flow_id"])
+
+    @callback
+    def async_withdraw_all(self) -> None:
+        """Stop offering screens, because nothing can add them now."""
+        for viewer_id in list(self._offered):
+            self._withdraw(viewer_id)
+
+    async def async_add_screen(self, screen: PendingScreen, name: str, area: str | None) -> None:
+        """Approve a screen and make its device."""
+        # A poll that finds it approved must not close the dialog that did it.
+        self._offered.discard(screen.id)
+        try:
+            await self.client.async_approve(screen.id, name)
+        except PortalError:
+            self._offered.add(screen.id)
+            raise
+        registry = dr.async_get(self.hass)
+        device = registry.async_get_or_create(
+            config_entry_id=self.config_entry.entry_id,
+            identifiers={(DOMAIN, screen.id)},
+            name=name,
+        )
+        if area:
+            registry.async_update_device(device.id, area_id=area)
+        await self.async_refresh()

@@ -4,12 +4,11 @@
   "after_dependencies": ["conversation"],
   "codeowners": ["@zmnatz"],
   "config_flow": true,
-  "dependencies": ["homeassistant", "llm"],
+  "dependencies": ["homeassistant", "http", "llm"],
   "documentation": "https://github.com/zmnatz/ha-owui-portal",
   "integration_type": "hub",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/zmnatz/ha-owui-portal/issues",
   "requirements": [],
-  "single_config_entry": true,
   "version": "0.1.0"
 }

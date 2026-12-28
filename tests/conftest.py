@@ -4,6 +4,7 @@ PORTAL_COMMAND is the `oportal` to start, for example `uvx oportal@latest`.
 """
 
 import asyncio
+import itertools
 import json
 import os
 import shlex
@@ -24,6 +25,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 DOMAIN = "openwebui_portal"
 ADMIN = "admin-key"
+_addresses = itertools.count()
 
 
 @pytest.fixture(scope="session")
@@ -40,6 +42,8 @@ def portal_url(tmp_path_factory):
             *("--isolated", "--host", "127.0.0.1", "--port", str(port)),
             *("--admin-api-key", ADMIN, "--cwd", str(folder)),
         ],
+        # Portal limits how often one address may ask for approval.
+        env={**os.environ, "PORTAL_FORWARDED_ALLOW_IPS": "127.0.0.1"},
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
@@ -78,11 +82,18 @@ class Portal:
             assert response.status < 300, await response.text()
             return await response.json() if response.status != 204 else None
 
+    async def ask(self, name):
+        """Open Portal in a new browser, at an address of its own."""
+        address = f"10.0.{next(_addresses) % 250}.1"
+        async with self.session.post(
+            f"{self.url}/pairings", json={"name": name}, headers={"X-Forwarded-For": address}
+        ) as response:
+            assert response.status == 200, await response.text()
+            return await response.json(), SimpleCookie(response.headers["Set-Cookie"])
+
     async def pair(self, name):
         """Pair a browser and leave it offline."""
-        async with self.session.post(f"{self.url}/pairings", json={"name": name}) as response:
-            pairing = await response.json()
-            cookie = SimpleCookie(response.headers["Set-Cookie"])
+        pairing, cookie = await self.ask(name)
         await self.call("POST", "/admin/viewers", {"id": pairing["id"], "name": name})
         value = next(iter(cookie.values()))
         return pairing["id"], {"Cookie": f"{value.key}={value.value}"}

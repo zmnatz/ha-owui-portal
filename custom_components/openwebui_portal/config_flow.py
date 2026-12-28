@@ -7,23 +7,37 @@ from typing import Any
 
 import probatio
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
-from homeassistant.const import CONF_API_KEY, CONF_URL
+from homeassistant.const import CONF_API_KEY, CONF_HOST, CONF_NAME, CONF_PORT, CONF_URL
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    AreaSelector,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
 )
 
-from .api import PortalAuthError, PortalClient, PortalError, normalize_url
-from .const import DOMAIN
+from homeassistant.helpers.service_info.hassio import HassioServiceInfo
+
+from .api import (
+    PendingScreen,
+    PortalAuthError,
+    PortalClient,
+    PortalConflictError,
+    PortalError,
+    PortalNotFoundError,
+    normalize_url,
+)
+from .const import CONF_APP, DOMAIN
 
 _URL = TextSelector(TextSelectorConfig(type=TextSelectorType.URL))
 _KEY = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
 
 class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Ask for the server's address and an API key."""
+    """Connect to a server, and add its screens."""
+
+    _app: dict[str, Any]
+    _screen: PendingScreen
 
     async def _async_check(self, data: dict[str, Any]) -> dict[str, str]:
         """Normalize the address, try the key, and return any errors."""
@@ -63,6 +77,8 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Set up the server."""
+        if self._async_current_entries(include_ignore=False):
+            return self.async_abort(reason="single_instance_allowed")
         form, data = await self._async_form("user", user_input, {})
         return form or self.async_create_entry(title="Open WebUI Portal", data=data)
 
@@ -85,3 +101,89 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self._get_reauth_entry()
         form, data = await self._async_form("reauth_confirm", user_input, entry.data)
         return form or self.async_update_reload_and_abort(entry, data=data)
+
+    async def async_step_hassio(self, discovery_info: HassioServiceInfo) -> ConfigFlowResult:
+        """Handle a Portal server that runs as an app."""
+        config = discovery_info.config
+        self._app = {
+            CONF_URL: f"http://{config[CONF_HOST]}:{config[CONF_PORT]}",
+            CONF_API_KEY: config[CONF_API_KEY],
+            CONF_APP: discovery_info.slug,
+        }
+        for entry in self._async_current_entries(include_ignore=False):
+            if entry.data.get(CONF_APP) == discovery_info.slug:
+                # The app has a new key or name.
+                return self.async_update_reload_and_abort(
+                    entry,
+                    data=self._app,
+                    reason="already_configured",
+                    reload_even_if_entry_is_unchanged=False,
+                )
+            return self.async_abort(reason="single_instance_allowed")
+        await self.async_set_unique_id(discovery_info.slug)
+        self._abort_if_unique_id_configured()
+        return await self.async_step_hassio_confirm()
+
+    async def async_step_hassio_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Connect to the app, which already gave its address and key."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if self._async_current_entries(include_ignore=False):
+                return self.async_abort(reason="single_instance_allowed")
+            if not (errors := await self._async_check(self._app)):
+                return self.async_create_entry(title="Open WebUI Portal", data=self._app)
+            errors = {"base": next(iter(errors.values()))}
+        self._set_confirm_only()
+        return self.async_show_form(step_id="hassio_confirm", errors=errors)
+
+    async def async_step_integration_discovery(
+        self, discovery_info: PendingScreen
+    ) -> ConfigFlowResult:
+        """Handle a screen that waits for approval."""
+        await self.async_set_unique_id(discovery_info.id)
+        self._abort_if_unique_id_configured()
+        self._screen = discovery_info
+        self.context["title_placeholders"] = {"name": discovery_info.name}
+        return await self.async_step_screen()
+
+    async def async_step_screen(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Add the screen, once the user has compared the code."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            entries = self.hass.config_entries.async_loaded_entries(DOMAIN)
+            if not entries:
+                return self.async_abort(reason="cannot_connect")
+            name = user_input[CONF_NAME].strip()
+            try:
+                await entries[0].runtime_data.coordinator.async_add_screen(
+                    self._screen, name, user_input.get("area")
+                )
+            except PortalNotFoundError:
+                return self.async_abort(reason="screen_expired")
+            except PortalConflictError:
+                errors[CONF_NAME] = "name_in_use"
+            except PortalError:
+                errors["base"] = "cannot_connect"
+            else:
+                return self.async_abort(
+                    reason="screen_added", description_placeholders={"name": name}
+                )
+        fields = {
+            probatio.Required(CONF_NAME, default=self._screen.name): TextSelector(),
+            probatio.Optional("area"): AreaSelector(),
+        }
+        code = self._screen.code
+        return self.async_show_form(
+            step_id="screen",
+            data_schema=self.add_suggested_values_to_schema(
+                probatio.Schema(fields), user_input or {}
+            ),
+            errors=errors,
+            description_placeholders={
+                "code": f"{code[:3]} {code[3:]}",
+                "browser": self._screen.browser,
+                "ip": self._screen.ip,
+            },
+        )
