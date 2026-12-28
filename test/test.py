@@ -150,6 +150,13 @@ def main():
     assert viewers(url, "my-own-key") == 200 and viewers(url, key) == 401
     assert "# mine" in sh(f"cat {INTEGRATION}/const.py")
 
+    # An old copy from elsewhere is left alone too, but the user is told.
+    sh(f"sed -i 's/\"version\": .*/\"version\": \"0.1.0\"/' {INTEGRATION}/manifest.json")
+    count = len(sent())
+    start()
+    wait(lambda: any("too old" in str(m["body"]) for m in sent()[count:]), "notice")
+    assert "0.1.0" in sh(f"cat {INTEGRATION}/manifest.json")
+
     # Without IPv6 it still starts.
     url = start("--sysctl", "net.ipv6.conf.all.disable_ipv6=1")
     wait(lambda: answers("127.0.0.1"), "start without IPv6")

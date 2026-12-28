@@ -59,6 +59,21 @@ def digest(folder: Path) -> str:
     return result.hexdigest()
 
 
+def version(folder: Path) -> tuple[int, ...]:
+    """Return an integration's version, or nothing if it has no usable one."""
+    try:
+        text = json.loads((folder / "manifest.json").read_text())["version"]
+        return tuple(int(part) for part in text.split("."))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return ()
+
+
+def outdated() -> bool:
+    """Tell whether Home Assistant has an older integration than the app needs."""
+    target = CONFIG / "custom_components" / DOMAIN
+    return target.exists() and version(target) < version(SOURCE)
+
+
 def install_integration() -> bool:
     """Copy the integration to Home Assistant. Return whether it changed.
 
@@ -168,22 +183,21 @@ def start_portal(options: dict, key: str) -> subprocess.Popen:
     )
 
 
-def connect(portal: subprocess.Popen, key: str, installed: bool) -> None:
+def connect(portal: subprocess.Popen, key: str, notice: str | None) -> None:
     """Announce Portal to Home Assistant."""
     if wait_until_ready(portal):
         # Home Assistant shows this once the integration is there. It keeps it
         # through restarts, and only announces it again when it changed.
         config = {"host": os.uname().nodename, "port": PORT, "api_key": key}
         tell("announce Portal", "discovery", {"service": DOMAIN, "config": config}, 3)
-        if installed:
+        if notice:
             message = {
                 "title": "Open WebUI Portal",
-                "message": "Restart Home Assistant to finish. Then go to Settings > "
-                "Devices & services, where Portal is discovered, and select Add.",
+                "message": notice,
                 "notification_id": DOMAIN,
             }
             tell(
-                "ask for a restart",
+                "send a notification",
                 "core/api/services/persistent_notification/create",
                 message,
                 30,
@@ -203,6 +217,17 @@ def main() -> int:
         except OSError as err:
             log(f"Could not install the integration: {err}")
 
+    notice = None
+    if installed:
+        notice = "Restart Home Assistant to finish. Portal is then connected by itself."
+    elif outdated():
+        log("The installed integration is too old to connect by itself.")
+        notice = (
+            "Your Open WebUI Portal integration is too old for the app. Update it where you "
+            "installed it, such as Settings > Marketplace, and restart Home Assistant. "
+            "Portal is then connected by itself."
+        )
+
     def stop(*_: object) -> None:
         raise Stopped
 
@@ -210,7 +235,7 @@ def main() -> int:
     signal.signal(signal.SIGINT, stop)
     portal = start_portal(options, key)
     try:
-        connect(portal, key, installed)
+        connect(portal, key, notice)
         # Portal stopped by itself, which the Supervisor should see as a failure.
         return portal.wait() or 1
     except Stopped:
