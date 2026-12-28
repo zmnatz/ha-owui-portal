@@ -105,10 +105,10 @@ def main():
     processes = [line.split() for line in found.splitlines()]
     assert processes and {owner for owner, _ in processes} == {"10001"}, found
     portal = processes[0][1]
-    environment = sh(f"tr '\\0' '\\n' < /proc/{portal}/environ", user="10001")
-    assert "PORTAL_DATA" in environment and "SUPERVISOR" not in environment
+    environment = sh(f"tr '\\0' '\\n' < /proc/{portal}/environ", user="10001:10001")
+    assert "PORTAL_DATA" in environment and "SUPERVISOR" not in environment, environment
     for path in ("/private", "/private/homeassistant", "/data/admin_key", "/proc/1/environ"):
-        assert not sh(f"head -c 9 {path}/* {path} 2>/dev/null", user="10001"), path
+        assert not sh(f"head -c 9 {path}/* {path} 2>/dev/null", user="10001:10001"), path
 
     # It stops quickly, and a restart changes nothing.
     began = time.monotonic()
