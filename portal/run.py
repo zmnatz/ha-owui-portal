@@ -12,6 +12,7 @@ import os
 import secrets
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -22,6 +23,7 @@ from pathlib import Path
 DOMAIN = "openwebui_portal"
 PORT = 8000
 PORTAL_USER = 10001
+ANY_ADDRESS = "portal-any-address"
 DATA = Path("/data")
 SOURCE = Path("/private/integration")
 CONFIG = Path("/private/homeassistant")
@@ -55,6 +57,21 @@ def digest(folder: Path) -> str:
             result.update(f"{path.relative_to(folder)}\0".encode())
             result.update(hashlib.sha256(path.read_bytes()).digest())
     return result.hexdigest()
+
+
+def version(folder: Path) -> tuple[int, ...]:
+    """Return an integration's version, or nothing if it has no usable one."""
+    try:
+        text = json.loads((folder / "manifest.json").read_text())["version"]
+        return tuple(int(part) for part in text.split("."))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return ()
+
+
+def outdated() -> bool:
+    """Tell whether Home Assistant has an older integration than the app needs."""
+    target = CONFIG / "custom_components" / DOMAIN
+    return target.exists() and version(target) < version(SOURCE)
 
 
 def install_integration() -> bool:
@@ -124,6 +141,24 @@ def wait_until_ready(portal: subprocess.Popen) -> bool:
     return False
 
 
+def listen_address() -> str:
+    """Return a host for Portal to listen on, over IPv4 and IPv6.
+
+    Docker passes IPv6 connections on to the app, but Portal takes one host. It
+    listens on every address that a name has, so this makes a name with both.
+    """
+    try:
+        with socket.socket(socket.AF_INET6) as probe:
+            probe.bind(("::", 0))
+        with open("/etc/hosts", "a") as file:
+            file.write(f"\n0.0.0.0 {ANY_ADDRESS}\n:: {ANY_ADDRESS}\n")
+        socket.getaddrinfo(ANY_ADDRESS, PORT)
+    except OSError as err:
+        log(f"Listening on IPv4 only: {err}")
+        return "0.0.0.0"
+    return ANY_ADDRESS
+
+
 def start_portal(options: dict, key: str) -> subprocess.Popen:
     folder = DATA / "portal"
     folder.mkdir(mode=0o700, exist_ok=True)
@@ -139,7 +174,7 @@ def start_portal(options: dict, key: str) -> subprocess.Popen:
     if proxies := (options.get("trusted_proxies") or "").strip():
         env["PORTAL_FORWARDED_ALLOW_IPS"] = proxies
     return subprocess.Popen(
-        ["oportal", "--isolated", "--host", "0.0.0.0", "--port", str(PORT)],
+        ["oportal", "--isolated", "--host", listen_address(), "--port", str(PORT)],
         cwd=folder,
         env=env,
         user=PORTAL_USER,
@@ -148,22 +183,21 @@ def start_portal(options: dict, key: str) -> subprocess.Popen:
     )
 
 
-def connect(portal: subprocess.Popen, key: str, installed: bool) -> None:
+def connect(portal: subprocess.Popen, key: str, notice: str | None) -> None:
     """Announce Portal to Home Assistant."""
     if wait_until_ready(portal):
         # Home Assistant shows this once the integration is there. It keeps it
         # through restarts, and only announces it again when it changed.
         config = {"host": os.uname().nodename, "port": PORT, "api_key": key}
         tell("announce Portal", "discovery", {"service": DOMAIN, "config": config}, 3)
-        if installed:
+        if notice:
             message = {
                 "title": "Open WebUI Portal",
-                "message": "Restart Home Assistant to finish. Then go to Settings > "
-                "Devices & services, where Portal is discovered, and select Add.",
+                "message": notice,
                 "notification_id": DOMAIN,
             }
             tell(
-                "ask for a restart",
+                "send a notification",
                 "core/api/services/persistent_notification/create",
                 message,
                 30,
@@ -183,6 +217,17 @@ def main() -> int:
         except OSError as err:
             log(f"Could not install the integration: {err}")
 
+    notice = None
+    if installed:
+        notice = "Restart Home Assistant to finish. Portal is then connected by itself."
+    elif outdated():
+        log("The installed integration is too old to connect by itself.")
+        notice = (
+            "Your Open WebUI Portal integration is too old for the app. Update it where you "
+            "installed it, such as Settings > Marketplace, and restart Home Assistant. "
+            "Portal is then connected by itself."
+        )
+
     def stop(*_: object) -> None:
         raise Stopped
 
@@ -190,7 +235,7 @@ def main() -> int:
     signal.signal(signal.SIGINT, stop)
     portal = start_portal(options, key)
     try:
-        connect(portal, key, installed)
+        connect(portal, key, notice)
         # Portal stopped by itself, which the Supervisor should see as a failure.
         return portal.wait() or 1
     except Stopped:

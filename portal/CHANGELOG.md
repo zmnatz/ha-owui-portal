@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1
+
+- Screens open at your Home Assistant address, followed by `/portal`.
+- Portal is connected to Home Assistant without a form.
+- A notification when the integration from the Marketplace is too old for the app.
+- Fix: screens could not open Portal when `homeassistant.local` led to an IPv6 address.
+
 ## 0.1.0
 
 - First version, with Portal 0.4.3.
