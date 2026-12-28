@@ -196,6 +196,5 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders={
                 "code": f"{code[:3]} {code[3:]}",
                 "browser": self._screen.browser,
-                "ip": self._screen.ip,
             },
         )
