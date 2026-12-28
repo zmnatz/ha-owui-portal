@@ -137,13 +137,17 @@ With `html`, `make_dashboard` shows your own page. `<span data-entity="lock.fron
 
 ## MCP
 
-Other AI apps can use Portal through Home Assistant, without a Portal key:
+Other AI apps can use Portal through Home Assistant. Portal needs no hostname or key of its own for this:
 
 - **Address:** your Home Assistant address, followed by `/api/openwebui_portal/mcp`
 - **Type:** Streamable HTTP
-- **Bearer token:** a long-lived access token of an administrator, from your Home Assistant profile > **Security**
+- **Sign-in:** OAuth, with a Home Assistant administrator's login. This needs Home Assistant 2026.12 and an app that supports OAuth with client ID metadata documents.
 
-It offers everything the integration's own Portal key allows. A long-lived token also gives access to Home Assistant itself, so only give it to apps you trust.
+If the app can't sign in that way, give it a long-lived access token as the bearer token. Create one in your Home Assistant profile > **Security**.
+
+It offers everything the integration's own Portal key allows. Either way of signing in also gives access to Home Assistant itself, so only connect apps you trust. An app that runs in the cloud can only connect if your Home Assistant is reachable from the internet.
+
+This is not an ingress address. Ingress only accepts a browser session from Home Assistant's own pages, which MCP apps don't have.
 
 ## Limits
 
