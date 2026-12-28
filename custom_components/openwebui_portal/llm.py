@@ -131,7 +131,7 @@ class MakeDashboardTool(PortalTool):
         {
             _NAME: cv.string,
             probatio.Required(
-                "entities", description="Names of the entities to show, in order"
+                "entities", description="Names or IDs of the entities to show, in order"
             ): probatio.All([cv.string], probatio.Length(min=1, max=24)),
             probatio.Optional("note", description="Text above the tiles"): cv.string,
             probatio.Optional("clock", description="Show the time"): cv.boolean,
@@ -172,9 +172,9 @@ class MakePageTool(PortalTool):
         {
             _NAME: cv.string,
             probatio.Required("html"): cv.string,
-            probatio.Required("entities", description="Names of the entities the page uses"): [
-                cv.string
-            ],
+            probatio.Required(
+                "entities", description="Names or IDs of the entities the page uses"
+            ): [cv.string],
             _SCREEN: cv.string,
         }
     )
