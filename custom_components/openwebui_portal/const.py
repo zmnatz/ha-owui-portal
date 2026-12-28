@@ -11,3 +11,5 @@ POLL_INTERVAL = timedelta(seconds=15)
 HEARTBEAT = timedelta(seconds=60)
 PUSH_COOLDOWN = 1.0
 MESSAGE_SECONDS = 15
+# How long a screen gets to prove that it shows what it was sent.
+RESPONSE_SECONDS = 5

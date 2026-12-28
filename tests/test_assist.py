@@ -39,7 +39,7 @@ async def test_dashboard_by_name_stays_live(hass, portal, setup, tools):
         "make_dashboard", name="Doors", entities=["front lock"], screen="fire tablet"
     )
     assert not error, result
-    assert result["screen"] == "Fire Tablet" and result["screen_connected"]
+    assert result["screen"] == "Fire Tablet" and result["shown"]
     states = (await portal.screen(viewer))["data"]["states"]
     assert states["front lock"]["state"] == "locked"
 
@@ -185,6 +185,29 @@ async def test_show_clear_and_message(hass, portal, setup, tools):
     assert (await portal.screen(viewer))["viewers"][0]["overlays"] == ["home_assistant"]
     error, result = await tools("show_dashboard", name="nope")
     assert error and "Doors" in result["error"]
+
+
+async def test_says_when_a_screen_does_not_respond(hass, portal, setup, tools, monkeypatch):
+    """A tablet that dropped off the network still counts as connected in Portal."""
+    monkeypatch.setattr("custom_components.openwebui_portal.api.RESPONSE_SECONDS", 0.5)
+    viewer = await portal.connect("Fire Tablet")
+    await setup()
+    add_state(hass, "lock.front", "locked", "Front Lock")
+    portal.frozen.add(viewer)
+
+    error, result = await tools("make_dashboard", name="Doors", entities=["Front Lock"])
+    assert not error and result["shown"] is False and "offline" in result["problem"]
+    error, result = await tools("show_dashboard", name="Doors")
+    assert not error and result["shown"] is False
+    error, result = await tools("show_message", message="Dinner")
+    assert error and "not shown" in result["error"]
+    # It is ready for when the screen is back.
+    assert (await portal.screen(viewer))["content"]
+
+    portal.frozen.clear()
+    error, result = await tools("show_dashboard", name="Doors")
+    assert not error and result["shown"] and "problem" not in result
+    portal.streams[viewer].close()
 
 
 async def test_no_tools_without_screens(hass, portal, setup):

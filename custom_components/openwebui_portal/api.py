@@ -9,6 +9,8 @@ import aiohttp
 from homeassistant.exceptions import HomeAssistantError
 from yarl import URL
 
+from .const import RESPONSE_SECONDS
+
 TIMEOUT = aiohttp.ClientTimeout(total=15)
 
 
@@ -153,3 +155,26 @@ class PortalClient:
                 "duration": seconds,
             },
         )
+
+    async def async_responds(self, viewer: str) -> bool:
+        """Check that a viewer draws what Portal sends.
+
+        Portal can list a tablet as connected long after it dropped off the
+        network. So run an invisible page on it, and wait for its answer.
+        """
+        try:
+            await self._request(
+                "POST",
+                "/portal",
+                json={
+                    "viewer": viewer,
+                    "content": "<script>portal.resolve(true)</script>",
+                    "overlay": True,
+                    "overlay_id": "home_assistant_check",
+                    "wait": True,
+                    "timeout": RESPONSE_SECONDS,
+                },
+            )
+        except PortalError:
+            return False
+        return True

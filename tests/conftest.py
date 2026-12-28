@@ -64,6 +64,8 @@ class Portal:
     def __init__(self, url, session):
         self.url, self.session = url, session
         self.streams = {}
+        self.readers = []
+        self.frozen = set()
 
     async def call(self, method, path, body=None, key=ADMIN, **params):
         async with self.session.request(
@@ -105,7 +107,25 @@ class Portal:
             json={"width": 960, "height": 600, "theme": "dark"},
         ) as response:
             assert response.status < 300, await response.text()
+        self.readers.append(asyncio.create_task(self._draw(viewer, client, stream, headers)))
         return viewer
+
+    async def _draw(self, viewer, client, stream, headers):
+        """Answer pages that wait for one, as a browser does, unless it is frozen."""
+        event = None
+        async for raw in stream.content:
+            line = raw.decode().strip()
+            if line.startswith("event:"):
+                event = line[6:].strip()
+            elif line.startswith("data:") and event == "overlay":
+                layer = json.loads(line[5:])
+                if "portal.resolve" in (layer["content"] or "") and viewer not in self.frozen:
+                    body = {"token": layer["token"], "action": "resolve", "value": True}
+                    url = f"{self.url}/viewers/{client}"
+                    async with self.session.post(url, headers=headers, json=body) as response:
+                        assert response.status < 300, await response.text()
+            elif not line:
+                event = None
 
     async def screen(self, viewer):
         return await self.call("GET", "/portal", viewer=viewer)
@@ -130,6 +150,9 @@ async def portal(portal_url, socket_enabled):
     async with aiohttp.ClientSession(cookie_jar=jar) as session:
         server = Portal(portal_url, session)
         yield server
+        for reader in server.readers:
+            reader.cancel()
+        await asyncio.gather(*server.readers, return_exceptions=True)
         for stream in server.streams.values():
             stream.close()
         for key in await server.call("GET", "/admin/keys"):
