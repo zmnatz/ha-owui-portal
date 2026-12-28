@@ -36,9 +36,7 @@ def screens(hass):
 
 
 async def test_app_needs_no_key(hass, portal):
-    flow = await discover(hass, app(portal.url))
-    assert flow["step_id"] == "hassio_confirm"
-    result = await hass.config_entries.flow.async_configure(flow["flow_id"], {})
+    result = await discover(hass, app(portal.url))
     assert result["type"] == "create_entry"
     await hass.async_block_till_done()
     entry = result["result"]
@@ -54,6 +52,23 @@ async def test_app_needs_no_key(hass, portal):
     await hass.async_block_till_done()
     assert entry.data["api_key"] == ADMIN and entry.state.value == "loaded"
     await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_deleted_app_is_only_offered(hass, portal):
+    entry = (await discover(hass, app(portal.url)))["result"]
+    await hass.async_block_till_done()
+    await hass.config_entries.async_remove(entry.entry_id)
+    flow = await discover(hass, app(portal.url))
+    assert flow["step_id"] == "hassio_confirm"
+    result = await hass.config_entries.flow.async_configure(flow["flow_id"], {})
+    assert result["type"] == "create_entry"
+    await hass.async_block_till_done()
+    await hass.config_entries.async_unload(result["result"].entry_id)
+
+
+async def test_app_that_does_not_answer_is_offered(hass, portal):
+    flow = await discover(hass, app("http://127.0.0.1:1"))
+    assert flow["step_id"] == "hassio_confirm"
 
 
 async def test_app_leaves_another_server_alone(hass, portal, setup):

@@ -36,7 +36,9 @@ There are two ways:
 1. Select the button. By hand, add the repository `https://github.com/zmnatz/ha-owui-portal#app`, including `#app`, in the app store.
 2. Install **Open WebUI Portal** and start it. The first install can take a few minutes.
 3. Restart Home Assistant when it asks.
-4. In **Settings** > **Devices & services**, **Portal app** is discovered. Select **Add**.
+4. Portal is now connected. It needs no address or key.
+
+   If you already have the integration from the Marketplace, update it there first. The app leaves that copy alone, and needs version 0.2.0 or later.
 5. [Add your screens](#add-screens), then continue from [step 4](#4-let-your-assistant-use-it).
 
 ### Install the integration only
@@ -107,9 +109,11 @@ Copy `custom_components/openwebui_portal` to `/config/custom_components/` and re
 
 ### Add screens
 
-Open Portal on the screen. It shows a code. Within about 15 seconds the screen is discovered in **Settings** > **Devices & services**. Select **Add**, check that the code is the same, and choose a name and area.
+On the screen, open your Home Assistant address followed by `/portal`, such as `https://home.example.com/portal`. It shows a code. Within about 15 seconds the screen is discovered in **Settings** > **Devices & services**. Select **Add**, check that the code is the same, and choose a name and area.
 
 This needs Portal's admin key, which the app sets up for you. To change the key later, open the integration's three-dot menu > **Reconfigure**.
+
+This address works for any Portal that the integration is connected to. The screen needs no Home Assistant login, so it only opens on your home network. If Home Assistant is behind a reverse proxy, it must be [set up to see the real addresses](https://www.home-assistant.io/integrations/http/#reverse-proxies). Portal's own Admin page and Trusted mode are not available there. A screen that was added at Portal's own address has to be added again.
 
 ## Ask for
 

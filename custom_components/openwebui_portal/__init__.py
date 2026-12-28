@@ -17,6 +17,7 @@ from .const import DOMAIN
 from .coordinator import PortalCoordinator
 from .dashboards import DashboardManager
 from .mcp import PortalMcpView
+from .screen import ScreenView, ShortUrlView
 from .services import async_setup_services
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.NOTIFY, Platform.SENSOR]
@@ -35,9 +36,10 @@ type PortalConfigEntry = ConfigEntry[PortalData]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the actions and the MCP address."""
+    """Register the actions and the addresses for MCP and screens."""
     async_setup_services(hass)
-    hass.http.register_view(PortalMcpView())
+    for view in (PortalMcpView(), ScreenView(hass), ShortUrlView()):
+        hass.http.register_view(view)
     return True
 
 
