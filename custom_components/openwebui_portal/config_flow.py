@@ -17,6 +17,7 @@ from homeassistant.helpers.selector import (
 )
 
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
+from homeassistant.helpers.storage import Store
 
 from .api import (
     PendingScreen,
@@ -122,7 +123,18 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_abort(reason="single_instance_allowed")
         await self.async_set_unique_id(discovery_info.slug)
         self._abort_if_unique_id_configured()
+        # Installing the app is asking for this, so it needs no confirmation. But
+        # Home Assistant announces an app again when its entry is deleted. Then
+        # it is only offered, or nobody could delete it.
+        store: Store[dict[str, list[str]]] = Store(self.hass, 1, f"{DOMAIN}.apps")
+        added = (await store.async_load() or {}).get("added", [])
+        if discovery_info.slug not in added and not await self._async_check(self._app):
+            await store.async_save({"added": [*added, discovery_info.slug]})
+            return self._async_create_app_entry()
         return await self.async_step_hassio_confirm()
+
+    def _async_create_app_entry(self) -> ConfigFlowResult:
+        return self.async_create_entry(title="Open WebUI Portal", data=self._app)
 
     async def async_step_hassio_confirm(
         self, user_input: dict[str, Any] | None = None
@@ -133,7 +145,7 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
             if self._async_current_entries(include_ignore=False):
                 return self.async_abort(reason="single_instance_allowed")
             if not (errors := await self._async_check(self._app)):
-                return self.async_create_entry(title="Open WebUI Portal", data=self._app)
+                return self._async_create_app_entry()
             errors = {"base": next(iter(errors.values()))}
         self._set_confirm_only()
         return self.async_show_form(step_id="hassio_confirm", errors=errors)
@@ -184,6 +196,5 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders={
                 "code": f"{code[:3]} {code[3:]}",
                 "browser": self._screen.browser,
-                "ip": self._screen.ip,
             },
         )

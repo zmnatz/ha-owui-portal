@@ -46,7 +46,7 @@
       },
       "screen": {
         "title": "Add a screen",
-        "description": "A screen wants to show dashboards. Check that it shows this code:\n\n## {code}\n\n{browser}, {ip}. If you don't recognize it, close this window.",
+        "description": "A screen wants to show dashboards. Check that it shows this code:\n\n## {code}\n\n{browser}. If you don't recognize it, close this window.",
         "data": {
           "area": "Area",
           "name": "Name"

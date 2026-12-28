@@ -168,8 +168,11 @@ async def portal(portal_url, socket_enabled):
             stream.close()
         for key in await server.call("GET", "/admin/keys"):
             await server.call("DELETE", f"/admin/keys/{key['id']}")
-        for viewer in (await server.call("GET", "/admin/viewers"))["paired"]:
+        listing = await server.call("GET", "/admin/viewers")
+        for viewer in listing["paired"]:
             await server.call("DELETE", f"/admin/viewers/{viewer['id']}")
+        for request in listing["pending"]:
+            await server.call("DELETE", f"/admin/pairings/{request['id']}")
 
 
 @pytest.fixture(autouse=True)
