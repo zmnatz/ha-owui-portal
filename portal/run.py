@@ -12,6 +12,7 @@ import os
 import secrets
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -22,6 +23,7 @@ from pathlib import Path
 DOMAIN = "openwebui_portal"
 PORT = 8000
 PORTAL_USER = 10001
+ANY_ADDRESS = "portal-any-address"
 DATA = Path("/data")
 SOURCE = Path("/private/integration")
 CONFIG = Path("/private/homeassistant")
@@ -124,6 +126,24 @@ def wait_until_ready(portal: subprocess.Popen) -> bool:
     return False
 
 
+def listen_address() -> str:
+    """Return a host for Portal to listen on, over IPv4 and IPv6.
+
+    Docker passes IPv6 connections on to the app, but Portal takes one host. It
+    listens on every address that a name has, so this makes a name with both.
+    """
+    try:
+        with socket.socket(socket.AF_INET6) as probe:
+            probe.bind(("::", 0))
+        with open("/etc/hosts", "a") as file:
+            file.write(f"\n0.0.0.0 {ANY_ADDRESS}\n:: {ANY_ADDRESS}\n")
+        socket.getaddrinfo(ANY_ADDRESS, PORT)
+    except OSError as err:
+        log(f"Listening on IPv4 only: {err}")
+        return "0.0.0.0"
+    return ANY_ADDRESS
+
+
 def start_portal(options: dict, key: str) -> subprocess.Popen:
     folder = DATA / "portal"
     folder.mkdir(mode=0o700, exist_ok=True)
@@ -139,7 +159,7 @@ def start_portal(options: dict, key: str) -> subprocess.Popen:
     if proxies := (options.get("trusted_proxies") or "").strip():
         env["PORTAL_FORWARDED_ALLOW_IPS"] = proxies
     return subprocess.Popen(
-        ["oportal", "--isolated", "--host", "0.0.0.0", "--port", str(PORT)],
+        ["oportal", "--isolated", "--host", listen_address(), "--port", str(PORT)],
         cwd=folder,
         env=env,
         user=PORTAL_USER,

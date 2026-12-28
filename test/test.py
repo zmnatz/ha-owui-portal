@@ -35,13 +35,13 @@ def options(**values):
     )
 
 
-def start():
+def start(*extra):
     docker("rm", "-f", NAME, check=False)
     docker(
         *("run", "-d", "--init", "--name", NAME, "--hostname", "abc-portal"),
         *("--network", NAME, "-e", "SUPERVISOR_TOKEN=supervisor-token"),
         *("-p", "127.0.0.1::8000", "-v", f"{NAME}-data:/data"),
-        *("-v", f"{NAME}-config:/private/homeassistant", IMAGE),
+        *("-v", f"{NAME}-config:/private/homeassistant", *extra, IMAGE),
     )
     port = docker("port", NAME, "8000").split(":")[-1]
     return f"http://127.0.0.1:{port}"
@@ -69,6 +69,12 @@ def viewers(url, key):
         return err.code
 
 
+def answers(address):
+    """Whether Portal answers on one of the app's own addresses."""
+    get = f"import urllib.request as u; print(u.urlopen('http://{address}:8000/', timeout=5).status)"
+    return docker("exec", NAME, "python", "-c", get, check=False) == "200"
+
+
 def sh(command, user="0"):
     return docker("exec", "-u", user, NAME, "sh", "-c", command, check=False)
 
@@ -76,7 +82,7 @@ def sh(command, user="0"):
 def main():
     clean()
     docker("build", "-q", "-t", IMAGE, str(ROOT / "portal"))
-    docker("network", "create", NAME)
+    docker("network", "create", "--ipv6", NAME)
     docker(
         *("run", "-d", "--user", "0", "--name", f"{NAME}-supervisor", "--network", NAME),
         *("--network-alias", "supervisor", "-v", f"{ROOT / 'test'}:/test:ro"),
@@ -96,6 +102,10 @@ def main():
     assert viewers(url, key) == 200 and viewers(url, "wrong") == 401
     assert json.loads(sh(f"cat {INTEGRATION}/manifest.json"))["domain"] == "openwebui_portal"
     assert key not in docker("logs", NAME)
+
+    # Names like homeassistant.local can lead to either.
+    assert answers("127.0.0.1"), "no IPv4"
+    assert answers("[::1]"), "no IPv6"
 
     # What Portal, which the network can reach, may touch.
     found = sh(
@@ -139,6 +149,10 @@ def main():
     assert last["body"]["config"]["api_key"] == "my-own-key"
     assert viewers(url, "my-own-key") == 200 and viewers(url, key) == 401
     assert "# mine" in sh(f"cat {INTEGRATION}/const.py")
+
+    # Without IPv6 it still starts.
+    url = start("--sysctl", "net.ipv6.conf.all.disable_ipv6=1")
+    wait(lambda: answers("127.0.0.1"), "start without IPv6")
     print("ok")
 
 

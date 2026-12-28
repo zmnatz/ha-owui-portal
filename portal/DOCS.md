@@ -7,7 +7,7 @@
 1. Start the app. It installs the integration and asks you to restart Home Assistant.
 2. Restart Home Assistant.
 3. Go to **Settings** > **Devices & services**. **Portal app** is discovered. Select **Add**. You don't need an API key.
-4. On each screen, open `http://homeassistant.local:8000`, or your Home Assistant's IP address with port 8000. The screen shows a code.
+4. On each screen, open `http://homeassistant.local:8000`, or your Home Assistant's IP address with port 8000. The screen shows a code. Use `http://`, not `https://`.
 5. Within about 15 seconds the screen is discovered in **Devices & services** too. Select **Add**, compare the code, and choose a name and area.
 
 Then [let your assistant use it](https://github.com/zmnatz/ha-owui-portal#4-let-your-assistant-use-it).
