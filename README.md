@@ -17,7 +17,7 @@ A Home Assistant custom integration that puts live dashboards on [Portal](https:
 
 ![A dashboard with six live tiles](screenshot.png)
 
-- **Each paired viewer is a device,** with a connection sensor, the dashboard it shows, a button to clear it and a notify entity for messages.
+- **Each paired viewer is a device,** with a connection sensor, the dashboard it shows, a list to pick another from, a button to clear it and a notify entity for messages.
 - **Values stay live without AI.** Changes arrive within about two seconds. A page that stops getting updates says "Not live" after about three minutes.
 - **An assistant can only show what it can see:** the entities exposed to Assist.
 - **Screens are shared.** Before each update the integration checks that its own page is still showing. When another agent has put up a page, it stops.
@@ -125,6 +125,13 @@ This address works for any Portal that the integration is connected to. The scre
 | "Design a page that looks like our house, with the lock and the lights" | The agent writes the page itself. Slower, so better typed than spoken |
 | "Put 'dinner is ready' on the kitchen tablet" | A message over the screen for 15 seconds |
 | "Clear the kitchen tablet" | Clears it, and keeps the dashboard |
+
+## Pick what a screen shows
+
+Each screen's device has a **Show** list. Use it on a Home Assistant dashboard, in a scene, or with `select.select_option`. It has:
+
+- the dashboards you made through Home Assistant, which stay live;
+- the pages that Portal saved, for this screen and your others, such as those that another AI app made. They are shown as they were saved. With the same title, the screen's own page and then the newest one is listed. A page without a title is left out.
 
 ## Automations
 

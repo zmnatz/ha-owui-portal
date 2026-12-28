@@ -132,6 +132,47 @@ async def test_entities(hass, portal, setup):
     assert (await portal.screen(viewer))["content"] is None
 
 
+async def test_pick_what_to_show(hass, portal, setup):
+    kitchen, hall = await portal.connect("Kitchen"), await portal.connect("Hall")
+    await portal.show(hall, "<title>Clock</title>old")
+    await portal.show(hall, "<title>Clock</title>new")
+    await portal.show(kitchen, "<title>Calendar</title>dates")
+    entry = await setup()
+    hass.states.async_set("lock.front", "locked")
+    await make(hass, kitchen, entities=["lock.front"])
+    await make(hass, kitchen, "Custom", html="<html><head><title>Own title</title></head>Hi</html>")
+    await entry.runtime_data.coordinator.async_refresh()
+    entity_id = er.async_get(hass).async_get_entity_id("select", DOMAIN, f"{kitchen}_show")
+
+    def shown():
+        return hass.states.get(entity_id).state
+
+    async def pick(option):
+        await hass.services.async_call(
+            "select", "select_option", {"entity_id": entity_id, "option": option}, blocking=True
+        )
+        return (await portal.screen(kitchen))["content"]
+
+    # Its own copies are not listed, and of two with one title only the newest.
+    options = hass.states.get(entity_id).attributes["options"]
+    assert options == ["Custom", "Doors", "Calendar", "Clock"]
+    assert shown() == "Custom"
+
+    assert "dates" in await pick("Calendar")
+    assert shown() == "Calendar" and state(hass, "sensor", kitchen, "dashboard") == "unknown"
+    # From the other screen, whose own page stays.
+    assert "new" in await pick("Clock")
+    assert shown() == "Clock"
+    await pick("Doors")
+    assert shown() == "Doors"
+    await portal.values(kitchen, lambda s: s["lock.front"]["state"] == "locked")
+    assert "new" in (await portal.screen(hall))["content"]
+
+    button = er.async_get(hass).async_get_entity_id("button", DOMAIN, f"{kitchen}_clear")
+    await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+    assert shown() == "unknown"
+
+
 async def test_revoked_key_asks_for_a_new_one(hass, portal, setup):
     viewer = await portal.connect("Kitchen")
     key = await portal.call("POST", "/admin/keys", {"name": "HA", "viewers": [viewer]})

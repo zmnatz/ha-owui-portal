@@ -2,6 +2,7 @@
   "entity": {
     "button": { "clear": { "default": "mdi:monitor-off" } },
     "notify": { "message": { "default": "mdi:message-text" } },
+    "select": { "show": { "default": "mdi:monitor-shimmer" } },
     "sensor": { "dashboard": { "default": "mdi:monitor-dashboard" } }
   },
   "services": {

@@ -23,7 +23,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
 
 from . import pages
-from .api import PortalError, PortalNotFoundError
+from .api import PortalError, PortalNotFoundError, SavedPage
 from .const import DOMAIN, HEARTBEAT, LOGGER, PUSH_COOLDOWN
 from .coordinator import PortalCoordinator
 
@@ -196,6 +196,56 @@ class DashboardManager:
             await self.client.async_show(viewer, None)
             if self.active.pop(viewer, None):
                 await self._async_changed()
+        await self.coordinator.async_refresh()
+
+    @callback
+    def choices(self, viewer: str) -> dict[str, Dashboard | SavedPage]:
+        """Return what a viewer can show, by name: dashboards, then Portal's saved pages.
+
+        Portal saves everything it shows. Of pages with the same title this
+        keeps the viewer's own, then the newest. It skips the ones made here,
+        which are copies of a dashboard that would not get values.
+        """
+        result: dict[str, Dashboard | SavedPage] = {}
+        taken: set[str] = set()
+        dashboards = sorted(self.dashboards.values(), key=lambda item: item.name.casefold())
+        library = self.coordinator.library
+        others = [page for key, items in library.items() if key != viewer for page in items]
+        others.sort(key=lambda page: page.id, reverse=True)
+        saved: dict[str, SavedPage] = {}
+        for dashboard in dashboards:
+            taken.add(dashboard.name.casefold())
+            result[dashboard.name] = dashboard
+        for page in [*library.get(viewer, []), *others]:
+            if page.title.casefold() not in taken and not pages.is_ours(page.preview):
+                taken.add(page.title.casefold())
+                saved[page.title] = page
+        return result | dict(sorted(saved.items(), key=lambda item: item[0].casefold()))
+
+    @callback
+    def chosen(self, viewer: str) -> str | None:
+        """Return the name of what a viewer shows, if it is one of its choices."""
+        if dashboard := self.showing(viewer):
+            return dashboard.name
+        live = next((p for p in self.coordinator.library.get(viewer, []) if p.live), None)
+        if live is None or pages.is_ours(live.preview):
+            return None
+        names = (name for name in self.choices(viewer) if name.casefold() == live.title.casefold())
+        return next(names, None)
+
+    async def async_choose(self, viewer: str, name: str) -> None:
+        """Show one of a viewer's choices."""
+        choice = self.choices(viewer).get(name)
+        if isinstance(choice, Dashboard):
+            await self.async_show(viewer, choice.name)
+        elif choice:
+            async with self._lock:
+                await self.client.async_show_saved(viewer, choice)
+                if self.active.pop(viewer, None):
+                    await self._async_changed()
+        else:
+            raise PortalNotFoundError(f"{name} is no longer saved")
+        await self.coordinator.async_refresh()
 
     async def _async_publish(self, viewer: str, key: str) -> None:
         dashboard = self.dashboards[key]

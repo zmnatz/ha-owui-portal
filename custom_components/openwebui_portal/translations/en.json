@@ -74,6 +74,11 @@
         "name": "Message"
       }
     },
+    "select": {
+      "show": {
+        "name": "Show"
+      }
+    },
     "sensor": {
       "dashboard": {
         "name": "Dashboard"

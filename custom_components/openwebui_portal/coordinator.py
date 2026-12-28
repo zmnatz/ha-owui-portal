@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import replace
 
 from homeassistant.config_entries import SOURCE_INTEGRATION_DISCOVERY, ConfigEntry
@@ -11,7 +12,15 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import discovery_flow
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import PendingScreen, PortalAuthError, PortalClient, PortalError, Viewer
+from .api import (
+    PendingScreen,
+    PortalAuthError,
+    PortalClient,
+    PortalError,
+    PortalNotFoundError,
+    SavedPage,
+    Viewer,
+)
 from .const import DOMAIN, LOGGER, POLL_INTERVAL
 
 
@@ -30,6 +39,8 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
             update_interval=POLL_INTERVAL,
         )
         self.client = client
+        # The pages that Portal saved, by viewer.
+        self.library: dict[str, list[SavedPage]] = {}
         # Screens that Home Assistant offers to add.
         self._offered: set[str] = set()
 
@@ -79,7 +90,19 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
             device = self.device(viewer_id)
             if device and device.name != viewer.name:
                 registry.async_update_device(device.id, name=viewer.name)
+        pages = await asyncio.gather(*(self._async_library(viewer_id) for viewer_id in viewers))
+        self.library = dict(zip(viewers, pages, strict=True))
         return viewers
+
+    async def _async_library(self, viewer_id: str) -> list[SavedPage]:
+        try:
+            return await self.client.async_library(viewer_id)
+        except PortalNotFoundError:
+            # A viewer that has shown nothing yet, or an offline one with a scoped key.
+            return []
+        except PortalError as err:
+            LOGGER.debug("Could not list saved pages: %s", err)
+            return self.library.get(viewer_id, [])
 
     @callback
     def _offer(self, pending: dict[str, PendingScreen]) -> None:
