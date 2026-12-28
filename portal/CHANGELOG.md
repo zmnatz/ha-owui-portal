@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0
+## 0.1.2
 
 - Each screen has a **Show** list, to pick a dashboard or a page that Portal saved. Restart Home Assistant after this update.
 
