@@ -7,6 +7,8 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import llm
 
+from custom_components.openwebui_portal.screens import find_entities
+
 from .conftest import DOMAIN, content
 
 
@@ -88,6 +90,55 @@ async def test_only_exposed_entities(hass, portal, setup, tools):
     async_expose_entity(hass, "conversation", "lock.front", False)
     hass.states.async_set("lock.front", "unlocked", {"friendly_name": "Front Lock"})
     await portal.values(viewer, lambda s: s["Front Lock"] is None)
+
+
+async def test_names_as_people_say_them(hass, portal, setup, tools):
+    viewer = await portal.connect("Fire Tablet")
+    await setup()
+    add_state(hass, "sensor.ecobee_temperature", "66.6", "Ecobee Current Temperature")
+    for domain in ("fan", "light"):
+        add_state(hass, f"{domain}.family_room_fan", "off", "Family Room Fan")
+    add_state(hass, "binary_sensor.wesley_motion", "off", "Wesley\u2019s Room Motion")
+    add_state(hass, "light.front_door", "off", "Front Door")
+    add_state(hass, "lock.front_door", "locked", "Front Door")
+
+    names = {
+        "Ecobee Current Temperature": "sensor.ecobee_temperature",
+        "Family Room Fan": "fan.family_room_fan",
+        "Family Room Fan Light": "light.family_room_fan",
+        "Wesley's Room Motion": "binary_sensor.wesley_motion",
+        "Wesley's Room Motion Sensor": "binary_sensor.wesley_motion",
+        "Front Door Light": "light.front_door",
+    }
+    error, result = await tools("make_dashboard", name="Cool Entities", entities=list(names))
+    assert not error, result
+    assert set((await portal.screen(viewer))["data"]["states"]) == set(names)
+    _, saved = await tools("get_dashboard", name="Cool Entities")
+    assert set(saved["entities"]) == set(names)
+    assert find_entities(hass, list(names), "conversation") == names
+
+
+async def test_a_failed_name_says_what_to_use(hass, portal, setup, tools):
+    await portal.connect("Fire Tablet")
+    await setup()
+    add_state(hass, "light.kitchen", "on", "Kitchen")
+    add_state(hass, "light.kitchen_lights", "on", "Kitchen")
+    add_state(hass, "lock.front", "locked", "Front Lock")
+    add_state(hass, "lock.front_safe", "locked", "Front Locker", exposed=False)
+
+    error, result = await tools(
+        "make_dashboard", name="Home", entities=["Kitchen Lights", "Frnt Lock"]
+    )
+    assert error
+    assert "light.kitchen (Kitchen), light.kitchen_lights (Kitchen)" in result["error"]
+    assert "Similar: lock.front (Front Lock)" in result["error"]
+    assert "safe" not in result["error"]
+
+    # The IDs it gives work.
+    error, result = await tools(
+        "make_dashboard", name="Home", entities=["light.kitchen", "lock.front"]
+    )
+    assert not error, result
 
 
 async def test_secrets_stay_home(hass, portal, setup, tools):

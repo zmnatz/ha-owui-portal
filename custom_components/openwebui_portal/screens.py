@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from difflib import get_close_matches
+
 from homeassistant.components.homeassistant.exposed_entities import async_should_expose
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
@@ -68,29 +70,74 @@ def find_viewer(
     )
 
 
+def _domains(word: str) -> set[str]:
+    """Return the domains a word such as "lights" stands for."""
+    word = word.casefold().removesuffix("s")
+    return {"sensor", "binary_sensor"} if word == "sensor" else {word}
+
+
+@callback
+def _match(
+    hass: HomeAssistant, name: str, assistant: str | None, domains: set[str] | None = None
+) -> list[State]:
+    """Return every entity with this name or ID, within what the assistant may see."""
+    result = intent.async_match_targets(
+        hass,
+        intent.MatchTargetsConstraints(
+            name=name, domains=domains, assistant=assistant, allow_duplicate_names=True
+        ),
+    )
+    return result.states if result.is_match else []
+
+
+@callback
+def _candidates(hass: HomeAssistant, name: str, assistant: str | None) -> list[State]:
+    """Return the entities a name can mean. One is a match."""
+    # Phones type a curly apostrophe into names, and models a straight one.
+    spellings = dict.fromkeys((name, name.replace("\u2019", "'"), name.replace("'", "\u2019")))
+    for spelling in spellings:
+        if states := _match(hass, spelling, assistant):
+            # A fan, its light and its switch can share the name "Family Room Fan".
+            named = set().union(*map(_domains, name.split()))
+            return [s for s in states if s.domain in named] or states
+    # "Front Door Light" can be a light named "Front Door".
+    for spelling in spellings:
+        rest, _, last = spelling.rpartition(" ")
+        if rest and (states := _match(hass, rest, assistant, _domains(last))):
+            return states
+    return []
+
+
+@callback
+def _similar(hass: HomeAssistant, name: str, assistant: str | None) -> list[State]:
+    """Return the entities with the closest names, within what the assistant may see."""
+    states: dict[str, State] = {}
+    for state in hass.states.async_all():
+        if assistant is None or async_should_expose(hass, assistant, state.entity_id):
+            states.setdefault(state.name.casefold(), state)
+    return [states[close] for close in get_close_matches(name.casefold(), states)]
+
+
 @callback
 def find_entities(hass: HomeAssistant, names: list[str], assistant: str | None) -> dict[str, str]:
     """Map entity names or IDs to entity IDs, within what the assistant may see."""
     found: dict[str, str] = {}
-    missing: list[str] = []
+    problems: list[str] = []
     for name in names:
         name = name.strip()
-        if hass.states.get(name) and (
-            assistant is None or async_should_expose(hass, assistant, name)
-        ):
-            found[name] = name
+        states = _candidates(hass, name, assistant)
+        if len(states) == 1:
+            found[name] = states[0].entity_id
             continue
-        result = intent.async_match_targets(
-            hass, intent.MatchTargetsConstraints(name=name, assistant=assistant)
-        )
-        if result.is_match and len(result.states) == 1:
-            found[name] = result.states[0].entity_id
+        options = states or _similar(hass, name, assistant)
+        listed = ", ".join(f"{state.entity_id} ({state.name})" for state in options)
+        if states:
+            problems.append(f"'{name}' can be any of: {listed}.")
         else:
-            missing.append(name)
-    if missing:
+            problems.append(f"'{name}' was not found." + (f" Similar: {listed}." if listed else ""))
+    if problems:
         raise ServiceValidationError(
-            "No single exposed entity matches: " + ", ".join(missing)
-            if assistant
-            else "No single entity matches: " + ", ".join(missing)
+            f"No single {'exposed ' if assistant else ''}entity matches. {' '.join(problems)} "
+            "Nothing was changed. Try again with entity IDs for these."
         )
     return found
