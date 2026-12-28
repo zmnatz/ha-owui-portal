@@ -4,11 +4,14 @@ import asyncio
 from unittest.mock import patch
 
 import pytest
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from yarl import URL
 
 from .conftest import ADMIN, DOMAIN
+from .test_app import screens
 
 BASE = f"/api/{DOMAIN}/screen"
 
@@ -74,6 +77,30 @@ async def test_pair_and_show(portal, browser):
     other = await browser()
     assert (await other.get(f"{BASE}/events")).status == 401
     assert (await ask(other))[0]["status"] == "pending"
+
+
+async def test_adopt_from_home_assistant(hass, portal, browser):
+    client = await browser()
+    pairing, _ = await ask(client)
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    await entry.runtime_data.coordinator.async_refresh()
+    await hass.async_block_till_done()
+    flow = screens(hass)[pairing["id"]]
+    form = await hass.config_entries.flow.async_configure(flow["flow_id"])
+    assert form["description_placeholders"]["code"].replace(" ", "") == pairing["code"]
+    await hass.config_entries.flow.async_configure(flow["flow_id"], {"name": "Hall"})
+    await hass.async_block_till_done()
+
+    # Portal lets the screen in, and it is a device with entities.
+    paired = (await portal.call("GET", "/admin/viewers"))["paired"]
+    assert [(v["id"], v["name"]) for v in paired] == [(pairing["id"], "Hall")]
+    stream = await client.get(f"{BASE}/events")
+    assert stream.status == 200
+    stream.close()
+    device = dr.async_get(hass).async_get_device({(DOMAIN, pairing["id"])})
+    assert device.name == "Hall"
+    assert len(er.async_entries_for_device(er.async_get(hass), device.id)) == 4
+    assert not screens(hass)
 
 
 @pytest.mark.parametrize(

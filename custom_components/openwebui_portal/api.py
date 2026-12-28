@@ -54,7 +54,6 @@ class PendingScreen:
     name: str
     code: str
     browser: str
-    ip: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,7 +148,7 @@ class PortalClient:
                 }
                 pending = {
                     item["id"]: PendingScreen(
-                        item["id"], item["name"], item["code"], item["browser"], item["ip"]
+                        item["id"], item["name"], item["code"], item["browser"]
                     )
                     for item in listing["pending"]
                 }
