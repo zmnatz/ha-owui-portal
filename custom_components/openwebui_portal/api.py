@@ -26,6 +26,10 @@ class PortalForbiddenError(PortalError):
     """The API key may not do this."""
 
 
+class PortalConflictError(PortalError):
+    """The request does not fit what Portal has, such as a name in use."""
+
+
 class PortalNotFoundError(PortalError):
     """The viewer is not connected, or the key cannot see it."""
 
@@ -40,6 +44,30 @@ class Viewer:
     width: int | None = None
     height: int | None = None
     theme: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class PendingScreen:
+    """A browser that waits for approval, and the code it shows."""
+
+    id: str
+    name: str
+    code: str
+    browser: str
+    ip: str
+
+
+@dataclass(frozen=True, slots=True)
+class Listing:
+    """The viewers a key can see.
+
+    `complete` tells whether that includes offline ones. Only the admin key
+    sees screens that wait for approval.
+    """
+
+    viewers: dict[str, Viewer]
+    complete: bool
+    pending: dict[str, PendingScreen]
 
 
 def normalize_url(value: str) -> str:
@@ -95,15 +123,17 @@ class PortalClient:
                     401: PortalAuthError,
                     403: PortalForbiddenError,
                     404: PortalNotFoundError,
+                    409: PortalConflictError,
                 }.get(response.status, PortalError)
                 raise error(f"Portal refused the request: {detail}")
         except (aiohttp.ClientError, TimeoutError, ValueError) as err:
             raise PortalError(f"Cannot reach Portal: {err or type(err).__name__}") from err
 
-    async def async_viewers(self) -> tuple[dict[str, Viewer], bool]:
-        """Return viewers by ID, and whether the list includes offline ones."""
+    async def async_viewers(self) -> Listing:
+        """Return the viewers, and the screens that wait for approval."""
         state = await self._request("GET", "/portal")
         paired: dict[str, Viewer] = {}
+        pending: dict[str, PendingScreen] = {}
         complete = False
         if self._admin:
             try:
@@ -117,6 +147,12 @@ class PortalClient:
                     item["id"]: Viewer(item["id"], item["name"], False)
                     for item in listing["paired"]
                 }
+                pending = {
+                    item["id"]: PendingScreen(
+                        item["id"], item["name"], item["code"], item["browser"], item["ip"]
+                    )
+                    for item in listing["pending"]
+                }
         connected = {
             item["id"]: Viewer(
                 item["id"],
@@ -128,7 +164,11 @@ class PortalClient:
             )
             for item in state["viewers"]
         }
-        return paired | connected, complete
+        return Listing(paired | connected, complete, pending)
+
+    async def async_approve(self, viewer: str, name: str) -> None:
+        """Pair a screen that waits for approval."""
+        await self._request("POST", "/admin/viewers", json={"id": viewer, "name": name})
 
     async def async_screen(self, viewer: str) -> str | None:
         """Return the HTML a viewer is showing."""

@@ -4,6 +4,8 @@ import logging
 from datetime import timedelta
 
 DOMAIN = "openwebui_portal"
+# In a config entry that the Portal app made: the app's slug.
+CONF_APP = "app"
 LOGGER = logging.getLogger(__package__)
 
 POLL_INTERVAL = timedelta(seconds=15)
