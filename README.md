@@ -378,7 +378,11 @@ Every push to `develop` builds the app with that integration, on the generated [
 1. Back up Home Assistant. If the integration came from the Marketplace or HACS, remove it there, or the app leaves that copy alone.
 2. If you have the released app, stop it and turn off **Start on boot**.
 3. Delete the **Open WebUI Portal** entry in **Settings** > **Devices & services**.
-4. In the app store, add the repository `https://github.com/zmnatz/ha-owui-portal#app-develop`.
+4. Add the app repository:
+
+   [![Add the develop app repository to your Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fzmnatz%2Fha-owui-portal%23app-develop)
+
+   By hand, add `https://github.com/zmnatz/ha-owui-portal#app-develop`, including `#app-develop`, in the app store.
 5. Install **Open WebUI Portal (develop)**, start it, and restart Home Assistant when it asks.
 
 New builds show up as updates, such as `0.2.3.57`. To get one at once, select **Check for updates** in the app store. To go back, stop the develop app and turn off its **Start on boot**, delete the entry again, start the released app and restart Home Assistant. If Portal is then offered under **Discovered**, select **Add**.
