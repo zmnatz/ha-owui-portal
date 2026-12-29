@@ -13,6 +13,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.openwebui_portal.api import PortalClient, PortalError
+from custom_components.openwebui_portal.coordinator import viewer_of
 
 from .conftest import ADMIN, DOMAIN, _addresses
 from .test_app import screens
@@ -25,6 +26,11 @@ BASE = f"/api/{DOMAIN}/card"
 
 async def save(hass, name="Doors", **data):
     await hass.services.async_call(DOMAIN, "make_dashboard", {"name": name, **data}, blocking=True)
+
+
+def screen_names(hass, entry):
+    devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    return [device.name for device in devices if viewer_of(device)]
 
 
 async def heartbeat(hass):
@@ -137,9 +143,7 @@ async def test_a_card_starts_a_hidden_viewer(hass, portal, setup, card, tools): 
     for _ in range(2):
         await entry.runtime_data.coordinator.async_refresh()
         await hass.async_block_till_done()
-        registry = dr.async_get(hass)
-        devices = dr.async_entries_for_config_entry(registry, entry.entry_id)
-        assert [device.name for device in devices] == ["Kitchen"]
+        assert screen_names(hass, entry) == ["Kitchen"]
         assert not [e for e in er.async_get(hass).entities.values() if viewer in e.unique_id]
         assert not screens(hass)
         _, listing = await tools("list_screens")
@@ -475,7 +479,7 @@ async def test_no_viewer_is_left_behind(hass, portal, setup, card):
         assert left
         assert await hass.config_entries.async_reload(entry.entry_id)
         await hass.async_block_till_done()
-        assert not dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+        assert not screen_names(hass, entry)
     assert PortalClient.async_unpair is unpair
     await heartbeat(hass)
     assert await paired(portal) == {}
@@ -501,7 +505,7 @@ async def test_a_reload_waits_for_a_viewer_that_is_being_made(hass, portal, setu
         go_on.set()
         await asyncio.gather(start, reload)
     await hass.async_block_till_done()
-    assert not dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    assert not screen_names(hass, entry)
     viewer = entry.runtime_data.manager.cards.viewers["doors"].id
     assert await paired(portal) == {"Card: Doors": viewer}
 

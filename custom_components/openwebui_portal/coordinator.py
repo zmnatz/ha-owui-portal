@@ -26,6 +26,24 @@ from .api import (
 from .const import DOMAIN, LOGGER, POLL_INTERVAL
 
 
+# Starts the identifier of a dashboard's device. Portal's viewer IDs have no colon.
+_DASHBOARD = "dashboard:"
+
+
+@callback
+def viewer_of(device: dr.DeviceEntry) -> str | None:
+    """Return the viewer ID of a screen's device."""
+    ids = (i for domain, i in device.identifiers if domain == DOMAIN)
+    return next((i for i in ids if not i.startswith(_DASHBOARD)), None)
+
+
+@callback
+def dashboard_of(device: dr.DeviceEntry) -> str | None:
+    """Return the key of a dashboard's device."""
+    ids = (i for domain, i in device.identifiers if domain == DOMAIN)
+    return next((i.removeprefix(_DASHBOARD) for i in ids if i.startswith(_DASHBOARD)), None)
+
+
 class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
     """Poll Portal for its viewers."""
 
@@ -57,6 +75,24 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
         )
 
     @callback
+    def async_sync_dashboards(self, names: dict[str, str]) -> None:
+        """Have a device for each dashboard, by key, so that it can be deleted like one."""
+        registry = dr.async_get(self.hass)
+        entry_id = self.config_entry.entry_id
+        for device in dr.async_entries_for_config_entry(registry, entry_id):
+            if (key := dashboard_of(device)) and key not in names:
+                registry.async_remove_device(device.id)
+        for key, name in names.items():
+            registry.async_get_or_create(
+                config_entry_id=entry_id,
+                identifiers={(DOMAIN, f"{_DASHBOARD}{key}")},
+                name=name,
+                manufacturer="Open WebUI",
+                model="Portal",
+                entry_type=dr.DeviceEntryType.SERVICE,
+            )
+
+    @callback
     def hide(self, viewer_id: str) -> None:
         """Keep a viewer out of the list from now on."""
         self._hidden.add(viewer_id)
@@ -82,9 +118,8 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
         for device in dr.async_entries_for_config_entry(
             dr.async_get(self.hass), self.config_entry.entry_id
         ):
-            for domain, viewer_id in device.identifiers:
-                if domain == DOMAIN:
-                    known[viewer_id] = Viewer(viewer_id, device.name or viewer_id, False)
+            if viewer_id := viewer_of(device):
+                known[viewer_id] = Viewer(viewer_id, device.name or viewer_id, False)
         return known
 
     async def _async_update_data(self) -> dict[str, Viewer]:

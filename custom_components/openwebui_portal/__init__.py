@@ -5,9 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import aiohttp
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import CONF_API_KEY, CONF_URL, Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_create_clientsession, async_get_clientsession
@@ -16,7 +17,7 @@ from homeassistant.helpers.typing import ConfigType
 from .api import PortalClient
 from .cards import CardViewers, async_remove_all
 from .const import DOMAIN
-from .coordinator import PortalCoordinator
+from .coordinator import PortalCoordinator, dashboard_of, viewer_of
 from .dashboards import DashboardManager
 from .describe import async_setup_describe
 from .frame import async_setup_cards, async_update_cards
@@ -110,11 +111,17 @@ async def async_unload_entry(hass: HomeAssistant, entry: PortalConfigEntry) -> b
 async def async_remove_config_entry_device(
     hass: HomeAssistant, entry: PortalConfigEntry, device: dr.DeviceEntry
 ) -> bool:
-    """Let the user delete a viewer that is not connected."""
-    viewers = entry.runtime_data.coordinator.data
-    ids = {viewer_id for domain, viewer_id in device.identifiers if domain == DOMAIN}
-    if any(viewers[i].connected for i in ids if i in viewers):
+    """Let the user delete a dashboard, or a viewer that is not connected."""
+    if entry.state is not ConfigEntryState.LOADED:
+        raise HomeAssistantError("Portal is not connected. Try again later.")
+    data = entry.runtime_data
+    if key := dashboard_of(device):
+        if dashboard := data.manager.dashboards.get(key):
+            await data.manager.async_delete(dashboard.name)
+        return True
+    viewers = data.coordinator.data
+    viewer_id = viewer_of(device)
+    if viewer_id in viewers and viewers[viewer_id].connected:
         return False
-    for viewer_id in ids:
-        viewers.pop(viewer_id, None)
+    viewers.pop(viewer_id, None)
     return True

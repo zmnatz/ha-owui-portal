@@ -81,7 +81,7 @@
     },
     "sensor": {
       "dashboard": {
-        "name": "Dashboard"
+        "name": "Portal"
       }
     }
   },
@@ -128,18 +128,18 @@
   },
   "services": {
     "delete_dashboard": {
-      "name": "Delete dashboard",
-      "description": "Deletes a saved dashboard and clears the screens that show it.",
+      "name": "Delete Portal",
+      "description": "Deletes a saved Portal and clears the screens that show it.",
       "fields": {
         "name": {
           "name": "Name",
-          "description": "The dashboard to delete."
+          "description": "The Portal to delete."
         }
       }
     },
     "make_dashboard": {
-      "name": "Make dashboard",
-      "description": "Saves a dashboard, replacing one with the same name, and shows it on the chosen screens.",
+      "name": "Make Portal",
+      "description": "Saves a Portal, replacing one with the same name, and shows it on the chosen screens.",
       "fields": {
         "clock": {
           "name": "Clock",
@@ -159,7 +159,7 @@
         },
         "name": {
           "name": "Name",
-          "description": "The dashboard's name, also its title."
+          "description": "The Portal's name, also its title."
         },
         "note": {
           "name": "Note",
@@ -168,8 +168,8 @@
       }
     },
     "show_dashboard": {
-      "name": "Show dashboard",
-      "description": "Shows a saved dashboard.",
+      "name": "Show Portal",
+      "description": "Shows a saved Portal.",
       "fields": {
         "device_id": {
           "name": "Screens",
@@ -177,7 +177,7 @@
         },
         "name": {
           "name": "Name",
-          "description": "The dashboard to show."
+          "description": "The Portal to show."
         }
       }
     }
