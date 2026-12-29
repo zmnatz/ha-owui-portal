@@ -220,10 +220,19 @@ If the app can't sign in with OAuth, create a long-lived access token in your Ho
 - Pages only show things; nothing on them can be tapped yet.
 - The weather tile shows current conditions, not the forecast.
 - Portal can list a tablet as connected for a while after it drops off the network, and so can its connection sensor. When an assistant shows something, the integration checks that the screen responds.
-- Tested with Portal 0.5.0, which the app includes, and 0.4.3. On 0.4.3, calendars only show their current or next event.
+- Tested with Portal 0.5.2, which the app includes, and 0.4.3. On 0.4.3, calendars only show their current or next event.
 - With a limited key, calendar events need a key that can write to all stores.
 - Portal is an alpha project, so an update there can break this.
 
 ## Test
 
 `./test.sh` runs the tests against a real Portal server, which it starts with `uvx`. Set `PORTAL_COMMAND='uvx oportal@0.4.3'` to use another version. The test harness trails Home Assistant by a release or two.
+
+## Contribute and release
+
+The repository follows gitflow. Branch from `develop`, and open pull requests into it. `main` is the latest release.
+
+To release, run **Actions** > **release** > **Run workflow**. It opens a pull request from `release/<version>` into `main`. Merging it, with a merge commit, tags the version, publishes the GitHub release and merges `main` back into `develop`. This needs the `RELEASE_TOKEN` [secret](https://github.com/zmnatz/github-workflows#the-token).
+
+The app on the [`app`](https://github.com/zmnatz/ha-owui-portal/tree/app) branch has the same version. After a release, run its `sync.sh` and merge into `app`.
+
