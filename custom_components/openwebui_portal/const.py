@@ -12,6 +12,10 @@ POLL_INTERVAL = timedelta(seconds=15)
 # Pages warn that they are not live after three missed heartbeats.
 HEARTBEAT = timedelta(seconds=60)
 PUSH_COOLDOWN = 1.0
+EVENTS_INTERVAL = timedelta(minutes=5)
+# For one calendar.
+EVENTS_SECONDS = 10
+EVENTS_LIMIT = 1000
 MESSAGE_SECONDS = 15
 # How long a screen gets to prove that it shows what it was sent.
 RESPONSE_SECONDS = 5

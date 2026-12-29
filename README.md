@@ -19,6 +19,7 @@ A Home Assistant custom integration that puts live dashboards on [Portal](https:
 
 - **Each paired viewer is a device,** with a connection sensor, the dashboard it shows, a list to pick another from, a button to clear it and a notify entity for messages.
 - **Values stay live without AI.** Changes arrive within about two seconds. A page that stops getting updates says "Not live" after about three minutes.
+- **Calendars show their events,** as an agenda or in a design of your own. This needs Portal 0.5.0.
 - **An assistant can only show what it can see:** the entities exposed to Assist.
 - **Screens are shared.** Before each update the integration checks that its own page is still showing. When another agent has put up a page, it stops.
 
@@ -113,13 +114,16 @@ On the screen, open your Home Assistant address followed by `/portal`, such as `
 
 This needs Portal's admin key, which the app sets up for you. To change the key later, open the integration's three-dot menu > **Reconfigure**.
 
-This address works for any Portal that the integration is connected to. The screen needs no Home Assistant login, so it only opens on your home network. If Home Assistant is behind a reverse proxy, it must be [set up to see the real addresses](https://www.home-assistant.io/integrations/http/#reverse-proxies). Portal's own Admin page and Trusted mode are not available there. A screen that was added at Portal's own address has to be added again.
+This address works for any Portal that the integration is connected to. The screen needs no Home Assistant login, so it only opens on your home network. If Home Assistant is behind a reverse proxy, it must be [set up to see the real addresses](https://www.home-assistant.io/integrations/http/#reverse-proxies). For several screens in one browser, such as frames side by side on a Home Assistant dashboard, add a name of your choice to each address: `/portal?screen=left`, `/portal?screen=right`. Use lowercase letters and digits. Each is added as a screen of its own.
+
+Portal's own Admin page and Trusted mode are not available there. A screen that was added at Portal's own address has to be added again.
 
 ## Ask for
 
 | Say | What happens |
 | --- | --- |
 | "Make a dashboard called Morning with the weather and my commute on the kitchen tablet" | Saves it and shows it, with a tile for each entity |
+| "Put the family calendar on the kitchen tablet" | Shows what is coming up, by day |
 | "Add the garage to Morning" | Changes it on every screen that shows it |
 | "Show Morning in the hall" | Shows a saved dashboard, by screen or area |
 | "Design a page that looks like our house, with the lock and the lights" | The agent writes the page itself. Slower, so better typed than spoken |
@@ -146,6 +150,18 @@ data:
 
 With `html`, `make_dashboard` shows your own page. `<span data-entity="lock.front"></span>` becomes that entity's live state, and `data-attribute` picks an attribute.
 
+For a calendar in `entities`, the page gets its events in a script:
+
+```html
+<script>
+ha.onUpdate(states => {
+  for (const event of states['calendar.family']?.events ?? []) console.log(event.start, event.summary);
+});
+</script>
+```
+
+They have `start`, `end`, `summary` and `location`, and run from this month to the end of the month after next. An all-day event has dates without a time, and ends on the day after its last. Home Assistant keeps them in a Portal store for each dashboard, which the screen can only read. It checks for changes every five minutes, and when the calendar's current or next event changes.
+
 ## MCP
 
 Other AI apps can use Portal through Home Assistant. Portal needs no hostname or key of its own for this:
@@ -165,8 +181,10 @@ This is not an ingress address. Ingress only accepts a browser session from Home
 - Pages only show things; nothing on them can be tapped yet.
 - The weather tile shows current conditions, not the forecast.
 - Portal can list a tablet as connected for a while after it drops off the network, and so can its connection sensor. When an assistant shows something, the integration checks that the screen responds.
+- Tested with Portal 0.5.0, which the app includes, and 0.4.3. On 0.4.3, calendars only show their current or next event.
+- With a limited key, calendar events need a key that can write to all stores.
 - Portal is an alpha project, so an update there can break this.
 
 ## Test
 
-`./test.sh` runs the tests against a real Portal server, which it starts with `uvx`. The test harness trails Home Assistant by a release or two.
+`./test.sh` runs the tests against a real Portal server, which it starts with `uvx`. Set `PORTAL_COMMAND='uvx oportal@0.4.3'` to use another version. The test harness trails Home Assistant by a release or two.

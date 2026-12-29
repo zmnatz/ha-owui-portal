@@ -1,6 +1,6 @@
 """Run the integration against a real Portal server.
 
-PORTAL_COMMAND is the `oportal` to start, for example `uvx oportal@latest`.
+PORTAL_COMMAND is the `oportal` to start, for example `uvx oportal@0.5.0`.
 """
 
 import asyncio
@@ -38,7 +38,7 @@ def portal_url(tmp_path_factory):
     folder = tmp_path_factory.mktemp("portal")
     process = subprocess.Popen(
         [
-            *shlex.split(os.environ.get("PORTAL_COMMAND", "uvx oportal@latest")),
+            *shlex.split(os.environ.get("PORTAL_COMMAND", "uvx oportal@0.5.0")),
             *("--isolated", "--host", "127.0.0.1", "--port", str(port)),
             *("--admin-api-key", ADMIN, "--cwd", str(folder)),
         ],
@@ -141,6 +141,13 @@ class Portal:
     async def screen(self, viewer):
         return await self.call("GET", "/portal", viewer=viewer)
 
+    async def data(self, viewer):
+        """Return what the integration sent to the page on screen."""
+        screen = await self.screen(viewer)
+        if "data" in screen:  # Portal 0.4
+            return screen["data"]
+        return json.loads(screen["state"].get("home_assistant", "null"))
+
     async def show(self, viewer, content):
         await self.call("POST", "/portal", {"viewer": viewer, "content": content})
 
@@ -148,7 +155,7 @@ class Portal:
         """Wait until the data on screen passes a check."""
         async with asyncio.timeout(timeout):
             while True:
-                data = (await self.screen(viewer))["data"]
+                data = await self.data(viewer)
                 if data and check(data["states"]):
                     return data["states"]
                 await asyncio.sleep(0.1)

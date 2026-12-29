@@ -8,6 +8,12 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        portal: ["0.5.0", "0.4.3"]
+    env:
+      PORTAL_COMMAND: uvx oportal@${{ matrix.portal }}
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v6

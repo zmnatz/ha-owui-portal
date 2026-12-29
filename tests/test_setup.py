@@ -9,6 +9,8 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
+from custom_components.openwebui_portal import dashboards, pages
+
 from .conftest import ADMIN, DOMAIN
 
 
@@ -81,8 +83,66 @@ async def test_scoped_key(hass, portal, setup):
 
     hass.states.async_set("lock.front", "locked")
     await make(hass, mine, entities=["lock.front"])
-    assert (await portal.screen(mine))["data"]["states"]["lock.front"]["state"] == "locked"
+    assert (await portal.data(mine))["states"]["lock.front"]["state"] == "locked"
     assert (await portal.screen(other))["content"] is None
+
+
+async def test_attributes_that_are_gone_leave_the_screen(hass, portal, setup):
+    viewer = await portal.connect("Kitchen")
+    await setup()
+    hass.states.async_set("light.lamp", "on", {"brightness": 128})
+    await make(hass, viewer, entities=["light.lamp"])
+    lamp = (await portal.data(viewer))["states"]["light.lamp"]
+    assert lamp["attributes"]["brightness"] == 128
+
+    hass.states.async_set("light.lamp", "off")
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    lamp = (await portal.data(viewer))["states"]["light.lamp"]
+    assert (lamp["state"], "brightness" in lamp["attributes"]) == ("off", False)
+
+
+async def test_pages_on_screen_are_renewed_after_an_update(hass, portal, setup, monkeypatch):
+    viewer = await portal.connect("Kitchen")
+    entry = await setup()
+    hass.states.async_set("lock.front", "locked")
+    await make(hass, viewer, entities=["lock.front"])
+    old = (await portal.screen(viewer))["content"]
+
+    render = dashboards.Dashboard.render
+    monkeypatch.setattr(dashboards.Dashboard, "render", lambda self: render(self) + "<!-- new -->")
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert (await portal.screen(viewer))["content"] == old + "<!-- new -->"
+    assert (await portal.data(viewer))["states"]["lock.front"]["state"] == "locked"
+    assert viewer in entry.runtime_data.manager.active
+
+
+async def test_dashboard_that_was_let_go_is_found_on_the_screen(hass, portal, setup, monkeypatch):
+    viewer = await portal.connect("Kitchen")
+    other = await portal.connect("Hall")
+    entry = await setup()
+    hass.states.async_set("lock.front", "locked")
+    helper = pages._cache["runtime.js"]
+    monkeypatch.setitem(pages._cache, "runtime.js", helper + "/* old */")
+    await make(hass, viewer, entities=["lock.front"])
+    await portal.show(other, "<p>Theirs")
+    entry.runtime_data.manager.active.clear()
+    await entry.runtime_data.manager._async_changed()
+
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert state(hass, "sensor", viewer, "dashboard") == "Doors"
+    assert list(entry.runtime_data.manager.active) == [viewer]
+    hass.states.async_set("lock.front", "unlocked")
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert (await portal.data(viewer))["states"]["lock.front"]["state"] == "unlocked"
+    # The page on screen has the helper of this version again.
+    assert "/* old */" not in (await portal.screen(viewer))["content"]
+    assert (await portal.screen(other))["content"] == "<p>Theirs"
 
 
 async def test_other_agents_page_is_left_alone(hass, portal, setup):
@@ -93,7 +153,8 @@ async def test_other_agents_page_is_left_alone(hass, portal, setup):
     assert state(hass, "sensor", viewer, "dashboard") == "Doors"
 
     await portal.show(viewer, "<p>Theirs")
-    await portal.call("POST", "/portal/data", {"theirs": 1}, viewer=viewer)
+    kind = "data" if "data" in await portal.screen(viewer) else "state"
+    await portal.call("POST", f"/portal/{kind}", {"theirs": 1}, viewer=viewer)
     hass.states.async_set("lock.front", "unlocked")
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2))
     await hass.async_block_till_done(wait_background_tasks=True)
@@ -102,7 +163,7 @@ async def test_other_agents_page_is_left_alone(hass, portal, setup):
     await hass.services.async_call(DOMAIN, "make_dashboard", {"name": "Doors"}, blocking=True)
     await hass.services.async_call(DOMAIN, "delete_dashboard", {"name": "Doors"}, blocking=True)
     screen = await portal.screen(viewer)
-    assert (screen["content"], screen["data"]) == ("<p>Theirs", {"theirs": 1})
+    assert (screen["content"], screen[kind]) == ("<p>Theirs", {"theirs": 1})
     assert state(hass, "sensor", viewer, "dashboard") == "unknown"
 
 

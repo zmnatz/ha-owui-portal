@@ -40,7 +40,7 @@ async def test_dashboard_by_name_stays_live(hass, portal, setup, tools):
     )
     assert not error, result
     assert result["screen"] == "Fire Tablet" and result["shown"]
-    states = (await portal.screen(viewer))["data"]["states"]
+    states = (await portal.data(viewer))["states"]
     assert states["front lock"]["state"] == "locked"
 
     hass.states.async_set("lock.front", "unlocked", {"friendly_name": "Front Lock"})
@@ -112,7 +112,7 @@ async def test_names_as_people_say_them(hass, portal, setup, tools):
     }
     error, result = await tools("make_dashboard", name="Cool Entities", entities=list(names))
     assert not error, result
-    assert set((await portal.screen(viewer))["data"]["states"]) == set(names)
+    assert set((await portal.data(viewer))["states"]) == set(names)
     _, saved = await tools("get_dashboard", name="Cool Entities")
     assert set(saved["entities"]) == set(names)
     assert find_entities(hass, list(names), "conversation") == names
@@ -154,7 +154,7 @@ async def test_secrets_stay_home(hass, portal, setup, tools):
         brand="x",
     )
     await tools("make_dashboard", name="Door", entities=["Door"])
-    state = (await portal.screen(viewer))["data"]["states"]["Door"]
+    state = (await portal.data(viewer))["states"]["Door"]
     assert state["attributes"] == {"friendly_name": "Door", "brand": "x"}
 
 
