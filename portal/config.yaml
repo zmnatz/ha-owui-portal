@@ -1,5 +1,5 @@
 name: Open WebUI Portal
-version: "0.1.3"
+version: "0.1.4"
 slug: portal
 description: Live dashboards on your tablets and screens, made by your assistant
 url: https://github.com/zmnatz/ha-owui-portal

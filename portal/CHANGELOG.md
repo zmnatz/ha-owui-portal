@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.4
+
+- Portal 0.5.2.
+- A screen that stops waiting to be approved drops off the list after about 20 seconds, instead of five minutes.
+- Shared stores hold up to 10 MiB.
+- Portal's Admin page shows live previews of every screen, and **Show** there keeps a screen's stores.
+
 ## 0.1.3
 
 - Portal 0.5.0. Screens stay approved. Restart Home Assistant after this update, then reload the screens that are open once. Later updates reload them by themselves.
