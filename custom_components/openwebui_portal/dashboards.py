@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import secrets
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field, replace
@@ -30,8 +31,17 @@ from . import pages
 from .api import PortalError, PortalForbiddenError, PortalNotFoundError, SavedPage
 from .calendars import CalendarStores, calendars
 from .cards import CardViewers
-from .const import DOMAIN, HEARTBEAT, ITEMS_IN_VALUES, ITEMS_LIMIT, LOGGER, PUSH_COOLDOWN
+from .const import (
+    DOMAIN,
+    HEARTBEAT,
+    ITEMS_IN_VALUES,
+    ITEMS_LIMIT,
+    LOGGER,
+    PUSH_COOLDOWN,
+    STATE_LIMIT,
+)
 from .coordinator import PortalCoordinator
+from .forecasts import Forecasts, weather
 from .lists import TickStores, async_read_list, can_tick, subscribe, todo_lists
 
 # Attributes that hold credentials, or links that contain them.
@@ -81,6 +91,11 @@ def _digest(content: str) -> str:
     return sha256(content.encode()).hexdigest()
 
 
+def _size(values: dict[str, Any]) -> int:
+    """Return how much values count for in Portal, which gets them as text in JSON."""
+    return len(json.dumps(json.dumps(values)))
+
+
 def describe_state(hass: HomeAssistant, state: State) -> dict[str, Any]:
     """Return what a page gets to know about an entity."""
     result: dict[str, Any] = {
@@ -122,6 +137,7 @@ class DashboardManager:
         self.cards = cards
         self.calendars = CalendarStores(hass, self.client)
         self.ticks = TickStores(hass, self.client, self._may_tick)
+        self.forecasts = Forecasts(hass)
         self._stop_states: Callable[[], None] | None = None
         self._stop_lists: list[Callable[[], None]] = []
         self._stop_heartbeat: Callable[[], None] | None = None
@@ -565,11 +581,18 @@ class DashboardManager:
 
     async def _async_values(self, viewer: str, key: str) -> dict[str, Any]:
         dashboard = self._require(key)
+        await self.forecasts.async_refresh(
+            entity_id
+            for entity_id in weather(dashboard.entities.values())
+            if self._may_show(dashboard, entity_id)
+        )
         states: dict[str, Any] = {}
         for name, entity_id in dashboard.entities.items():
             state = self.hass.states.get(entity_id)
             if state and self._may_show(dashboard, entity_id):
                 states[name] = describe_state(self.hass, state)
+                if forecast := self.forecasts.get(entity_id):
+                    states[name]["forecast"] = forecast
             else:
                 states[name] = None
         # Without a store, lists go with the values and nothing can be ticked.
@@ -577,7 +600,13 @@ class DashboardManager:
             for item in await self._async_lists(dashboard):
                 if states[item["id"]]:
                     states[item["id"]]["items"] = item["items"][:ITEMS_IN_VALUES]
-        return {"updated": dt_util.utcnow().isoformat(), "states": states}
+        values = {"updated": dt_util.utcnow().isoformat(), "states": states}
+        forecasts = [item["forecast"] for item in states.values() if item and "forecast" in item]
+        for kind in ("hourly", "daily") if forecasts else ():
+            if _size(values) > STATE_LIMIT:
+                for forecast in forecasts:
+                    forecast.pop(kind, None)
+        return values
 
     @callback
     def _track(self) -> None:

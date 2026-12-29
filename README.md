@@ -23,6 +23,7 @@ A Home Assistant custom integration that puts live dashboards on [Portal](https:
 - **Values stay live without AI.** Changes arrive within about two seconds. A page that stops getting updates says "Not live" after about three minutes.
 - **Each dashboard is a device too,** so you can [delete it](#delete-a-dashboard) like any other. Home Assistant calls it a Portal there and on cards, because it has dashboards of its own.
 - **Dashboards also fit on a card** in Home Assistant itself, [on any device](#show-a-dashboard-on-a-card).
+- **Weather shows the days ahead,** with the high and low of each, if your weather integration has a forecast.
 - **Calendars show their events,** as an agenda or in a design of your own. This needs Portal 0.5.0.
 - **To-do and shopping lists can be ticked off** on the screen, and stay in step with Home Assistant.
 - **An assistant can only show what it can see:** the entities exposed to Assist.
@@ -55,7 +56,7 @@ You don't need it for daily use. It manages Portal itself, such as its screens a
 1. In Home Assistant, as an administrator, go to **Settings** > **Devices & services** > **Open WebUI Portal** and select **Configure** (the gear) > **Open Portal's Admin page**. It shows the key and a link to Admin.
 2. Open the link and sign in with the key.
 
-The address is your Home Assistant address followed by `/portal/admin`, such as `https://home.example.com/portal/admin`. Like the screens, it only opens on your home network. **Open Web UI** on the app's page has links to Admin and to the viewer.
+The address is your Home Assistant address followed by `/portal/admin`, such as `https://home.example.com/portal/admin`. Like the screens, it only opens on your home network. **Open Web UI** on the app's page opens it too.
 
 To choose your own key, set **Admin key** in the app's **Configuration** tab. If you don't see it, turn on the switch for unused optional options. Save, restart the app, and sign in with your key. Home Assistant learns the new key by itself, and your screens stay approved.
 
@@ -235,6 +236,18 @@ ha.onUpdate(states => {
 
 They have `start`, `end`, `summary` and `location`, and run from this month to the end of the month after next. An all-day event has dates without a time, and ends on the day after its last. See [how they reach the screen](docs/use-cases.md#calendar-events).
 
+For a weather entity, the page gets the forecast the same way:
+
+```html
+<script>
+ha.onUpdate(states => {
+  for (const day of states['weather.home']?.forecast?.daily ?? []) console.log(day.datetime, day.condition, day.temperature, day.templow);
+});
+</script>
+```
+
+`daily` has up to eight days from today. `temperature` is the high and `templow` the low. If the entity has an hourly forecast, `hourly` has the next 24 hours. Both can also have `precipitation_probability`, `precipitation`, `wind_speed` and `humidity`. Everything but `datetime` can be missing. See [how it reaches the screen](docs/use-cases.md#weather-forecasts).
+
 For a to-do list, the page gets the items the same way, and can tick them:
 
 ```html
@@ -390,7 +403,6 @@ If the app can't sign in with OAuth, create a long-lived access token in your Ho
 
 - The only thing a person at a screen can do is [tick off to-do items](docs/use-cases.md#the-shopping-list). Nothing else can be tapped to control your home.
 - Screens have no Home Assistant login, so anyone who can touch one can tick and untick the lists on it. Ticking needs Portal 0.5.0 or later, with approval of new screens. Without these, lists are view only.
-- The weather tile shows current conditions, not the forecast.
 - Portal can list a tablet as connected for a while after it drops off the network, and so can its connection sensor. When an assistant shows something, the integration checks that the screen responds.
 - Tested with Portal 0.5.2, which the app includes, and 0.4.3. On 0.4.3, calendars only show their current or next event.
 - With a limited key, calendar events and ticking need one that can write to all stores.

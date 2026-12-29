@@ -21,11 +21,11 @@ An assistant can word things its own way, so your result can differ from the scr
 
 > Make a dashboard called Morning on the kitchen tablet with the weather, my commute, the front door and the garage door. Add the note "Trash goes out today".
 
-![Dashboard called Morning in the morning, with the note "Trash goes out today" and four tiles: partly cloudy and 54°F, a commute of 24 minutes, front door locked and garage door closed](images/morning.png)
+![Dashboard called Morning in the morning, with the note "Trash goes out today" and four tiles: partly cloudy and 54°F with the forecast for five days, a commute of 24 minutes, front door locked and garage door closed](images/morning.png)
 
 **Needs:** a weather entity, and a sensor with your travel time, such as one from the [Waze Travel Time](https://www.home-assistant.io/integrations/waze_travel_time/) integration.
 
-The weather tile shows the current conditions. The note is fixed text, and stays until you change the dashboard.
+The weather tile shows the current conditions, and the next few days if the entity has a forecast. The note is fixed text, and stays until you change the dashboard.
 
 ### The family calendar
 
@@ -134,6 +134,7 @@ flowchart LR
   entities -- "a value changes" --> integration
   integration -- "the page, once" --> portal
   integration -- "values, after about 1 second<br>and every 60 seconds" --> portal
+  integration -- "weather forecasts, with the values,<br>read every 15 minutes" --> portal
   integration -- "calendar events, in a store,<br>checked every 5 minutes" --> portal
   integration -- "to-do items, in a store,<br>when the list changes" --> portal
   portal --> page
@@ -156,6 +157,12 @@ The state of a calendar in Home Assistant only has one event. So the integration
 The items of a list reach the screen in the same store as calendar events, as soon as the list changes. A tick goes the other way, through a second store that the page can write to. The integration waits on that store, and calls `todo.update_item`.
 
 Anyone who can touch a screen can write anything into that store, so the integration does not trust it. It only takes a new status, `completed` or `needs_action`, for an item that exists, on a list that the dashboard shows and the assistant that made it may see. Everything else is thrown away. A tick from while the integration was not running is thrown away too.
+
+### Weather forecasts
+
+The state of a weather entity only has the current conditions. So the integration reads the forecast itself, about every 15 minutes, and sends it along with the values. This also works on Portal 0.4.3 and with a limited key. If the entity has no daily forecast, the days are made from its forecast by day and night, or by hour. While the entity is unavailable, the last forecast stays, without the days that have passed.
+
+Portal accepts 64 KiB of values for a screen. If a dashboard has more, the hourly forecasts are left out first, and then the daily ones.
 
 ### What a screen may show
 
