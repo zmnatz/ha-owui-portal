@@ -20,6 +20,9 @@ from yarl import URL
 from .const import DOMAIN
 
 SHORT_URL = "/portal"
+# A browser is one screen. With ?screen=<name> it can be several, each with a
+# cookie of its own, for frames next to each other on one page.
+_SCREEN = "[a-z0-9]{1,32}"
 # Under /api, where Home Assistant's service worker does not cache anything.
 BASE = f"/api/{DOMAIN}/screen"
 COOKIE = f"{DOMAIN}_screen"
@@ -67,7 +70,7 @@ _SHIM = """<script>(() => {
   Object.defineProperty(HTMLIFrameElement.prototype, 'srcdoc', {
     ...srcdoc, set(value) { srcdoc.set.call(this, page(value)); },
   });
-})();</script>""" % json.dumps(BASE)
+})();</script>"""
 
 
 def _allowed(hass: HomeAssistant, request: web.Request) -> bool:
@@ -95,8 +98,15 @@ class ShortUrlView(HomeAssistantView):
 
     async def get(self, request: web.Request) -> web.Response:
         """Go to the viewer."""
+        screen = request.query.get("screen")
+        if screen and not re.fullmatch(_SCREEN, screen):
+            return web.Response(
+                status=HTTPStatus.BAD_REQUEST,
+                text="A screen's name has up to 32 lowercase letters and digits.",
+            )
+        base = f"{BASE}-{screen}" if screen else BASE
         return web.Response(
-            status=HTTPStatus.FOUND, headers={"Location": f"{BASE}/", "Cache-Control": "no-store"}
+            status=HTTPStatus.FOUND, headers={"Location": f"{base}/", "Cache-Control": "no-store"}
         )
 
 
@@ -108,7 +118,7 @@ class ScreenView(HomeAssistantView):
     """
 
     name = f"api:{DOMAIN}:screen"
-    url = BASE + "{path:/.*}"
+    url = f"/api/{DOMAIN}/{{screen:screen(?:-{_SCREEN})?}}{{path:/.*}}"
     requires_auth = False
 
     def __init__(self, hass: HomeAssistant) -> None:
@@ -117,17 +127,18 @@ class ScreenView(HomeAssistantView):
         # screen would pass for one that was approved.
         self._session = async_create_clientsession(hass, cookie_jar=aiohttp.DummyCookieJar())
 
-    async def get(self, request: web.Request, path: str) -> web.StreamResponse:
+    async def get(self, request: web.Request, screen: str, path: str) -> web.StreamResponse:
         """Pass on a page, a file or the event stream."""
         return await self._pass_on(request)
 
-    async def post(self, request: web.Request, path: str) -> web.StreamResponse:
+    async def post(self, request: web.Request, screen: str, path: str) -> web.StreamResponse:
         """Pass on a request for approval, or a report from the screen."""
         return await self._pass_on(request)
 
     async def _pass_on(self, request: web.Request) -> web.StreamResponse:
         hass = request.app[KEY_HASS]
-        path = request.rel_url.raw_path.removeprefix(BASE)
+        base = f"/api/{DOMAIN}/{request.match_info['screen']}"
+        path = request.rel_url.raw_path.removeprefix(base)
         if not _ROUTES[request.method].fullmatch(path) or {".", ".."} & {
             part.lower().replace("%2e", ".") for part in path.split("/")
         }:
@@ -177,15 +188,17 @@ class ScreenView(HomeAssistantView):
                     kept.pop("Content-Length", None)
                     kept.pop("ETag", None)
                     kept.pop("Last-Modified", None)
-                    page = (await upstream.text()).replace("<head>", f"<head>{_SHIM}", 1)
-                    page = re.sub(r'(href|src)="/(?=_app/|pwa/)', rf'\1="{BASE}/', page)
+                    page = (await upstream.text()).replace(
+                        "<head>", "<head>" + _SHIM % json.dumps(base), 1
+                    )
+                    page = re.sub(r'(href|src)="/(?=_app/|pwa/)', rf'\1="{base}/', page)
                     return web.Response(body=page.encode(), headers=kept)
                 response = web.StreamResponse(status=upstream.status, headers=kept)
                 if cookie in upstream.cookies:
                     response.set_cookie(
                         COOKIE,
                         upstream.cookies[cookie].value,
-                        path=BASE,
+                        path=base,
                         max_age=COOKIE_SECONDS,
                         httponly=True,
                         secure=request.scheme == "https",
