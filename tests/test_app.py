@@ -86,6 +86,11 @@ async def configure_dialog(hass, hass_client):
         response = await client.post(
             "/api/config/config_entries/options/flow", json={"handler": entry.entry_id}
         )
+        if response.status == 200:
+            flow = (await response.json())["flow_id"]
+            response = await client.post(
+                f"/api/config/config_entries/options/flow/{flow}", json={"next_step_id": "admin"}
+            )
         return client, response.status, await response.text()
 
     return open_dialog
@@ -94,14 +99,12 @@ async def configure_dialog(hass, hass_client):
 async def test_administrator_sees_the_way_into_admin(hass, portal, configure_dialog, caplog):
     entry = (await discover(hass, app(portal.url)))["result"]
     await hass.async_block_till_done()
-    assert entry.supports_options
-    hass.config.api.local_ip = "192.168.1.5"
     client, status, text = await configure_dialog(entry)
     form = json.loads(text)
-    assert status == 200 and form["step_id"] == "init"
+    assert status == 200 and form["step_id"] == "admin"
     shown = form["description_placeholders"]
-    port = portal.url.rpartition(":")[2]
-    assert shown == {"key": ADMIN, "url": f"http://192.168.1.5:{port}/admin"}
+    assert shown["key"] == ADMIN and shown["path"] == "/portal/admin"
+    assert 'href="/portal/admin"' in shown["link"] and ADMIN not in shown["link"]
 
     before = dict(entry.data)
     response = await client.post(
@@ -133,7 +136,9 @@ async def test_others_do_not_see_the_key(
 
 
 async def test_key_that_the_user_entered_is_not_shown(hass, setup):
-    assert not (await setup()).supports_options
+    entry = await setup()
+    form = await hass.config_entries.options.async_init(entry.entry_id)
+    assert form["type"] == "form" and ADMIN not in str(form)
 
 
 async def test_deleted_app_is_only_offered(hass, portal):
@@ -257,3 +262,42 @@ async def test_mcp_is_for_administrators(hass, portal, setup, mcp, hass_admin_us
     await setup()
     hass_admin_user.groups = []
     assert (await mcp("tools/list"))[0] == 401
+
+
+async def test_configure_links_to_claude(hass, portal, setup):
+    entry = await setup()
+    hass.config.internal_url = "https://inside.example.com"
+    hass.config.external_url = "https://home.example.com"
+    form = await hass.config_entries.options.async_init(entry.entry_id)
+    assert form["step_id"] == "ai_apps"
+    shown = form["description_placeholders"]
+    assert shown["server_url"] == "https://home.example.com/api/openwebui_portal/mcp"
+    assert shown["claude_url"] == (
+        "https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Portal"
+        "&connectorUrl=https%3A%2F%2Fhome.example.com%2Fapi%2Fopenwebui_portal%2Fmcp"
+    )
+    result = await hass.config_entries.options.async_configure(form["flow_id"], {})
+    assert result["type"] == "create_entry"
+
+
+async def test_configure_has_no_claude_link_for_another_port(hass, portal, setup):
+    entry = await setup()
+    hass.config.external_url = "https://home.example.com:8123"
+    form = await hass.config_entries.options.async_init(entry.entry_id)
+    assert form["step_id"] == "other_port"
+    shown = form["description_placeholders"]
+    assert shown["server_url"] == "https://home.example.com:8123/api/openwebui_portal/mcp"
+    assert "claude_url" not in shown
+    result = await hass.config_entries.options.async_configure(form["flow_id"], {})
+    assert result["type"] == "create_entry"
+
+
+@pytest.mark.parametrize("address", [None, "http://home.example.com", "https://203.0.113.5"])
+async def test_configure_needs_an_address_apps_can_reach(hass, portal, setup, address):
+    entry = await setup()
+    hass.config.internal_url = "https://inside.example.com"
+    hass.config.external_url = address
+    form = await hass.config_entries.options.async_init(entry.entry_id)
+    assert form["step_id"] == "no_address"
+    result = await hass.config_entries.options.async_configure(form["flow_id"], {})
+    assert result["type"] == "create_entry"

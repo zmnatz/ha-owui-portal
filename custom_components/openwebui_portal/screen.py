@@ -1,4 +1,4 @@
-"""Portal's viewer at a Home Assistant address, so screens need no other one."""
+"""Portal's viewer and Admin at a Home Assistant address, so they need no other one."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import json
 import re
 from http import HTTPStatus
 from ipaddress import ip_address
+from urllib.parse import urlencode
 
 import aiohttp
 from aiohttp import hdrs, web
@@ -20,21 +21,37 @@ from yarl import URL
 from .const import DOMAIN
 
 SHORT_URL = "/portal"
+ADMIN_SHORT_URL = "/portal/admin"
 # A browser is one screen. With ?screen=<name> it can be several, each with a
 # cookie of its own, for frames next to each other on one page.
 _SCREEN = "[a-z0-9]{1,32}"
 # Under /api, where Home Assistant's service worker does not cache anything.
 BASE = f"/api/{DOMAIN}/screen"
+ADMIN_BASE = f"/api/{DOMAIN}/admin"
 COOKIE = f"{DOMAIN}_screen"
 COOKIE_SECONDS = 34560000
 
 # What a screen needs, and nothing else: not Admin, the REST API or MCP.
 _NAME = r"[\w%.~-]+"
-_ROUTES = {
+_SCREEN_ROUTES = {
     "GET": re.compile(
         rf"/|/_app/(?:{_NAME}/)*{_NAME}|/pwa/{_NAME}|/pairings/{_NAME}|/events|/files/{_NAME}|/proxy"
     ),
     "POST": re.compile(rf"/pairings|/viewers/{_NAME}(?:/media)?"),
+}
+# What Admin's page asks for. Portal wants its admin key for all but the page.
+_ADMIN_ROUTES = {
+    "GET": re.compile(
+        rf"/admin|/_app/(?:{_NAME}/)*{_NAME}|/pwa/{_NAME}|/events|/files/{_NAME}|/proxy"
+        rf"|/admin/(?:viewers|keys|stores)|/stores/{_NAME}|/portal/history(?:/{_NAME})?"
+    ),
+    "POST": re.compile(rf"/admin/(?:viewers|keys)|/portal/history(?:/{_NAME})?"),
+    "PATCH": re.compile(
+        rf"/admin/(?:viewers|keys|stores)/{_NAME}|/stores/{_NAME}|/portal/history/{_NAME}"
+    ),
+    "DELETE": re.compile(
+        rf"/admin/(?:pairings|viewers|keys|stores)/{_NAME}|/portal/history(?:/{_NAME})?"
+    ),
 }
 _REQUEST = (
     *("Accept", "Content-Length", "Content-Type", "If-Modified-Since", "If-None-Match"),
@@ -46,6 +63,12 @@ _RESPONSE = (
     *("Content-Range", "Content-Type", "ETag", "Last-Modified", "Retry-After", "X-Viewer-Id"),
     "X-Accel-Buffering",
 )
+# Also for Admin, which sends the key that the user signed in with.
+_ADMIN_REQUEST = (*_REQUEST, "X-API-Key")
+_ADMIN_RESPONSE = (
+    *(*_RESPONSE, "Referrer-Policy", "X-Frame-Options"),
+    *("X-Proxy-Access", "X-Updated-At", "X-Updated-By"),
+)
 # No total: an event stream stays open for as long as the screen does.
 _TIMEOUT = aiohttp.ClientTimeout(total=None, connect=10)
 
@@ -54,8 +77,11 @@ _TIMEOUT = aiohttp.ClientTimeout(total=None, connect=10)
 # it shows, which refer to shared files and Portal's proxy.
 _SHIM = """<script>(() => {
   const base = %s;
-  const move = (url) => typeof url === 'string' && url[0] === '/' && url[1] !== '/'
-    && !url.startsWith(base + '/') ? base + url : url;
+  const move = (url) => {
+    if (url instanceof URL && url.origin === location.origin) url = url.pathname + url.search;
+    return typeof url === 'string' && url[0] === '/' && url[1] !== '/'
+      && !url.startsWith(base + '/') ? base + url : url;
+  };
   const { fetch, EventSource } = window;
   window.fetch = (url, options) => fetch(move(url), options);
   // A screen stays open for months. Load the new viewer when Portal was updated.
@@ -124,16 +150,35 @@ class ShortUrlView(HomeAssistantView):
         )
 
 
-class ScreenView(HomeAssistantView):
-    """Pass a screen's requests on to Portal.
+class AdminShortUrlView(HomeAssistantView):
+    """An address for Admin that is easy to type."""
 
-    There is no Home Assistant login here. Portal's own approval guards what a
-    screen may see, with a cookie. This never adds Home Assistant's Portal key.
+    name = f"{DOMAIN}:admin_short"
+    url = ADMIN_SHORT_URL
+    requires_auth = False
+
+    async def get(self, request: web.Request) -> web.Response:
+        """Go to Admin."""
+        return web.Response(
+            status=HTTPStatus.FOUND,
+            headers={"Location": f"{ADMIN_BASE}/admin", "Cache-Control": "no-store"},
+        )
+
+
+class _PortalPageView(HomeAssistantView):
+    """Pass the requests of one of Portal's pages on to it.
+
+    There is no Home Assistant login here. This never adds Home Assistant's
+    Portal key.
     """
 
-    name = f"api:{DOMAIN}:screen"
-    url = f"/api/{DOMAIN}/{{screen:screen(?:-{_SCREEN})?}}{{path:/.*}}"
     requires_auth = False
+    page: str
+    routes: dict[str, re.Pattern[str]]
+    request_headers = _REQUEST
+    response_headers = _RESPONSE
+    # Portal's cookie tells screens apart.
+    has_cookie = False
 
     def __init__(self, hass: HomeAssistant) -> None:
         """Initialize the view."""
@@ -141,29 +186,24 @@ class ScreenView(HomeAssistantView):
         # screen would pass for one that was approved.
         self._session = async_create_clientsession(hass, cookie_jar=aiohttp.DummyCookieJar())
 
-    async def get(self, request: web.Request, screen: str, path: str) -> web.StreamResponse:
-        """Pass on a page, a file or the event stream."""
-        return await self._pass_on(request)
+    def _events_query(self, request: web.Request) -> str:
+        """Return which of Portal's event streams the page may open."""
+        raise NotImplementedError
 
-    async def post(self, request: web.Request, screen: str, path: str) -> web.StreamResponse:
-        """Pass on a request for approval, or a report from the screen."""
-        return await self._pass_on(request)
-
-    async def _pass_on(self, request: web.Request) -> web.StreamResponse:
+    async def _pass_on(self, request: web.Request, base: str) -> web.StreamResponse:
         hass = request.app[KEY_HASS]
-        base = f"/api/{DOMAIN}/{request.match_info['screen']}"
         path = request.rel_url.raw_path.removeprefix(base)
-        if not _ROUTES[request.method].fullmatch(path) or {".", ".."} & {
+        if not self.routes[request.method].fullmatch(path) or {".", ".."} & {
             part.lower().replace("%2e", ".") for part in path.split("/")
         }:
             raise web.HTTPNotFound
         if not _allowed(hass, request):
             return web.Response(
                 status=HTTPStatus.FORBIDDEN,
-                text="Portal screens only open on your home network. If this screen is on it, "
+                text="Portal only opens on your home network. If this device is on it, "
                 f"Home Assistant sees another address: {request.remote}",
             )
-        if request.method == "POST" and not _same_origin(request):
+        if request.method != "GET" and not _same_origin(request):
             raise web.HTTPForbidden
         entries = hass.config_entries.async_loaded_entries(DOMAIN)
         if not entries:
@@ -175,16 +215,18 @@ class ScreenView(HomeAssistantView):
         server = URL(entries[0].data[CONF_URL])
         query = request.rel_url.raw_query_string
         if path == "/events":
-            # Portal has other streams here, for its Admin and for agents.
-            query = "viewer=true&register=true"
+            # Portal has streams for screens, for its Admin and for agents here.
+            query = self._events_query(request)
         target = f"{str(server).rstrip('/')}{path}{'?' if query else ''}{query}"
         # Portal names its cookie after its own address.
         cookie = "__Host-portal" if server.scheme == "https" else f"portal_local_{server.port}"
-        headers = {name: request.headers[name] for name in _REQUEST if name in request.headers}
+        headers = {
+            name: request.headers[name] for name in self.request_headers if name in request.headers
+        }
         headers["Accept-Encoding"] = "identity"
         if hdrs.ORIGIN in request.headers:
             headers["Origin"] = str(server.origin())
-        if token := request.cookies.get(COOKIE):
+        if self.has_cookie and (token := request.cookies.get(COOKIE)):
             headers["Cookie"] = f"{cookie}={token}"
 
         response: web.StreamResponse | None = None
@@ -192,13 +234,17 @@ class ScreenView(HomeAssistantView):
             async with self._session.request(
                 request.method,
                 URL(target, encoded=True),
-                data=request.content if request.method == "POST" else None,
+                data=request.content if request.can_read_body else None,
                 headers=headers,
                 timeout=_TIMEOUT,
                 allow_redirects=False,
             ) as upstream:
-                kept = {n: upstream.headers[n] for n in _RESPONSE if n in upstream.headers}
-                if path == "/" and upstream.status == HTTPStatus.OK:
+                kept = {
+                    name: upstream.headers[name]
+                    for name in self.response_headers
+                    if name in upstream.headers
+                }
+                if path == self.page and upstream.status == HTTPStatus.OK:
                     kept.pop("Content-Length", None)
                     kept.pop("ETag", None)
                     kept.pop("Last-Modified", None)
@@ -208,7 +254,7 @@ class ScreenView(HomeAssistantView):
                     page = re.sub(r'(href|src)="/(?=_app/|pwa/)', rf'\1="{base}/', page)
                     return web.Response(body=page.encode(), headers=kept)
                 response = web.StreamResponse(status=upstream.status, headers=kept)
-                if cookie in upstream.cookies:
+                if self.has_cookie and cookie in upstream.cookies:
                     response.set_cookie(
                         COOKIE,
                         upstream.cookies[cookie].value,
@@ -233,3 +279,48 @@ class ScreenView(HomeAssistantView):
                 # The screen reconnects by itself.
                 return response
             return web.Response(status=HTTPStatus.BAD_GATEWAY, text="Cannot reach Portal")
+
+
+class ScreenView(_PortalPageView):
+    """A screen. Portal's own approval guards what it may see, with a cookie."""
+
+    name = f"api:{DOMAIN}:screen"
+    url = f"/api/{DOMAIN}/{{screen:screen(?:-{_SCREEN})?}}{{path:/.*}}"
+    page = "/"
+    routes = _SCREEN_ROUTES
+    has_cookie = True
+
+    def _events_query(self, request: web.Request) -> str:
+        return "viewer=true&register=true"
+
+    async def get(self, request: web.Request, screen: str, path: str) -> web.StreamResponse:
+        """Pass on a page, a file or the event stream."""
+        return await self._pass_on(request, f"/api/{DOMAIN}/{screen}")
+
+    async def post(self, request: web.Request, screen: str, path: str) -> web.StreamResponse:
+        """Pass on a request for approval, or a report from the screen."""
+        return await self._pass_on(request, f"/api/{DOMAIN}/{screen}")
+
+
+class AdminView(_PortalPageView):
+    """Admin. The user signs in there with Portal's admin key.
+
+    The page sends that key with each request, and Portal checks it.
+    """
+
+    name = f"api:{DOMAIN}:admin"
+    url = f"{ADMIN_BASE}{{path:/.*}}"
+    page = "/admin"
+    routes = _ADMIN_ROUTES
+    request_headers = _ADMIN_REQUEST
+    response_headers = _ADMIN_RESPONSE
+
+    def _events_query(self, request: web.Request) -> str:
+        viewer = request.query.get("viewer")
+        return urlencode({"admin": "true"} | ({"viewer": viewer} if viewer else {}))
+
+    async def get(self, request: web.Request, path: str) -> web.StreamResponse:
+        """Pass on the page, or a request that it makes."""
+        return await self._pass_on(request, ADMIN_BASE)
+
+    post = patch = delete = get

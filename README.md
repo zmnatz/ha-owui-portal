@@ -47,16 +47,14 @@ There are two ways:
 
 You don't need it for daily use. It manages Portal itself, such as its screens and API keys, and asks for an admin key. The app makes one on its first start.
 
-1. In Home Assistant, as an administrator, go to **Settings** > **Devices & services** > **Open WebUI Portal** and select **Configure** (the gear). It shows the key and a link to Admin.
-2. Open the link, `http://<home assistant>:8000/admin`, and sign in with the key.
+1. In Home Assistant, as an administrator, go to **Settings** > **Devices & services** > **Open WebUI Portal** and select **Configure** (the gear) > **Open Portal's Admin page**. It shows the key and a link to Admin.
+2. Open the link and sign in with the key.
 
-If there is no **Configure**, your version of the integration is older. Update it, or choose your own key:
+The address is your Home Assistant address followed by `/portal/admin`, such as `https://home.example.com/portal/admin`. Like the screens, it only opens on your home network. **Open Web UI** on the app's page has links to Admin and to the viewer.
 
-1. In the app's **Configuration** tab, set **Admin key** and save. If you don't see it, turn on the switch for unused optional options.
-2. Restart the app. Home Assistant learns the new key by itself, and your screens stay approved.
-3. Open `http://<home assistant>:8000/admin`, with your Home Assistant's address on your home network, and sign in with your key.
+To choose your own key, set **Admin key** in the app's **Configuration** tab. If you don't see it, turn on the switch for unused optional options. Save, restart the app, and sign in with your key. Home Assistant learns the new key by itself, and your screens stay approved.
 
-The key manages all of Portal, so don't share it. Port 8000 is plain HTTP, without encryption: only use it on your home network, and don't open it to the internet. If you changed the app's port, use that one.
+The key manages all of Portal, so don't share it. If your Home Assistant address starts with `http://`, the key is sent without encryption, so only use it on a network you trust.
 
 ### Install the integration only
 
@@ -132,7 +130,7 @@ This needs Portal's admin key, which the app sets up for you. To change the key 
 
 This address works for any Portal that the integration is connected to. The screen needs no Home Assistant login, so it only opens on your home network. If Home Assistant is behind a reverse proxy, it must be [set up to see the real addresses](https://www.home-assistant.io/integrations/http/#reverse-proxies). For several screens in one browser, such as frames side by side on a Home Assistant dashboard, add a name of your choice to each address: `/portal?screen=left`, `/portal?screen=right`. Use lowercase letters and digits. Each is added as a screen of its own.
 
-Portal's own Admin page and Trusted mode are not available there. A screen that was added at Portal's own address has to be added again.
+Trusted mode is not available there, and [Admin](#open-portals-admin-page) has its own address. A screen that was added at Portal's own address has to be added again.
 
 ## Ask for
 
@@ -180,7 +178,7 @@ They have `start`, `end`, `summary` and `location`, and run from this month to t
 
 ## MCP
 
-Open WebUI and other AI apps can use Portal through Home Assistant, over MCP. You sign in with OAuth, so there is no key or token to copy.
+[Open WebUI](#add-it-to-open-webui-with-oauth), [Claude](#add-it-to-claude), [ChatGPT](#add-it-to-chatgpt), [Gemini](#add-it-to-gemini) and [other AI apps](#other-ai-apps) can use Portal through Home Assistant, over MCP. You sign in with OAuth, so there is no key or token to copy.
 
 You need:
 
@@ -213,11 +211,91 @@ At first only Open WebUI administrators can use the connection. Each person sign
 
 If **Register Client** says that the server doesn't accept Client ID Metadata Documents, the address in **URL** is not the one from step 1, or Home Assistant is older than 2026.12.
 
+### Before you add it to Claude, ChatGPT or Gemini
+
+> [!NOTE]
+> Claude has been tried with Portal, and works. **ChatGPT and Gemini are untested:** the maintainer has no subscription for either, so their steps come from each app's own documentation, checked in December 2026. If one doesn't work, please [open an issue](https://github.com/zmnatz/ha-owui-portal/issues/new).
+
+These apps connect from the internet, not from your home network. You need:
+
+- Home Assistant 2026.12 or later. Older versions lack parts of the sign-in that these apps look for.
+- [Remote access](https://www.home-assistant.io/docs/configuration/remote/) to Home Assistant, at an `https://` address with a domain name. Claude also needs the standard port, 443. Screens still only open on your home network.
+- An administrator's login for Home Assistant. Another login can sign in, but every request is then refused.
+
+**This gives the app access to Home Assistant itself,** not only to Portal: it signs in as you. Only connect apps you trust.
+
+To get the server URL, go to **Settings** > **Devices & services** > **Open WebUI Portal** in Home Assistant and select **Configure** (the gear). It shows the URL to copy and an **Add to Claude** link. If your external address doesn't suit an app, it says why.
+
+By hand, the server URL is your external Home Assistant address followed by `/api/openwebui_portal/mcp`, such as `https://home.example.com/api/openwebui_portal/mcp`.
+
+### Add it to Claude
+
+The Free plan allows one custom connector. On Team and Enterprise, an owner must add it for the organization, so step 1 is different.
+
+1. In Home Assistant, open **Configure** as above and select **Add to Claude**. Claude opens with the name and URL filled in.
+
+   **On Team and Enterprise,** an owner copies the server URL and adds it in [Organization settings > Connectors](https://claude.ai/admin-settings/connectors) instead. Members then start at step 3, from [their connectors](https://claude.ai/customize/connectors/yours).
+
+   By hand, go to [Claude's connectors](https://claude.ai/customize/connectors), select **Add** > **Add custom connector**, and enter the server URL.
+2. Check that the URL is yours, and select **Continue** if it is shown. Keep the sign-in settings that Claude detects. If it asks for an OAuth client, choose Claude's own (CIMD), not automatic registration.
+3. Select **Add** if you are adding it, then **Connect**, and sign in to Home Assistant.
+4. In a chat, select **+** > **Connectors** and turn on **Portal**.
+
+**Check it:** ask "Which screens does Portal have?" Claude should use a Portal tool and name your screens.
+
+To make the link yourself, replace `home.example.com` in this one:
+
+```
+https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Portal&connectorUrl=https%3A%2F%2Fhome.example.com%2Fapi%2Fopenwebui_portal%2Fmcp
+```
+
+See also [Claude's documentation](https://claude.com/docs/connectors/custom/remote-mcp).
+
+### Add it to ChatGPT
+
+**Untested.** If it doesn't work, please [open an issue](https://github.com/zmnatz/ha-owui-portal/issues/new).
+
+Use ChatGPT on the web. Its documentation names no plans, but a workspace can restrict custom servers.
+
+1. Go to [chatgpt.com/plugins](https://chatgpt.com/plugins), select the plus button, then **Add custom MCP server**.
+2. Enter the name `Portal`. Under **Connection**, enter the server URL in **Server URL**.
+3. For authentication, choose **OAuth**. If it asks how to register, choose client ID metadata documents (CIMD).
+4. Read the warning, select **I understand and want to continue**, then **Create as a plugin**.
+5. Install the plugin, and sign in to Home Assistant when it asks.
+
+**Check it:** in a new chat, type `@`, select **Portal**, and ask which screens it has. ChatGPT should use a Portal tool and name your screens. It asks before it changes something.
+
+See also [ChatGPT's documentation](https://developers.openai.com/api/docs/guides/developer-mode).
+
+### Add it to Gemini
+
+**Untested, and it may not work.** If it doesn't, please [open an issue](https://github.com/zmnatz/ha-owui-portal/issues/new). Google's documentation [says that it needs dynamic client registration](https://developers.google.com/connected-apps/mcp/oauth), which Home Assistant doesn't have, even for servers with client ID metadata documents, which it does have. [Another page](https://developers.google.com/connected-apps/gpc/perform-the-steps) says that Google checks for those documents first.
+
+You must be 18 or over and in the US, use Gemini in English with a personal Google Account, and have **History** on. You add the app on the web. After that it is in the mobile app too.
+
+1. Go to [gemini.google.com](https://gemini.google.com) and select **Settings** > **Connected Apps**. If it isn't there, look under **Personal Intelligence**.
+2. Under **Custom apps**, enter the server URL. If you already have a custom app, select **Add a custom app** first.
+3. Select **Next**, follow the instructions, and sign in to Home Assistant.
+
+If Gemini asks for credentials under **Advanced features**, stop there. Home Assistant has no client ID or secret to give you.
+
+**Check it:** in a chat, type `@`, select the app you added, and ask which screens Portal has. Gemini should name your screens. It asks before it changes something.
+
+See also [Gemini's documentation](https://support.google.com/gemini/answer/17209137?hl=en).
+
+### If an app can't connect
+
+| What happens | Why |
+| --- | --- |
+| The app can't reach the server | It must be reachable from the internet. A `.local` name, a local IP address or a VPN address doesn't work. A firewall or a login page in front of Home Assistant can also block the app. |
+| Registration fails | Home Assistant is older than 2026.12, the URL isn't Home Assistant's own external address, or the app only supports dynamic client registration. |
+| You can sign in, but no tools appear | The login isn't an administrator's, or the integration isn't connected to Portal. |
+
 ### Other AI apps
 
 - **Address:** your Home Assistant address, followed by `/api/openwebui_portal/mcp`
 - **Type:** Streamable HTTP
-- **Sign-in:** OAuth. The app must support OAuth with client ID metadata documents.
+- **Sign-in:** OAuth. The app must support OAuth with client ID metadata documents. Home Assistant has no dynamic client registration.
 
 ### Use a token instead
 
