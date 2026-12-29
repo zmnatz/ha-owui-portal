@@ -347,6 +347,20 @@ If the app can't sign in with OAuth, create a long-lived access token in your Ho
 
 `tests/screenshots.py` takes the screenshots of the use cases again. The top of the file says how.
 
+## Test develop in Home Assistant
+
+Every push to `develop` builds the app with that integration, on the generated [`app-develop`](https://github.com/zmnatz/ha-owui-portal/tree/app-develop) branch. Home Assistant sees it as a separate app, with its own key, screens and saved pages. Only run one of the two: they use the same port and the same integration folder.
+
+1. Back up Home Assistant. If the integration came from the Marketplace or HACS, remove it there, or the app leaves that copy alone.
+2. If you have the released app, stop it and turn off **Start on boot**.
+3. Delete the **Open WebUI Portal** entry in **Settings** > **Devices & services**.
+4. In the app store, add the repository `https://github.com/zmnatz/ha-owui-portal#app-develop`.
+5. Install **Open WebUI Portal (develop)**, start it, and restart Home Assistant when it asks.
+
+New builds show up as updates, such as `0.2.3.57`. To get one at once, select **Check for updates** in the app store. To go back, stop the develop app and turn off its **Start on boot**, delete the entry again, start the released app and restart Home Assistant. If Portal is then offered under **Discovered**, select **Add**.
+
+After a change on the `app` branch, run **Actions** > **app-develop** > **Run workflow**.
+
 ## Contribute and release
 
 The repository follows gitflow. Branch from `develop`, and open pull requests into it. `main` is the latest release.
