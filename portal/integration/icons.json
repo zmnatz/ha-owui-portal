@@ -1,6 +1,7 @@
 {
   "entity": {
     "button": { "clear": { "default": "mdi:monitor-off" } },
+    "media_player": { "speaker": { "default": "mdi:bullhorn" } },
     "notify": { "message": { "default": "mdi:message-text" } },
     "select": { "show": { "default": "mdi:monitor-shimmer" } },
     "sensor": { "dashboard": { "default": "mdi:monitor-dashboard" } }

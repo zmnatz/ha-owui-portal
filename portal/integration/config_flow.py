@@ -4,11 +4,19 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any
+from urllib.parse import urlencode
 
 import probatio
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlowWithReload,
+)
 from homeassistant.const import CONF_API_KEY, CONF_HOST, CONF_NAME, CONF_PORT, CONF_URL
+from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.selector import (
     AreaSelector,
     TextSelector,
@@ -28,10 +36,17 @@ from .api import (
     PortalNotFoundError,
     normalize_url,
 )
-from .const import CONF_APP, DOMAIN
+from .const import CONF_APP, CONF_TIMERS, DOMAIN
+from .mcp import PortalMcpView
+from .screen import ADMIN_SHORT_URL
 
 _URL = TextSelector(TextSelectorConfig(type=TextSelectorType.URL))
 _KEY = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+_AI_APPS = {
+    "chatgpt_url": "https://chatgpt.com/plugins",
+    "gemini_url": "https://gemini.google.com/apps",
+    "guide_url": "https://github.com/zmnatz/ha-owui-portal#mcp",
+}
 
 
 class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -39,6 +54,12 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
 
     _app: dict[str, Any]
     _screen: PendingScreen
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> PortalOptionsFlow:
+        """Show the way into Admin, how to add Portal to AI apps, and the voice timers' switch."""
+        return PortalOptionsFlow()
 
     async def _async_check(self, data: dict[str, Any]) -> dict[str, str]:
         """Normalize the address, try the key, and return any errors."""
@@ -198,3 +219,90 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
                 "browser": self._screen.browser,
             },
         )
+
+
+class PortalOptionsFlow(OptionsFlowWithReload):
+    """Show the way into Admin, how to add Portal to AI apps, and the voice timers' switch.
+
+    Home Assistant only opens this for administrators, and does not log or keep
+    what it shows, such as the key.
+    """
+
+    def _external_address(self, *, standard_port: bool) -> str | None:
+        try:
+            return get_url(
+                self.hass,
+                allow_internal=False,
+                allow_ip=False,
+                require_ssl=True,
+                require_standard_port=standard_port,
+            )
+        except NoURLAvailableError:
+            return None
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Choose what to show. Only the app makes a key that the user has not seen."""
+        options = ["admin"] if CONF_APP in self.config_entry.data else []
+        options.append("ai_apps")
+        # Home Assistant only has voice timers to show since 2026.12.
+        if "timer_list" in self.hass.config.components:
+            options.append("timers")
+        if len(options) > 1:
+            return self.async_show_menu(step_id="init", menu_options=options)
+        return await self.async_step_ai_apps()
+
+    async def async_step_timers(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Choose whether screens show voice timers."""
+        if user_input is not None:
+            return self.async_create_entry(data={**self.config_entry.options, **user_input})
+        shown = self.config_entry.options.get(CONF_TIMERS, True)
+        return self.async_show_form(
+            step_id="timers",
+            data_schema=probatio.Schema({probatio.Required(CONF_TIMERS, default=shown): bool}),
+        )
+
+    def _async_close(self) -> ConfigFlowResult:
+        return self.async_create_entry(data=dict(self.config_entry.options))
+
+    async def async_step_admin(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Show the app's admin key, and where to use it."""
+        if user_input is not None:
+            return self._async_close()
+        return self.async_show_form(
+            step_id="admin",
+            description_placeholders={
+                "key": self.config_entry.data[CONF_API_KEY],
+                "path": ADMIN_SHORT_URL,
+                # Without a target, Home Assistant looks for a page of its own.
+                "link": f'<a href="{ADMIN_SHORT_URL}" target="_blank">Admin</a>',
+            },
+        )
+
+    async def async_step_ai_apps(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show the MCP address, with a link for Claude, or say what is missing."""
+        if user_input is not None:
+            return self._async_close()
+        placeholders = dict(_AI_APPS)
+        # Claude only connects on port 443. The other apps don't say that they do.
+        if address := self._external_address(standard_port=True):
+            step = "ai_apps"
+            query = urlencode(
+                {
+                    "modal": "add-custom-connector",
+                    "connectorName": "Portal",
+                    "connectorUrl": f"{address}{PortalMcpView.url}",
+                }
+            )
+            placeholders["claude_url"] = f"https://claude.ai/customize/connectors?{query}"
+        elif address := self._external_address(standard_port=False):
+            step = "other_port"
+        else:
+            step = "no_address"
+        if address:
+            placeholders["server_url"] = f"{address}{PortalMcpView.url}"
+        return self.async_show_form(step_id=step, description_placeholders=placeholders)
+
+    async_step_other_port = async_step_ai_apps
+    async_step_no_address = async_step_ai_apps

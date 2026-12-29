@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 
 from homeassistant.config_entries import SOURCE_INTEGRATION_DISCOVERY, ConfigEntry
@@ -24,6 +26,24 @@ from .api import (
 from .const import DOMAIN, LOGGER, POLL_INTERVAL
 
 
+# Starts the identifier of a dashboard's device. Portal's viewer IDs have no colon.
+_DASHBOARD = "dashboard:"
+
+
+@callback
+def viewer_of(device: dr.DeviceEntry) -> str | None:
+    """Return the viewer ID of a screen's device."""
+    ids = (i for domain, i in device.identifiers if domain == DOMAIN)
+    return next((i for i in ids if not i.startswith(_DASHBOARD)), None)
+
+
+@callback
+def dashboard_of(device: dr.DeviceEntry) -> str | None:
+    """Return the key of a dashboard's device."""
+    ids = (i for domain, i in device.identifiers if domain == DOMAIN)
+    return next((i.removeprefix(_DASHBOARD) for i in ids if i.startswith(_DASHBOARD)), None)
+
+
 class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
     """Poll Portal for its viewers."""
 
@@ -41,6 +61,9 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
         self.client = client
         # The pages that Portal saved, by viewer.
         self.library: dict[str, list[SavedPage]] = {}
+        # Viewers behind cards, which are not screens.
+        self._hidden: set[str] = set()
+        self._offers_paused = False
         # Screens that Home Assistant offers to add.
         self._offered: set[str] = set()
 
@@ -51,6 +74,42 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
             (DOMAIN, viewer_id), self.config_entry.entry_id
         )
 
+    @callback
+    def async_sync_dashboards(self, names: dict[str, str]) -> None:
+        """Have a device for each dashboard, by key, so that it can be deleted like one."""
+        registry = dr.async_get(self.hass)
+        entry_id = self.config_entry.entry_id
+        for device in dr.async_entries_for_config_entry(registry, entry_id):
+            if (key := dashboard_of(device)) and key not in names:
+                registry.async_remove_device(device.id)
+        for key, name in names.items():
+            registry.async_get_or_create(
+                config_entry_id=entry_id,
+                identifiers={(DOMAIN, f"{_DASHBOARD}{key}")},
+                name=name,
+                manufacturer="Open WebUI",
+                model="Portal",
+                entry_type=dr.DeviceEntryType.SERVICE,
+            )
+
+    @callback
+    def hide(self, viewer_id: str) -> None:
+        """Keep a viewer out of the list from now on."""
+        self._hidden.add(viewer_id)
+        self._withdraw(viewer_id)
+
+    @contextmanager
+    def no_offers(self) -> Iterator[None]:
+        """Wait with offering screens, while a new viewer cannot be told from one."""
+        self._offers_paused = True
+        try:
+            yield
+        finally:
+            self._offers_paused = False
+
+    def _visible[T](self, items: dict[str, T]) -> dict[str, T]:
+        return {key: item for key, item in items.items() if key not in self._hidden}
+
     def _known(self) -> dict[str, Viewer]:
         """Return viewers seen before, which a scoped key cannot list offline."""
         if self.data:
@@ -59,9 +118,8 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
         for device in dr.async_entries_for_config_entry(
             dr.async_get(self.hass), self.config_entry.entry_id
         ):
-            for domain, viewer_id in device.identifiers:
-                if domain == DOMAIN:
-                    known[viewer_id] = Viewer(viewer_id, device.name or viewer_id, False)
+            if viewer_id := viewer_of(device):
+                known[viewer_id] = Viewer(viewer_id, device.name or viewer_id, False)
         return known
 
     async def _async_update_data(self) -> dict[str, Viewer]:
@@ -73,8 +131,9 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
         except PortalError as err:
             raise UpdateFailed(str(err)) from err
 
-        self._offer(listing.pending)
-        viewers = listing.viewers
+        if not self._offers_paused:
+            self._offer(self._visible(listing.pending))
+        viewers = self._visible(listing.viewers)
         registry = dr.async_get(self.hass)
         known = self._known()
         if listing.complete:
