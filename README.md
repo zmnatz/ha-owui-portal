@@ -19,7 +19,7 @@ A Home Assistant custom integration that puts live dashboards on [Portal](https:
 
 **[See what you can do with it](docs/use-cases.md):** prompts to copy, with screenshots, and how values reach a screen.
 
-- **Each paired viewer is a device,** with a connection sensor, the dashboard it shows, a list to pick another from, a button to clear it and a notify entity for messages.
+- **Each paired viewer is a device,** with a connection sensor, [one that tells when it is frozen](#notice-a-frozen-screen), the dashboard it shows, a list to pick another from, a button to clear it, a notify entity for messages and [a speaker for announcements](#announcements).
 - **Values stay live without AI.** Changes arrive within about two seconds. A page that stops getting updates says "Not live" after about three minutes.
 - **Each dashboard is a device too,** so you can [delete it](#delete-a-dashboard) like any other. Home Assistant calls it a Portal there and on cards, because it has dashboards of its own.
 - **Dashboards also fit on a card** in Home Assistant itself, [on any device](#show-a-dashboard-on-a-card).
@@ -57,7 +57,7 @@ You don't need it for daily use. It manages Portal itself, such as its screens a
 1. In Home Assistant, as an administrator, go to **Settings** > **Devices & services** > **Open WebUI Portal** and select **Configure** (the gear) > **Open Portal's Admin page**. It shows the key and a link to Admin.
 2. Open the link and sign in with the key.
 
-The address is your Home Assistant address followed by `/portal/admin`, such as `https://home.example.com/portal/admin`. Like the screens, it only opens on your home network. **Open Web UI** on the app's page opens it too.
+The address is your Home Assistant address followed by `/portal/admin`, such as `https://home.example.com/portal/admin`. Like the screens, it only opens on your home network. **Open Web UI** on the app's page opens it too, with a link to use the browser as a screen.
 
 To choose your own key, set **Admin key** in the app's **Configuration** tab. If you don't see it, turn on the switch for unused optional options. Save, restart the app, and sign in with your key. Home Assistant learns the new key by itself, and your screens stay approved.
 
@@ -266,7 +266,42 @@ ha.onUpdate(states => {
 </script>
 ```
 
-Each item has `uid`, `summary`, `status` (`needs_action` or `completed`) and maybe `due`. `item.can_tick` says whether `ha.tick` does anything. A screen gets up to 100 items of a list, those still to do first.
+Each item has `uid`, `summary`, `status` (`needs_action` or `completed`) and maybe `due`. `item.can_tick` says whether `ha.tick` does anything. A screen gets up to 100 items of a list, those still to do first. One that was ticked on a screen stays there for ten minutes, so that a slip can be undone.
+
+## Notice a frozen screen
+
+A tablet's browser can hang while Portal still lists it as connected. So every two minutes the integration sends each connected screen something invisible that it must answer. After two misses in a row, its **Frozen** sensor turns on. It is unknown while the screen is not connected.
+
+What gets a screen going again depends on the tablet. If Home Assistant can restart its browser or kiosk app, let an automation do that:
+
+```yaml
+alias: Restart a frozen kitchen tablet
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.kitchen_tablet_frozen
+    to: "on"
+actions:
+  - action: button.press
+    target:
+      entity_id: button.kitchen_tablet_restart_browser
+```
+
+## Announcements
+
+Each screen has a **Speaker**, a media player for short sounds. Use it with any text-to-speech engine:
+
+```yaml
+action: tts.speak
+target:
+  entity_id: tts.home_assistant_cloud
+data:
+  media_player_entity_id: media_player.kitchen_tablet_speaker
+  message: Dinner is ready
+```
+
+- **Browsers block sound at first.** The action then fails and says so. Tap the screen once after the page loads, or allow autoplay in the browser. Kiosk browsers often have a setting for it.
+- It plays speech, files from **Media** and web addresses, up to 1 MB, which is about a minute. It is not for music: there is no pause or volume. Use the tablet's own volume.
+- The dashboard stays up while it plays.
 
 ## Voice timers
 
@@ -407,14 +442,15 @@ If the app can't sign in with OAuth, create a long-lived access token in your Ho
 
 - It offers everything the integration's own Portal key allows. Either way of signing in also gives access to Home Assistant itself, so only connect apps you trust.
 - An app that runs in the cloud can only connect if your Home Assistant is reachable from the internet.
-- Pages that another app puts on a screen don't get live values from Home Assistant. For those, ask [Home Assistant's assistant](docs/use-cases.md#ask-home-assistants-assistant) for the dashboard.
+- **Apps can make dashboards with live values too.** Next to Portal's own tools, this address has tools to list the entities that you exposed to Assist, and to make a dashboard with them. It is saved in Home Assistant like any other. A page that the app sends with Portal's own `set_portal` tool gets no live values.
+- This lets the app read the states of all entities that you exposed to Assist.
 - This is not an ingress address. Ingress only accepts a browser session from Home Assistant's own pages, which MCP apps don't have.
 
 ## Limits
 
 - The only thing a person at a screen can do is [tick off to-do items](docs/use-cases.md#the-shopping-list). Nothing else can be tapped to control your home.
 - Screens have no Home Assistant login, so anyone who can touch one can tick and untick the lists on it. Ticking needs Portal 0.5.0 or later, with approval of new screens. Without these, lists are view only.
-- Portal can list a tablet as connected for a while after it drops off the network, and so can its connection sensor. When an assistant shows something, the integration checks that the screen responds.
+- Portal can list a tablet as connected for a while after it drops off the network, and so can its connection sensor. When an assistant shows something, the integration checks that the screen responds, and [every two minutes](#notice-a-frozen-screen) besides.
 - Tested with Portal 0.5.2, which the app includes, and 0.4.3. On 0.4.3, calendars only show their current or next event.
 - With a limited key, calendar events and ticking need one that can write to all stores.
 - Portal is an alpha project, so an update there can break this.

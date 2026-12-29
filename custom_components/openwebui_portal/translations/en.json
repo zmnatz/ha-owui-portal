@@ -62,11 +62,19 @@
     "binary_sensor": {
       "connected": {
         "name": "Connected"
+      },
+      "frozen": {
+        "name": "Frozen"
       }
     },
     "button": {
       "clear": {
         "name": "Clear screen"
+      }
+    },
+    "media_player": {
+      "speaker": {
+        "name": "Speaker"
       }
     },
     "notify": {

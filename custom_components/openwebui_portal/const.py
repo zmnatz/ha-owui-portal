@@ -21,6 +21,8 @@ EVENTS_LIMIT = 1000
 # For one to-do list: how long reading it may take, and how many items a screen gets.
 ITEMS_SECONDS = 10
 ITEMS_LIMIT = 100
+# How long an item that was ticked on a screen stays there, also on a longer list.
+TICKED_SECONDS = 600
 # Without stores the items go with the values, which Portal limits to 64 KiB.
 ITEMS_IN_VALUES = 30
 # How long one request waits for a screen to tick something. Under the request timeout.
@@ -43,3 +45,12 @@ CARD_UNUSED = timedelta(days=30)
 MESSAGE_SECONDS = 15
 # How long a screen gets to prove that it shows what it was sent.
 RESPONSE_SECONDS = 5
+# How often a connected screen is asked to prove that it is not frozen.
+CHECK_INTERVAL = timedelta(minutes=2)
+# How many times in a row it may fail to.
+CHECK_FAILURES = 2
+# Portal waits up to two minutes for a page. Sounds travel in it, and Portal takes up to 2 MB.
+SOUND_SECONDS = 120
+SOUND_LIMIT = 1_000_000
+# How many entities another AI app gets to see at once.
+ENTITIES_LIMIT = 200

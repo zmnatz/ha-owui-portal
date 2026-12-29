@@ -1,7 +1,7 @@
 """Setup, viewers as devices, actions, and sharing a screen with other agents."""
 
 import time
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from homeassistant.config_entries import SOURCE_USER
@@ -294,3 +294,23 @@ async def test_revoked_key_asks_for_a_new_one(hass, portal, setup):
     assert result["reason"] == "reauth_successful"
     await hass.async_block_till_done()
     assert entry.data["api_key"] == ADMIN and entry.state.value == "loaded"
+
+
+async def test_attributes_that_are_not_json(hass, portal, setup):
+    """Integrations use sets, dates and numbers that JSON does not have."""
+    viewer = await portal.connect("Kitchen")
+    await setup()
+    odd = {
+        "modes": {"heat"},
+        "frozen": frozenset({"a"}),
+        "at": datetime(2026, 12, 29, tzinfo=UTC),
+        "every": timedelta(minutes=5),
+        "none": float("nan"),
+        "huge": 2**70,
+        "fine": {"list": [1, 2.5, None, True]},
+    }
+    hass.states.async_set("climate.hall", "heat", odd)
+    await make(hass, viewer, "House", entities=["climate.hall"])
+    shown = (await portal.data(viewer))["states"]["climate.hall"]["attributes"]
+    assert shown["modes"] == ["heat"] and shown["fine"] == odd["fine"] and shown["none"] is None
+    assert shown["at"].startswith("2026-12-29T00:00") and shown["huge"] == str(2**70)

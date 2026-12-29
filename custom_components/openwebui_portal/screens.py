@@ -9,6 +9,7 @@ from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import intent
 
 from .api import Viewer
@@ -141,3 +142,26 @@ def find_entities(hass: HomeAssistant, names: list[str], assistant: str | None) 
             "Nothing was changed. Try again with entity IDs for these."
         )
     return found
+
+
+@callback
+def exposed_entities(
+    hass: HomeAssistant, assistant: str, search: str | None, domain: str | None
+) -> list[dict[str, str | None]]:
+    """Return the entities that an assistant may see, by name."""
+    result = []
+    wanted = (search or "").casefold()
+    for state in hass.states.async_all(domain.strip().lower() if domain else None):
+        if not async_should_expose(hass, assistant, state.entity_id):
+            continue
+        entry = er.async_get(hass).async_get(state.entity_id)
+        area_id = entry.area_id if entry else None
+        if entry and not area_id and entry.device_id:
+            device = dr.async_get(hass).async_get(entry.device_id)
+            area_id = device.area_id if device else None
+        area = area_name(hass, area_id)
+        if any(wanted in text.casefold() for text in (state.name, state.entity_id, area or "")):
+            result.append(
+                {"id": state.entity_id, "name": state.name, "area": area, "state": state.state}
+            )
+    return sorted(result, key=lambda item: item["name"].casefold())
