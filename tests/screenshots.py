@@ -24,8 +24,12 @@ import yaml
 from homeassistant.components.calendar import CalendarEntity, CalendarEvent
 from homeassistant.components.calendar.const import DATA_COMPONENT
 from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
+from homeassistant.components.weather import WeatherEntity, WeatherEntityFeature
+from homeassistant.components.weather.const import DATA_COMPONENT as WEATHER
+from homeassistant.const import UnitOfTemperature
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
+from homeassistant.util.unit_system import US_CUSTOMARY_SYSTEM
 from playwright.async_api import Error, async_playwright
 
 from .conftest import DOMAIN
@@ -156,11 +160,44 @@ async def ask(tools, tool, **args):  # noqa: F811
     return result
 
 
+class Weather(WeatherEntity):
+    _attr_name = "Weather"
+    entity_id = "weather.home"
+    _attr_condition = "partlycloudy"
+    _attr_native_temperature = 54
+    _attr_native_temperature_unit = UnitOfTemperature.FAHRENHEIT
+    _attr_supported_features = WeatherEntityFeature.FORECAST_DAILY
+
+    async def async_forecast_daily(self):
+        noon = dt_util.start_of_local_day() + timedelta(hours=12)
+        days = [
+            ("partlycloudy", 61, 48),
+            ("sunny", 66, 50),
+            ("rainy", 57, 46),
+            ("cloudy", 55, 43),
+            ("sunny", 63, 45),
+        ]
+        return [
+            {
+                "datetime": (noon + timedelta(days=day)).isoformat(),
+                "condition": condition,
+                "native_temperature": high,
+                "native_templow": low,
+            }
+            for day, (condition, high, low) in enumerate(days)
+        ]
+
+
+async def add_weather(hass):
+    hass.config.units = US_CUSTOMARY_SYSTEM
+    assert await async_setup_component(hass, "weather", {})
+    await hass.data[WEATHER].async_add_entities([Weather()])
+    async_expose_entity(hass, "conversation", "weather.home", True)
+
+
 async def test_morning(hass, tablet, tools):  # noqa: F811
     kitchen = await tablet("Kitchen tablet", 7)
-    add_state(
-        hass, "weather.home", "partlycloudy", "Weather", temperature=54, temperature_unit="°F"
-    )
+    await add_weather(hass)
     add_state(
         hass, "sensor.commute", "24", "Commute", unit_of_measurement="min", device_class="duration"
     )
@@ -175,7 +212,7 @@ async def test_morning(hass, tablet, tools):  # noqa: F811
         screen="Kitchen tablet",
     )
     assert result["shown"]
-    await kitchen.shows("54°F", "24 min", "Locked", "Trash goes out today")
+    await kitchen.shows("54°F", "24 min", "Locked", "Trash goes out today", "Today", "66°")
     await kitchen.shoot("morning")
 
 

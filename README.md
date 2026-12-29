@@ -23,6 +23,7 @@ A Home Assistant custom integration that puts live dashboards on [Portal](https:
 - **Values stay live without AI.** Changes arrive within about two seconds. A page that stops getting updates says "Not live" after about three minutes.
 - **Each dashboard is a device too,** so you can [delete it](#delete-a-dashboard) like any other. Home Assistant calls it a Portal there and on cards, because it has dashboards of its own.
 - **Dashboards also fit on a card** in Home Assistant itself, [on any device](#show-a-dashboard-on-a-card).
+- **Weather shows the days ahead,** with the high and low of each, if your weather integration has a forecast.
 - **Calendars show their events,** as an agenda or in a design of your own. This needs Portal 0.5.0.
 - **Voice timers count down** on the screen in the same room as the voice satellite. This needs Home Assistant 2026.12.
 - **An assistant can only show what it can see:** the entities exposed to Assist.
@@ -235,6 +236,18 @@ ha.onUpdate(states => {
 
 They have `start`, `end`, `summary` and `location`, and run from this month to the end of the month after next. An all-day event has dates without a time, and ends on the day after its last. See [how they reach the screen](docs/use-cases.md#calendar-events).
 
+For a weather entity, the page gets the forecast the same way:
+
+```html
+<script>
+ha.onUpdate(states => {
+  for (const day of states['weather.home']?.forecast?.daily ?? []) console.log(day.datetime, day.condition, day.temperature, day.templow);
+});
+</script>
+```
+
+`daily` has up to eight days from today. `temperature` is the high and `templow` the low. If the entity has an hourly forecast, `hourly` has the next 24 hours. Both can also have `precipitation_probability`, `precipitation`, `wind_speed` and `humidity`. Everything but `datetime` can be missing. See [how it reaches the screen](docs/use-cases.md#weather-forecasts).
+
 ## Voice timers
 
 On Home Assistant 2026.12 or later, a timer that you set on a voice satellite counts down on the screen in the same area. It appears over the bottom corner of the dashboard, shows several timers together, says "Done" for 20 seconds when one finishes, and then goes away.
@@ -380,7 +393,6 @@ If the app can't sign in with OAuth, create a long-lived access token in your Ho
 ## Limits
 
 - Pages only show things; nothing on them can be tapped yet.
-- The weather tile shows current conditions, not the forecast.
 - Portal can list a tablet as connected for a while after it drops off the network, and so can its connection sensor. When an assistant shows something, the integration checks that the screen responds.
 - Tested with Portal 0.5.2, which the app includes, and 0.4.3. On 0.4.3, calendars only show their current or next event.
 - With a limited key, calendar events need a key that can write to all stores.
