@@ -1,0 +1,175 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Portal is already set up.",
+      "cannot_connect": "Portal is not connected right now. Try again later.",
+      "reauth_successful": "The API key was updated.",
+      "reconfigure_successful": "The connection was updated.",
+      "screen_added": "{name} was added. It can show dashboards now.",
+      "screen_expired": "This request expired. The screen shows a new code by itself. Wait for it to appear here again.",
+      "single_instance_allowed": "Home Assistant is already connected to a Portal server."
+    },
+    "error": {
+      "cannot_connect": "Could not reach a Portal server at this address.",
+      "invalid_auth": "Portal refused this API key.",
+      "invalid_url": "Enter an address that starts with http:// or https://.",
+      "name_in_use": "Portal has a screen with this name, or does not allow it. Choose another."
+    },
+    "step": {
+      "reauth_confirm": {
+        "title": "New API key needed",
+        "description": "Portal no longer accepts the saved key. Create a new one in Portal's Admin, under API Keys.",
+        "data": {
+          "api_key": "API key"
+        }
+      },
+      "reconfigure": {
+        "data": {
+          "api_key": "API key",
+          "url": "Portal address"
+        }
+      },
+      "user": {
+        "description": "In Portal's Admin, under API Keys, create a key and select the viewers Home Assistant may use.",
+        "data": {
+          "api_key": "API key",
+          "url": "Portal address"
+        },
+        "data_description": {
+          "api_key": "A key for selected viewers is enough. The admin key also works, and adds new viewers on its own, but it can manage all of Portal.",
+          "url": "The address you open on your screens."
+        }
+      },
+      "hassio_confirm": {
+        "title": "Portal app",
+        "description": "Connect Home Assistant to the Open WebUI Portal app? You don't need an API key."
+      },
+      "screen": {
+        "title": "Add a screen",
+        "description": "A screen wants to show dashboards. Check that it shows this code:\n\n## {code}\n\n{browser}. If you don't recognize it, close this window.",
+        "data": {
+          "area": "Area",
+          "name": "Name"
+        },
+        "data_description": {
+          "area": "With an area, \"show it here\" works from a voice satellite in the same room."
+        }
+      }
+    },
+    "flow_title": "{name}"
+  },
+  "entity": {
+    "binary_sensor": {
+      "connected": {
+        "name": "Connected"
+      }
+    },
+    "button": {
+      "clear": {
+        "name": "Clear screen"
+      }
+    },
+    "notify": {
+      "message": {
+        "name": "Message"
+      }
+    },
+    "select": {
+      "show": {
+        "name": "Show"
+      }
+    },
+    "sensor": {
+      "dashboard": {
+        "name": "Dashboard"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Open WebUI Portal",
+        "menu_options": {
+          "admin": "Open Portal's Admin page",
+          "ai_apps": "Add Portal to an AI app"
+        }
+      },
+      "admin": {
+        "title": "Portal's Admin page",
+        "description": "Open {link} and sign in with this admin key:\n\n```\n{key}\n```\n\nThe key manages all of Portal, so don't share it. The page only opens on your home network, at your Home Assistant address followed by `{path}`.\n\nTo choose your own key, set **Admin key** in the app's configuration and restart the app.",
+        "submit": "Close"
+      },
+      "ai_apps": {
+        "title": "Add Portal to an AI app",
+        "description": "AI apps can use Portal over MCP. You need Home Assistant 2026.12 or later, reachable from the internet. Sign in as an administrator. This also gives the app access to Home Assistant itself, so only connect apps you trust.\n\n**Server URL**\n\n`{server_url}`\n\n**Claude:** [Add to Claude]({claude_url}). It fills in the name and address, and you confirm.\n\n**ChatGPT and Gemini:** copy the server URL, then add it in [ChatGPT]({chatgpt_url}) or [Gemini]({gemini_url}).\n\n[Steps for each app]({guide_url})",
+        "submit": "Close"
+      },
+      "other_port": {
+        "title": "Add Portal to an AI app",
+        "description": "AI apps can use Portal over MCP. You need Home Assistant 2026.12 or later, reachable from the internet. Sign in as an administrator. This also gives the app access to Home Assistant itself, so only connect apps you trust.\n\n**Server URL**\n\n`{server_url}`\n\n**Claude:** there is no link, because Claude needs the standard port, 443, and your external address uses another one.\n\n**ChatGPT and Gemini:** copy the server URL, then add it in [ChatGPT]({chatgpt_url}) or [Gemini]({gemini_url}).\n\n[Steps for each app]({guide_url})",
+        "submit": "Close"
+      },
+      "no_address": {
+        "title": "Add Portal to an AI app",
+        "description": "AI apps such as Claude, ChatGPT and Gemini connect from the internet, but Home Assistant has no external address for them. It must start with https:// and have a domain name, not an IP address.\n\nSet one in **Settings** > **System** > **Network**, then open this again.\n\n[What each app needs]({guide_url})",
+        "submit": "Close"
+      }
+    }
+  },
+  "services": {
+    "delete_dashboard": {
+      "name": "Delete dashboard",
+      "description": "Deletes a saved dashboard and clears the screens that show it.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "The dashboard to delete."
+        }
+      }
+    },
+    "make_dashboard": {
+      "name": "Make dashboard",
+      "description": "Saves a dashboard, replacing one with the same name, and shows it on the chosen screens.",
+      "fields": {
+        "clock": {
+          "name": "Clock",
+          "description": "Show the time."
+        },
+        "device_id": {
+          "name": "Screens",
+          "description": "Where to show it. Leave empty to only save it."
+        },
+        "entities": {
+          "name": "Entities",
+          "description": "What to show, one tile each."
+        },
+        "html": {
+          "name": "HTML",
+          "description": "Your own page instead of tiles. Elements with a data-entity attribute show that entity's live state."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The dashboard's name, also its title."
+        },
+        "note": {
+          "name": "Note",
+          "description": "Text above the tiles."
+        }
+      }
+    },
+    "show_dashboard": {
+      "name": "Show dashboard",
+      "description": "Shows a saved dashboard.",
+      "fields": {
+        "device_id": {
+          "name": "Screens",
+          "description": "Where to show it."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The dashboard to show."
+        }
+      }
+    }
+  }
+}

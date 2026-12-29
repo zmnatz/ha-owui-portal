@@ -1,0 +1,31 @@
+name: Open WebUI Portal (develop)
+version: "0.2.3.1"
+slug: portal
+description: Live dashboards on your tablets and screens, made by your assistant
+url: https://github.com/zmnatz/ha-owui-portal
+stage: experimental
+arch:
+  - amd64
+  - aarch64
+homeassistant: 2026.11.0
+startup: services
+ports:
+  8000/tcp: 8000
+ports_description:
+  8000/tcp: Portal, for your screens
+webui: http://[HOST]:[PORT:8000]/
+discovery:
+  - openwebui_portal
+# Only to ask for a restart after installing the integration.
+homeassistant_api: true
+map:
+  - type: homeassistant_config
+    read_only: false
+    # In a folder that only root can open. Portal does not run as root.
+    path: /private/homeassistant
+options:
+  install_integration: true
+schema:
+  install_integration: bool
+  admin_api_key: password?
+  trusted_proxies: str?
