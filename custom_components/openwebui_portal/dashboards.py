@@ -328,12 +328,19 @@ class DashboardManager:
         """Send values to the viewers whose entities changed."""
         async with self._lock:
             dirty, self._dirty = self._dirty, set()
-            before = len(self.active)
+            before, renewed = len(self.active), False
             for viewer in dirty:
                 if not (dashboard := self.showing(viewer)):
                     continue
                 try:
-                    if await self._async_is_ours(viewer):
+                    if not await self._async_is_ours(viewer):
+                        continue
+                    active = self.active[viewer]
+                    if active["digest"] != _digest(dashboard.render()):
+                        # An update changed how pages are made.
+                        await self._async_publish(viewer, active["dashboard"])
+                        renewed = True
+                    else:
                         await self.client.async_set_data(viewer, self._values(dashboard))
                 except PortalNotFoundError:
                     # Unpaired, or taken away from this key.
@@ -341,5 +348,5 @@ class DashboardManager:
                 except PortalError as err:
                     # The next heartbeat tries again.
                     LOGGER.debug("Could not send values to %s: %s", viewer, err)
-            if len(self.active) != before:
+            if renewed or len(self.active) != before:
                 await self._async_changed()

@@ -1,4 +1,4 @@
-"""HTML sent to Portal. Live values arrive separately, as portal.data."""
+"""HTML sent to Portal. Live values arrive separately, as portal.state, or portal.data before Portal 0.5.0."""
 
 from __future__ import annotations
 

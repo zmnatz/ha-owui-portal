@@ -62,7 +62,14 @@
       if (Object.keys(states).length && document.readyState !== 'loading') listener(states);
     }
   };
-  if (window.portal) portal.ondata = receive;
+  if (window.portal && 'onstate' in portal) {
+    let last;
+    portal.onstate = state => {
+      // It also runs when the page changes something else.
+      if (typeof state.home_assistant !== 'string' || state.home_assistant === last) return;
+      receive(JSON.parse(last = state.home_assistant));
+    };
+  } else if (window.portal) portal.ondata = receive;
   addEventListener('DOMContentLoaded', () => { if (updated) { render(); age(); } });
   setInterval(age, 10000);
 })();

@@ -167,9 +167,9 @@ This is not an ingress address. Ingress only accepts a browser session from Home
 - Pages only show things; nothing on them can be tapped yet.
 - The weather tile shows current conditions, not the forecast.
 - Portal can list a tablet as connected for a while after it drops off the network, and so can its connection sensor. When an assistant shows something, the integration checks that the screen responds.
-- Portal 0.5.0 and later don't work yet: live values no longer reach the screens. Use 0.4.3, which the app includes.
+- Tested with Portal 0.5.0, which the app includes, and 0.4.3.
 - Portal is an alpha project, so an update there can break this.
 
 ## Test
 
-`./test.sh` runs the tests against a real Portal server, which it starts with `uvx`. The test harness trails Home Assistant by a release or two.
+`./test.sh` runs the tests against a real Portal server, which it starts with `uvx`. Set `PORTAL_COMMAND='uvx oportal@0.4.3'` to use another version. The test harness trails Home Assistant by a release or two.
