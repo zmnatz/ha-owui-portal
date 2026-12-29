@@ -8,7 +8,8 @@ tools that read, and tools that change the draft.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
@@ -22,7 +23,7 @@ from homeassistant.helpers.chat_session import async_get_chat_session
 from homeassistant.loader import IntegrationNotLoaded, async_get_loaded_integration
 from homeassistant.util.hass_dict import HassKey
 
-from .api import PortalError
+from .api import PortalError, PortalNotFoundError
 from .const import DOMAIN, LOGGER
 from .dashboards import DashboardExistsError, DashboardManager
 from .llm import TURN, Turn
@@ -74,13 +75,15 @@ class _DashboardsOnly(llm.API):
         )
 
 
-@callback
-def _limit_tools(chat_log: ChatLog) -> None:
+@contextmanager
+def _limited_tools(chat_log: ChatLog) -> Iterator[None]:
     """Have an agent that takes its tools from this log only get those for dashboards.
 
     A conversation has no parameter for its tools. But every agent in Home Assistant
-    asks the log for them, and this log is ours.
+    asks the log for them, and this log is ours. All turns of a conversation can share
+    one log, so this ends with the turn, and the tools of the turn before are dropped.
     """
+    chat_log.llm_api = None
     provide = chat_log.async_provide_llm_data
 
     async def limited(
@@ -99,6 +102,10 @@ def _limit_tools(chat_log: ChatLog) -> None:
         await provide(llm_context, given, user_llm_prompt, user_extra_system_prompt)
 
     chat_log.async_provide_llm_data = limited
+    try:
+        yield
+    finally:
+        del chat_log.async_provide_llm_data
 
 
 @callback
@@ -130,7 +137,7 @@ def _describe_agent(hass: HomeAssistant, agent: ConversationEntity) -> dict[str,
     # Wyoming agents say that they can control the home, but get no tools for it.
     if agent.entity_id == HOME_ASSISTANT_AGENT or platform == "wyoming":
         problem = (
-            f"{name} does not use AI, so it cannot make dashboards. Pick another assistant. To "
+            f"{name} does not use AI, so it cannot make Portals. Pick another assistant. To "
             "add one, such as Google Gemini or Ollama, go to Settings > Devices & services > "
             "Add integration."
         )
@@ -178,7 +185,13 @@ def _ws_assistants(
     connection.send_result(msg["id"], {"assistants": assistants, "default": default})
 
 
-@websocket_api.websocket_command({probatio.Required("type"): f"{DOMAIN}/draft"})
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/draft",
+        # The one to change. Without it, the draft starts empty.
+        probatio.Optional("dashboard"): cv.string,
+    }
+)
 @websocket_api.require_admin
 @callback
 def _ws_draft(
@@ -193,7 +206,11 @@ def _ws_draft(
     if not manager.client.is_admin:
         connection.send_error(msg["id"], "limited_key", "Cards need Portal's admin key.")
         return
-    key = manager.async_open_draft()
+    try:
+        key = manager.async_open_draft(msg.get("dashboard"))
+    except PortalNotFoundError as err:
+        connection.send_error(msg["id"], "gone", str(err))
+        return
     drafts = hass.data.setdefault(_DRAFTS, {})
     draft = drafts[key] = _Draft(manager)
 
@@ -236,8 +253,8 @@ async def _async_converse(
         with (
             async_get_chat_session(hass, draft.conversation_id) as session,
             conversation.async_get_chat_log(hass, session) as chat_log,
+            _limited_tools(chat_log),
         ):
-            _limit_tools(chat_log)
             # The agent finds this log by the ID of the conversation.
             result = await conversation.async_converse(
                 hass, text, session.conversation_id, context, agent_id=agent_id
@@ -305,7 +322,7 @@ async def _ws_ask(
         fail("failed", f"{about['name']} could not do this. {answer}")
     else:
         said = f" It says: {answer}" if answer else ""
-        fail("no_dashboard", f"{about['name']} did not make a dashboard.{said}")
+        fail("no_dashboard", f"{about['name']} did not make a Portal.{said}")
 
 
 @websocket_api.websocket_command(
