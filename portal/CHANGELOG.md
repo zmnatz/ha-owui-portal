@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Open Web UI** opens Portal's Admin page at your Home Assistant address, instead of the viewer on port 8000. Screens still use `/portal`.
+- **Open Web UI** opens Portal's Admin page at your Home Assistant address, instead of the viewer on port 8000. It also has links to open Admin in a new tab, and to use the browser as a screen.
 - Fix: the app no longer asks for a restart when an update only changes the integration's version.
 
 ## 0.2.3
