@@ -101,7 +101,7 @@ async def test_adopt_from_home_assistant(hass, portal, browser):
         (DOMAIN, pairing["id"]), entry.entry_id
     )
     assert device.name == "Hall"
-    assert len(er.async_entries_for_device(er.async_get(hass), device.id)) == 4
+    assert len(er.async_entries_for_device(er.async_get(hass), device.id)) == 5
     assert not screens(hass)
 
 

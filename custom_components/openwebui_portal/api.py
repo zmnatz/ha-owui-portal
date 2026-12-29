@@ -47,6 +47,17 @@ class Viewer:
 
 
 @dataclass(frozen=True, slots=True)
+class SavedPage:
+    """A page in a viewer's library, which Portal keeps by itself."""
+
+    viewer: str
+    id: int
+    title: str
+    preview: str
+    live: bool
+
+
+@dataclass(frozen=True, slots=True)
 class PendingScreen:
     """A browser that waits for approval, and the code it shows."""
 
@@ -172,6 +183,23 @@ class PortalClient:
     async def async_screen(self, viewer: str) -> str | None:
         """Return the HTML a viewer is showing."""
         return (await self._request("GET", "/portal", params={"viewer": viewer}))["content"]
+
+    async def async_library(self, viewer: str) -> list[SavedPage]:
+        """Return the pages Portal saved for a viewer, newest first."""
+        return [
+            SavedPage(viewer, item["id"], title, item["preview"], item["live"])
+            for item in await self._request("GET", "/portal/history", params={"viewer": viewer})
+            if (title := (item["title"] or "").strip())
+        ]
+
+    async def async_show_saved(self, viewer: str, page: SavedPage) -> None:
+        """Show a saved page, also one from another viewer's library."""
+        path = f"/portal/history/{page.id}"
+        if page.viewer == viewer:
+            await self._request("POST", path, params={"viewer": viewer})
+            return
+        saved = await self._request("GET", path, params={"viewer": page.viewer})
+        await self._request("POST", "/portal", json={"viewer": viewer, **saved})
 
     async def async_show(self, viewer: str, content: str | None) -> None:
         """Replace a viewer's screen, or clear it with None."""
