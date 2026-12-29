@@ -13,18 +13,15 @@ Change the names in the prompts to those of your own screens and devices. The ho
 
 ## Ask Home Assistant's assistant
 
-Type these in Assist chat, or say them to a voice satellite. They all need:
+Type these in Assist chat, or say them to a voice satellite. [Set up your assistant](../README.md#4-let-your-assistant-use-it) first: it must use an LLM, and you must expose the entities that you want to show.
 
-- an assistant that uses an LLM, as in [Let your assistant use it](../README.md#4-let-your-assistant-use-it);
-- the entities [exposed](../README.md#4-let-your-assistant-use-it) to that assistant.
-
-An assistant can word things its own way, so your dashboard can differ a little from the screenshot. If it picks the wrong device, use the exact name from Home Assistant.
+An assistant can word things its own way, so your result can differ from the screenshot. If it picks the wrong device, use the exact name from Home Assistant.
 
 ### A dashboard for the morning
 
 > Make a dashboard called Morning on the kitchen tablet with the weather, my commute, the front door and the garage door. Add the note "Trash goes out today".
 
-![Dashboard called Morning at 7 AM, with the note "Trash goes out today" and four tiles: partly cloudy and 54°F, a commute of 24 minutes, front door locked and garage door closed](images/morning.png)
+![Dashboard called Morning in the morning, with the note "Trash goes out today" and four tiles: partly cloudy and 54°F, a commute of 24 minutes, front door locked and garage door closed](images/morning.png)
 
 **Needs:** a weather entity, and a sensor with your travel time, such as one from the [Waze Travel Time](https://www.home-assistant.io/integrations/waze_travel_time/) integration.
 
@@ -36,7 +33,7 @@ The weather tile shows the current conditions. The note is fixed text, and stays
 
 ![Agenda of a calendar called Family. Today: swimming lesson at 4:00 PM and dinner with Robin at 6:30 PM. Tomorrow: library books due, and dentist for Alex at 9:15 AM](images/family-calendar.png)
 
-**Needs:** a calendar in Home Assistant, and Portal 0.5.0 or later. With a limited Portal key, the key must be able to write to all stores.
+**Needs:** a calendar in Home Assistant, and Portal 0.5.0 or later that asks for approval of new screens. With a limited Portal key, the key must be able to write to all stores. Without these, only the current or next event is shown.
 
 It lists what is coming up, for as many days as fit.
 
@@ -46,9 +43,9 @@ It lists what is coming up, for as many days as fit.
 
 ![Dashboard called Doors with six tiles. The back door is unlocked and its tile is orange. The front door is locked, and the garage door, patio door and hall window are closed, in green. The porch light is on](images/doors.png)
 
-**Needs:** locks, covers or door and window sensors.
+**Needs:** locks, garage door or door covers, or sensors for doors and windows.
 
-Tiles are green when closed or locked, and orange when open or unlocked. Don't rely on a screen for security: check the door itself.
+Their tiles are green when closed or locked, and orange when open or unlocked. Other covers, such as blinds and gates, have no color. Don't rely on a screen for security: check the door itself.
 
 ### A page that looks like your house
 
@@ -56,7 +53,7 @@ Tiles are green when closed or locked, and orange when open or unlocked. Don't r
 
 ![Drawing of a house at night with a red roof. The windows of the living room and the kitchen are lit, the bedroom window is dark, and the green front door says "Locked"](images/house.png)
 
-**Needs:** a lock and a light for each room. The assistant writes the page itself, so this takes longer and the result depends on its model. Every try looks different.
+**Needs:** a lock on the front door, and a light in each room. The assistant writes the page itself, so this takes longer and is better typed than spoken. The screenshot is one possible result: every try looks different, and it depends on the model.
 
 Describe what should change, and when, as above. To adjust it, ask for the change: "Make the windows on House bigger."
 
@@ -134,8 +131,8 @@ flowchart LR
 1. **The page is sent once.** A dashboard is saved in Home Assistant with a list of its entities, and its page goes to Portal. It is only sent again when you show or change the dashboard, or when it has to be renewed, such as after an update of the integration that changes how pages are made.
 2. **The integration listens** for changes to the entities of the dashboards that are showing. It gathers changes for about a second.
 3. **It checks that its own page is still on the screen,** then sends the current values of that dashboard to Portal, which passes them to the page. If something else is on the screen, it sends nothing, and leaves that screen alone until you show a dashboard on it again.
-4. **The page fills them in.** Elements with `data-entity` get the new value, and pages with a script of their own get it through `ha.onUpdate`. The page is not made or loaded again.
-5. **All values are also sent every 60 seconds,** changed or not. A page that gets nothing for 200 seconds shows "Not live" with the time of the last update, within 10 seconds after that. The bar goes away with the next update.
+4. **The page fills them in.** Elements with `data-entity` get the new value as text, or only as `data-state` for styling if they contain other elements, and pages with a script of their own get it through `ha.onUpdate`. The page is not made or loaded again.
+5. **All values are also sent every 60 seconds,** changed or not. When a page has had values and then gets none for 200 seconds, it shows "Not live" with the time of the last update, at most about 10 seconds later. The bar goes away with the next update.
 
 ### Calendar events
 

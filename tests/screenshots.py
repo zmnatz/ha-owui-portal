@@ -7,7 +7,8 @@
     ./test.sh tests/screenshots.py
 
 The first line makes the environment. A normal test run skips this file, because
-of its name. Every home, person and event in it is made up.
+of its name. It needs Portal 0.5.0 or later, for the calendar. Every home,
+person and event in it is made up.
 
 There is no model here. `tools` makes the calls that a conversation agent would
 make for the prompt in the guide, and the HTML is what it would write.
@@ -25,7 +26,7 @@ from homeassistant.components.calendar.const import DATA_COMPONENT
 from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
-from playwright.async_api import async_playwright
+from playwright.async_api import Error, async_playwright
 
 from .test_app import mcp  # noqa: F401
 from .test_assist import add_state, tools  # noqa: F401
@@ -92,8 +93,11 @@ class Tablet:
     async def _sees(self, text):
         # Portal shows a page, and what is over it, in frames.
         for frame in self.page.frames[1:]:
-            if await frame.get_by_text(text, exact=True).locator("visible=true").count():
-                return True
+            try:
+                if await frame.get_by_text(text, exact=True).locator("visible=true").count():
+                    return True
+            except Error:  # Portal just replaced it.
+                continue
         return False
 
     async def shows(self, *texts):
@@ -103,7 +107,7 @@ class Tablet:
                 while not await self._sees(text):
                     await asyncio.sleep(0.1)
 
-    async def pages(self):
+    async def page_count(self):
         """Return how many pages were sent to it."""
         return len(await self.portal.call("GET", "/portal/history", viewer=self.viewer))
 
@@ -243,11 +247,11 @@ async def test_doors(hass, tablet, tools):  # noqa: F811
         screen="Hall tablet",
     )
     await hall.shows("Garage Door")
-    pages = await hall.pages()
+    count = await hall.page_count()
     add_state(hass, "lock.back_door", "unlocked", "Back Door")
     # It changes by itself, on the same page.
     await hall.shows("Unlocked")
-    assert await hall.pages() == pages
+    assert await hall.page_count() == count
     await hall.shoot("doors")
 
 
@@ -289,11 +293,10 @@ async def test_bedtime(hass, tablet, tools):  # noqa: F811
     add_state(hass, "light.living_room", "on", "Living Room Light")
     add_state(hass, "weather.home", "clear-night", "Weather", temperature=46, temperature_unit="°F")
     for name, entities in {
-        "Morning": ["Weather"],
         "Night": ["Front Door", "Garage Door", "Living Room Light"],
+        "Morning": ["Weather"],
     }.items():
         await ask(tools, "make_dashboard", name=name, entities=entities, screen="Bedroom tablet")
-    await ask(tools, "show_dashboard", name="Morning", screen="Bedroom tablet")
     await bedroom.shows("Morning")
 
     # The automation in the guide.
