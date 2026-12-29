@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 
 from homeassistant.config_entries import SOURCE_INTEGRATION_DISCOVERY, ConfigEntry
@@ -41,6 +43,9 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
         self.client = client
         # The pages that Portal saved, by viewer.
         self.library: dict[str, list[SavedPage]] = {}
+        # Viewers behind cards, which are not screens.
+        self._hidden: set[str] = set()
+        self._offers_paused = False
         # Screens that Home Assistant offers to add.
         self._offered: set[str] = set()
 
@@ -50,6 +55,24 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
         return dr.async_get(self.hass).async_get_device_by_identifier(
             (DOMAIN, viewer_id), self.config_entry.entry_id
         )
+
+    @callback
+    def hide(self, viewer_id: str) -> None:
+        """Keep a viewer out of the list from now on."""
+        self._hidden.add(viewer_id)
+        self._withdraw(viewer_id)
+
+    @contextmanager
+    def no_offers(self) -> Iterator[None]:
+        """Wait with offering screens, while a new viewer cannot be told from one."""
+        self._offers_paused = True
+        try:
+            yield
+        finally:
+            self._offers_paused = False
+
+    def _visible[T](self, items: dict[str, T]) -> dict[str, T]:
+        return {key: item for key, item in items.items() if key not in self._hidden}
 
     def _known(self) -> dict[str, Viewer]:
         """Return viewers seen before, which a scoped key cannot list offline."""
@@ -73,8 +96,9 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
         except PortalError as err:
             raise UpdateFailed(str(err)) from err
 
-        self._offer(listing.pending)
-        viewers = listing.viewers
+        if not self._offers_paused:
+            self._offer(self._visible(listing.pending))
+        viewers = self._visible(listing.viewers)
         registry = dr.async_get(self.hass)
         known = self._known()
         if listing.complete:

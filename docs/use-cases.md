@@ -130,7 +130,7 @@ flowchart LR
 
 1. **The page is sent once.** A dashboard is saved in Home Assistant with a list of its entities, and its page goes to Portal. It is only sent again when you show or change the dashboard, or when it has to be renewed, such as after an update of the integration that changes how pages are made.
 2. **The integration listens** for changes to the entities of the dashboards that are showing. It gathers changes for about a second.
-3. **It checks that its own page is still on the screen,** then sends the current values of that dashboard to Portal, which passes them to the page. If something else is on the screen, it sends nothing, and leaves that screen alone until you show a dashboard on it again.
+3. **It checks that its own page is still on the screen,** then sends the current values of that dashboard to Portal, which passes them to the page. If something else is on the screen, it sends nothing, and leaves that screen alone until you show a dashboard on it again. On a [card in Home Assistant](../README.md#show-a-dashboard-on-a-card), it puts the dashboard back instead.
 4. **The page fills them in.** Elements with `data-entity` get the new value as text, or only as `data-state` for styling if they contain other elements, and pages with a script of their own get it through `ha.onUpdate`. The page is not made or loaded again.
 5. **All values are also sent every 60 seconds,** changed or not. When a page has had values and then gets none for 200 seconds, it shows "Not live" with the time of the last update, at most about 10 seconds later. The bar goes away with the next update.
 

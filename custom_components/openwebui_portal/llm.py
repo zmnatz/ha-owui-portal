@@ -74,6 +74,17 @@ class PortalTool(Tool):
         args: dict[str, Any],
         context: LLMContext,
     ) -> dict[str, Any]:
+        if not args.get("screen") and (
+            not self.coordinator.data or self.manager.is_on_card(dashboard.name)
+        ):
+            # Do not guess a screen for what is on a card.
+            replaced = await self.manager.async_save(dashboard)
+            return {
+                "dashboard": dashboard.name,
+                "replaced_existing": replaced,
+                "note": "Saved. It changes wherever it is showing, also on cards in Home "
+                "Assistant. It was not put on another screen.",
+            }
         # Find the screen first, so that a wrong name saves nothing.
         viewer = find_viewer(hass, self.coordinator, args.get("screen"), context.device_id)
         replaced = await self.manager.async_save(dashboard, [viewer.id])
@@ -178,7 +189,8 @@ class MakePageTool(PortalTool):
     description = (
         "Makes a dashboard from your own HTML, for a design the tiles cannot do. "
         "Write one complete page with inline CSS, sized in vw, vh and vmin to fill the "
-        "screen without scrolling, with text readable from across a room. "
+        "screen without scrolling, with text readable from across a room. The same page can "
+        "also be on a phone or a small card, so make the layout fit any size and shape. "
         "Never write entity values into the HTML. Put "
         '<span data-entity="NAME"></span> where a value belongs, with a NAME from '
         'entities; add data-attribute="temperature" for an attribute. Any element '
@@ -311,18 +323,29 @@ TOOLS: tuple[type[PortalTool], ...] = (
     ClearScreenTool,
     ShowMessageTool,
 )
+CARD_TOOLS = (ListScreensTool, MakeDashboardTool, MakePageTool, GetDashboardTool)
 
 
 @callback
 def async_get_tools(hass: HomeAssistant, llm_context: LLMContext, api_id: str) -> LLMTools | None:
-    """Return the tools while Portal has a screen to use them on."""
+    """Return the tools that can be used now. Cards need no screen."""
     if api_id != LLM_API_ASSIST:
         return None
     entries: list[PortalConfigEntry] = hass.config_entries.async_loaded_entries(DOMAIN)
-    if not entries or not entries[0].runtime_data.coordinator.data:
+    if not entries:
         return None
     data = entries[0].runtime_data
     coordinator = data.coordinator
+    if not coordinator.data:
+        if not data.manager.client.is_admin:
+            return None
+        return LLMTools(
+            tools=[tool(data) for tool in CARD_TOOLS],
+            prompt=(
+                "There are no Portal screens, but Portal dashboards can be shown on cards in "
+                f"Home Assistant. To make or change one, use the {DOMAIN} tools without a screen."
+            ),
+        )
     names = sorted(viewer_place(coordinator, v)[0] for v in coordinator.data.values())
     return LLMTools(
         tools=[tool(data) for tool in TOOLS],

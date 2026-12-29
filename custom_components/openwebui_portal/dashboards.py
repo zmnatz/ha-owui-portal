@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
@@ -25,6 +26,7 @@ from homeassistant.util import slugify
 from . import pages
 from .api import PortalError, PortalForbiddenError, PortalNotFoundError, SavedPage
 from .calendars import CalendarStores, calendars
+from .cards import CardViewers
 from .const import DOMAIN, HEARTBEAT, LOGGER, PUSH_COOLDOWN
 from .coordinator import PortalCoordinator
 
@@ -89,7 +91,9 @@ def describe_state(hass: HomeAssistant, state: State) -> dict[str, Any]:
 class DashboardManager:
     """Store dashboards, show them, and push new values."""
 
-    def __init__(self, hass: HomeAssistant, coordinator: PortalCoordinator) -> None:
+    def __init__(
+        self, hass: HomeAssistant, coordinator: PortalCoordinator, cards: CardViewers
+    ) -> None:
         """Initialize the manager."""
         self.hass = hass
         self.coordinator = coordinator
@@ -99,6 +103,8 @@ class DashboardManager:
         self._store: Store[dict[str, Any]] = Store(hass, 1, DOMAIN)
         self._lock = asyncio.Lock()
         self._dirty: set[str] = set()
+        self._stopped = False
+        self.cards = cards
         self.calendars = CalendarStores(hass, self.client)
         self._stop_states: Callable[[], None] | None = None
         self._stop_heartbeat: Callable[[], None] | None = None
@@ -122,6 +128,9 @@ class DashboardManager:
                 if item["dashboard"] in self.dashboards
             }
             self.calendars.ids = data.get("stores", {})
+        for key, viewer in self.cards.viewers.items():
+            if key in self.dashboards:
+                self._show_later(viewer.id, key)
         await self._async_recover()
         self._track()
         self._stop_heartbeat = async_track_time_interval(
@@ -137,6 +146,11 @@ class DashboardManager:
             if stop:
                 stop()
         self._stop_states = self._stop_heartbeat = None
+
+    async def async_finish(self) -> None:
+        """Wait until what is being made is saved, and make nothing more."""
+        async with self._lock:
+            self._stopped = True
 
     @callback
     def showing(self, viewer: str) -> Dashboard | None:
@@ -166,7 +180,7 @@ class DashboardManager:
                     if viewer in viewers or active["dashboard"] != key:
                         continue
                     try:
-                        if await self._async_is_ours(viewer):
+                        if self.cards.owns(viewer) or await self._async_is_ours(viewer):
                             await self._async_publish(viewer, key)
                     except PortalError as err:
                         LOGGER.warning("Could not update a viewer: %s", err)
@@ -182,6 +196,7 @@ class DashboardManager:
         async with self._lock:
             if key not in self.dashboards:
                 return False
+            await self._async_drop_card(key)
             for viewer, active in list(self.active.items()):
                 if active["dashboard"] != key:
                     continue
@@ -197,6 +212,43 @@ class DashboardManager:
         """Show a saved dashboard on a viewer."""
         async with self._lock:
             await self._async_publish(viewer, slugify(name))
+            await self._async_changed()
+
+    @callback
+    def is_on_card(self, name: str) -> bool:
+        """Tell whether cards show a dashboard."""
+        return slugify(name) in self.cards.viewers
+
+    async def async_start_card(self, name: str) -> None:
+        """Make the viewer for cards with a dashboard, unless there is one.
+
+        This approves a viewer, so only do it for an administrator.
+        """
+        key = slugify(name)
+        async with self._lock:
+            if self._stopped:
+                raise PortalError("Portal is not connected")
+            if key not in self.dashboards:
+                raise PortalNotFoundError(f"No dashboard named {name}")
+            if key not in self.cards.viewers:
+                await self._async_make_card(key)
+
+    async def _async_drop_card(self, key: str) -> None:
+        if card := self.cards.viewers.get(key):
+            self.active.pop(card.id, None)
+            await self.cards.async_drop(key)
+
+    @callback
+    def _show_later(self, viewer: str, key: str) -> None:
+        """Have a dashboard put on a viewer along with the next values."""
+        self.active.setdefault(viewer, {"dashboard": key, "digest": ""})
+
+    async def _async_make_card(self, key: str) -> None:
+        viewer = await self.cards.async_make(key, self.dashboards[key].name)
+        self._show_later(viewer, key)
+        try:
+            await self._async_publish(viewer, key)
+        finally:
             await self._async_changed()
 
     async def async_clear(self, viewer: str) -> None:
@@ -295,7 +347,7 @@ class DashboardManager:
         }
         for viewer in self.coordinator.data.keys() - self.active.keys() if known else ():
             try:
-                content = await self.client.async_screen(viewer)
+                content = (await self.client.async_screen(viewer)).content
             except PortalError as err:
                 LOGGER.debug("Could not read what %s shows: %s", viewer, err)
                 continue
@@ -308,11 +360,21 @@ class DashboardManager:
         Other agents use the same screens. Portal data has no owner, so sending
         values to their page would replace theirs.
         """
-        content = await self.client.async_screen(viewer)
+        content = (await self.client.async_screen(viewer)).content
         if content is not None and _digest(content) == self.active[viewer]["digest"]:
             return True
         del self.active[viewer]
         return False
+
+    async def _async_keep_card(self, viewer: str) -> None:
+        """Put a card's dashboard back if another agent showed something else."""
+        active = self.active[viewer]
+        screen = await self.client.async_screen(viewer)
+        for overlay in screen.overlays:
+            with contextlib.suppress(PortalNotFoundError):  # The browser with it was closed.
+                await self.client.async_dismiss(viewer, overlay)
+        if screen.content is None or _digest(screen.content) != active["digest"]:
+            await self._async_publish(viewer, active["dashboard"])
 
     async def _async_changed(self) -> None:
         self._track()
@@ -379,6 +441,26 @@ class DashboardManager:
 
     async def _async_heartbeat(self, _now: datetime) -> None:
         self._mark(self.active)
+        async with self._lock:
+            if self._stopped:
+                return
+            await self.cards.async_tidy()
+            for key in self.cards.unused():
+                await self._async_drop_card(key)
+                await self._async_changed()
+
+    async def _async_renew_card(self, viewer: str) -> None:
+        """Replace a card's viewer that Portal lost, or that was deleted there.
+
+        An administrator allowed the dashboard on cards, and that still holds.
+        """
+        try:
+            await self._async_make_card(self.active[viewer]["dashboard"])
+        except PortalError as err:
+            LOGGER.debug("Could not replace viewer %s: %s", viewer, err)
+        if not self.cards.owns(viewer):
+            self.active.pop(viewer, None)
+            await self._async_changed()
 
     async def _async_push_dirty(self) -> None:
         """Send values to the viewers whose entities changed."""
@@ -388,8 +470,11 @@ class DashboardManager:
             for viewer in dirty:
                 if not (dashboard := self.showing(viewer)):
                     continue
+                is_card = self.cards.owns(viewer)
                 try:
-                    if not await self._async_is_ours(viewer):
+                    if is_card:
+                        await self._async_keep_card(viewer)
+                    elif not await self._async_is_ours(viewer):
                         continue
                     active = self.active[viewer]
                     store = await self._async_events(active["dashboard"])
@@ -404,7 +489,10 @@ class DashboardManager:
                         await self.client.async_set_data(viewer, self._values(dashboard))
                 except PortalNotFoundError:
                     # Unpaired, or taken away from this key.
-                    self.active.pop(viewer, None)
+                    if is_card and self.client.is_admin:
+                        await self._async_renew_card(viewer)
+                    elif not is_card:
+                        self.active.pop(viewer, None)
                 except PortalError as err:
                     # The next heartbeat tries again.
                     LOGGER.debug("Could not send values to %s: %s", viewer, err)
