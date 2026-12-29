@@ -21,6 +21,7 @@ A Home Assistant custom integration that puts live dashboards on [Portal](https:
 
 - **Each paired viewer is a device,** with a connection sensor, the dashboard it shows, a list to pick another from, a button to clear it and a notify entity for messages.
 - **Values stay live without AI.** Changes arrive within about two seconds. A page that stops getting updates says "Not live" after about three minutes.
+- **Dashboards also fit on a card** in Home Assistant itself, [on any device](#show-a-dashboard-on-a-card).
 - **Calendars show their events,** as an agenda or in a design of your own. This needs Portal 0.5.0.
 - **An assistant can only show what it can see:** the entities exposed to Assist.
 - **Screens are shared.** Before each update the integration checks that its own page is still showing. When another agent has put up a page, it stops.
@@ -150,6 +151,29 @@ Each screen's device has a **Show** list. Use it on a Home Assistant dashboard, 
 
 - the dashboards you made through Home Assistant, which stay live;
 - the pages that Portal saved, for this screen and your others, such as those that another AI app made. They are shown as they were saved. With the same title, the screen's own page and then the newest one is listed. A page without a title is left out.
+
+## Show a dashboard on a card
+
+The **Portal dashboard** card shows one of the dashboards you made here, live, inside a Home Assistant dashboard. It looks the same on a wall tablet, a laptop and in the phone app, also away from home. When an assistant or an automation changes the dashboard, every card and every screen that shows it follows.
+
+![Two Portal dashboards on cards in Home Assistant](docs/images/card.png)
+
+1. Make a dashboard first, by [asking for it](#ask-for) or with [`make_dashboard`](#automations).
+2. On your Home Assistant dashboard, select **Edit** > **Add card**, and search for **Portal dashboard** under **By card**. If it isn't there, reload the page.
+3. Pick the dashboard and save.
+
+> [!IMPORTANT]
+> **Everyone who can sign in to Home Assistant and opens the card sees everything on it,** including entities that they can't see otherwise.
+
+Good to know:
+
+- **It needs Portal's admin key.** The card's editor says so when Home Assistant has a [limited key](#2-create-a-portal-key).
+- **An administrator has to open a new card once.** The preview in the editor counts. After that it works for everybody.
+- **Change it like any other.** "Add the garage to Morning" changes the cards too. To put a dashboard that is on a card on a screen as well, name the screen.
+- It has no screen to add. Behind the scenes, Home Assistant makes a viewer in Portal for each dashboard that a card uses. In Portal's Admin, and to AI apps that you connected [over MCP](#mcp), it is called "Card: Morning". If another app shows something else on it, the dashboard is back within about a minute.
+- That viewer is deleted along with the dashboard, and after 30 days in which no card showed it. An administrator then has to open the card once more.
+- Pages can't be tapped or scrolled. Pages that other AI apps made can't be picked, because they have no live values.
+- Each card keeps a connection open. At an address that starts with `http://`, browsers allow about six at a time, so use at most four of these cards on one view.
 
 ## Automations
 

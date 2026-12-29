@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json as jsonlib
 from dataclasses import dataclass
+from http.cookies import SimpleCookie
 from typing import Any
 
 import aiohttp
@@ -82,6 +83,19 @@ class Listing:
     pending: dict[str, PendingScreen]
 
 
+@dataclass(frozen=True, slots=True)
+class Screen:
+    """What a viewer is showing."""
+
+    content: str | None
+    overlays: list[str]
+
+
+def cookie_name(server: URL) -> str:
+    """Return the name of Portal's cookie, which depends on its own address."""
+    return "__Host-portal" if server.scheme == "https" else f"portal_local_{server.port}"
+
+
 def normalize_url(value: str) -> str:
     """Return the server's base URL from any Portal link a user may paste."""
     url = URL(value.strip())
@@ -101,7 +115,10 @@ class PortalClient:
     """
 
     def __init__(self, session: aiohttp.ClientSession, url: str, key: str) -> None:
-        """Initialize the client."""
+        """Initialize the client.
+
+        Pairing needs a session that keeps no cookies.
+        """
         self._session = session
         self._url = url
         self._headers = {"X-API-Key": key}
@@ -114,6 +131,11 @@ class PortalClient:
         """Tell whether Portal has stores, which came with state."""
         return self._has_state
 
+    @property
+    def is_admin(self) -> bool:
+        """Tell whether the key may approve viewers, once these were listed."""
+        return self._admin
+
     async def _request(
         self,
         method: str,
@@ -121,6 +143,7 @@ class PortalClient:
         *,
         params: dict[str, str] | None = None,
         json: dict[str, Any] | None = None,
+        cookies: SimpleCookie | None = None,
     ) -> Any:
         try:
             async with self._session.request(
@@ -133,6 +156,8 @@ class PortalClient:
                 allow_redirects=False,
             ) as response:
                 if response.status in (200, 201):
+                    if cookies is not None:
+                        cookies.update(response.cookies)
                     return await response.json()
                 try:
                     detail = (await response.json())["detail"]
@@ -195,9 +220,24 @@ class PortalClient:
         """Pair a screen that waits for approval."""
         await self._request("POST", "/admin/viewers", json={"id": viewer, "name": name})
 
-    async def async_screen(self, viewer: str) -> str | None:
-        """Return the HTML a viewer is showing."""
-        return (await self._async_state(viewer=viewer))["content"]
+    async def async_pair(self, name: str) -> tuple[str, str]:
+        """Ask for approval as a new viewer. Return its ID and token."""
+        cookies = SimpleCookie()
+        pairing = await self._request("POST", "/pairings", json={"name": name}, cookies=cookies)
+        cookie = cookies.get(cookie_name(URL(self._url)))
+        if pairing["status"] != "pending" or cookie is None:
+            raise PortalError("Portal does not ask for approval of viewers, which cards need")
+        return pairing["id"], cookie.value
+
+    async def async_unpair(self, viewer: str) -> None:
+        """Delete a viewer, with the pages Portal saved for it."""
+        await self._request("DELETE", f"/admin/viewers/{viewer}")
+
+    async def async_screen(self, viewer: str) -> Screen:
+        """Return what a viewer is showing."""
+        state = await self._async_state(viewer=viewer)
+        overlays = {overlay for item in state["viewers"] for overlay in item["overlays"]}
+        return Screen(state["content"], sorted(overlays))
 
     async def async_library(self, viewer: str) -> list[SavedPage]:
         """Return the pages Portal saved for a viewer, newest first."""
@@ -267,6 +307,13 @@ class PortalClient:
                 "duration": seconds,
             },
         )
+
+    async def async_dismiss(self, viewer: str, overlay: str) -> None:
+        """Take away something that is on top of the screen."""
+        body: dict[str, Any] = {"viewer": viewer, "content": None, "overlay": True}
+        if overlay:  # Portal lists one without a name as "".
+            body["overlay_id"] = overlay
+        await self._request("POST", "/portal", json=body)
 
     async def async_responds(self, viewer: str) -> bool:
         """Check that a viewer draws what Portal sends.

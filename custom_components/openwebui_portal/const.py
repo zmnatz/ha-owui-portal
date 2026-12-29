@@ -16,6 +16,8 @@ EVENTS_INTERVAL = timedelta(minutes=5)
 # For one calendar.
 EVENTS_SECONDS = 10
 EVENTS_LIMIT = 1000
+# How long a dashboard keeps its viewer after the last card that showed it.
+CARD_UNUSED = timedelta(days=30)
 MESSAGE_SECONDS = 15
 # How long a screen gets to prove that it shows what it was sent.
 RESPONSE_SECONDS = 5

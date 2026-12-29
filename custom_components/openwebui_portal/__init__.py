@@ -4,18 +4,21 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_API_KEY, CONF_URL, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.aiohttp_client import async_create_clientsession, async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
 from .api import PortalClient
+from .cards import CardViewers, async_remove_all
 from .const import DOMAIN
 from .coordinator import PortalCoordinator
 from .dashboards import DashboardManager
+from .frame import async_setup_cards, async_update_cards
 from .mcp import PortalMcpView
 from .screen import AdminShortUrlView, AdminView, ScreenView, ShortUrlView
 from .services import async_setup_services
@@ -42,7 +45,7 @@ type PortalConfigEntry = ConfigEntry[PortalData]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the actions and the addresses for MCP and screens."""
+    """Register the actions, the card, and the addresses for MCP and screens."""
     async_setup_services(hass)
     for view in (
         PortalMcpView(),
@@ -52,28 +55,48 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         AdminShortUrlView(),
     ):
         hass.http.register_view(view)
+    await async_setup_cards(hass)
     return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: PortalConfigEntry) -> bool:
     """Connect to Portal."""
     client = PortalClient(
-        async_get_clientsession(hass), entry.data[CONF_URL], entry.data[CONF_API_KEY]
+        async_create_clientsession(hass, cookie_jar=aiohttp.DummyCookieJar()),
+        entry.data[CONF_URL],
+        entry.data[CONF_API_KEY],
     )
     coordinator = PortalCoordinator(hass, entry, client)
     entry.async_on_unload(coordinator.async_withdraw_all)
+    cards = CardViewers(hass, coordinator)
+    await cards.async_load()
     await coordinator.async_config_entry_first_refresh()
-    manager = DashboardManager(hass, coordinator)
+    manager = DashboardManager(hass, coordinator, cards)
     await manager.async_start()
     entry.async_on_unload(manager.async_stop)
     entry.runtime_data = PortalData(coordinator, manager)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(coordinator.async_add_listener(lambda: async_update_cards(hass)))
+    entry.async_on_unload(entry.async_on_state_change(lambda: async_update_cards(hass)))
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: PortalConfigEntry) -> None:
+    """Delete the viewers behind cards from Portal. The dashboards stay."""
+    await async_remove_all(
+        hass,
+        PortalClient(
+            async_get_clientsession(hass), entry.data[CONF_URL], entry.data[CONF_API_KEY]
+        ),
+    )
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: PortalConfigEntry) -> bool:
     """Disconnect from Portal."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
+    await entry.runtime_data.manager.async_finish()
+    return True
 
 
 async def async_remove_config_entry_device(

@@ -1,7 +1,7 @@
 {
   "domain": "openwebui_portal",
   "name": "Open WebUI Portal",
-  "after_dependencies": ["conversation"],
+  "after_dependencies": ["conversation", "frontend"],
   "codeowners": ["@zmnatz"],
   "config_flow": true,
   "dependencies": ["homeassistant", "http", "llm"],
