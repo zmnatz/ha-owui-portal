@@ -9,8 +9,6 @@
 > - Anyone who can see a screen can see what is on it.
 > - This is a community project. Home Assistant and Open WebUI don't review or support it.
 
-[![Open this repository in your Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=zmnatz&repository=ha-owui-portal&category=integration)
-
 A Home Assistant custom integration that puts live dashboards on [Portal](https://github.com/open-webui/portal) screens. Ask for them through any voice satellite or Assist chat:
 
 > Show the front lock, the garage and the weather on the kitchen tablet.
