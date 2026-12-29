@@ -58,6 +58,15 @@
     },
     "flow_title": "{name}"
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Portal's Admin page",
+        "description": "Open [{url}]({url}) and sign in with this admin key:\n\n```\n{key}\n```\n\nThe key manages all of Portal, so don't share it. The page has no encryption (plain HTTP): only open it on your home network. If you changed the app's port, use that one.\n\nTo choose your own key, set **Admin key** in the app's configuration and restart the app.",
+        "submit": "Close"
+      }
+    }
+  },
   "entity": {
     "binary_sensor": {
       "connected": {

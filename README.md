@@ -37,11 +37,26 @@ There are two ways:
 1. Select the button. By hand, add the repository `https://github.com/zmnatz/ha-owui-portal#app`, including `#app`, in the app store.
 2. Install **Open WebUI Portal** and start it. The first install can take a few minutes.
 3. Restart Home Assistant when it asks.
-4. Portal is now connected. It needs no address or key.
+4. Portal is now connected. It needs no address or key. You only need a key to [open Portal's Admin page](#open-portals-admin-page).
 
    If you already have the integration from the Marketplace, update it there first. The app leaves that copy alone, and needs version 0.2.0 or later.
 5. [Add your screens](#add-screens), then continue from [step 4](#4-let-your-assistant-use-it).
 6. To use Portal from Open WebUI or another AI app too, [add it over MCP with OAuth](#add-it-to-open-webui-with-oauth).
+
+#### Open Portal's Admin page
+
+You don't need it for daily use. It manages Portal itself, such as its screens and API keys, and asks for an admin key. The app makes one on its first start.
+
+1. In Home Assistant, as an administrator, go to **Settings** > **Devices & services** > **Open WebUI Portal** and select **Configure** (the gear). It shows the key and a link to Admin.
+2. Open the link, `http://<home assistant>:8000/admin`, and sign in with the key.
+
+If there is no **Configure**, or to choose your own key:
+
+1. In the app's **Configuration** tab, set **Admin key** and save. If you don't see it, turn on the switch for unused optional options.
+2. Restart the app. Home Assistant learns the new key by itself, and your screens stay approved.
+3. Open `http://<home assistant>:8000/admin`, with your Home Assistant's address on your home network, and sign in with your key.
+
+The key manages all of Portal, so don't share it. Port 8000 is plain HTTP, without encryption: only use it on your home network, and don't open it to the internet. If you changed the app's port, use that one.
 
 ### Install the integration only
 
@@ -113,7 +128,7 @@ Copy `custom_components/openwebui_portal` to `/config/custom_components/` and re
 
 On the screen, open your Home Assistant address followed by `/portal`, such as `https://home.example.com/portal`. It shows a code. Within about 15 seconds the screen is discovered in **Settings** > **Devices & services**. Select **Add**, check that the code is the same, and choose a name and area.
 
-This needs Portal's admin key, which the app sets up for you. To change the key later, open the integration's three-dot menu > **Reconfigure**.
+This needs Portal's admin key, which the app sets up for you. To change the key later, [set your own in the app](#open-portals-admin-page). Without the app, open the integration's three-dot menu > **Reconfigure**.
 
 This address works for any Portal that the integration is connected to. The screen needs no Home Assistant login, so it only opens on your home network. If Home Assistant is behind a reverse proxy, it must be [set up to see the real addresses](https://www.home-assistant.io/integrations/http/#reverse-proxies). For several screens in one browser, such as frames side by side on a Home Assistant dashboard, add a name of your choice to each address: `/portal?screen=left`, `/portal?screen=right`. Use lowercase letters and digits. Each is added as a screen of its own.
 

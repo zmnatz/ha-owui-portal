@@ -5,6 +5,7 @@ it, the version in requirements-portal.txt is started.
 """
 
 import asyncio
+import contextlib
 import itertools
 import json
 import os
@@ -40,19 +41,19 @@ def _portal_command() -> str:
     return f"uvx oportal@{version}"
 
 
-@pytest.fixture(scope="session")
-def portal_url(tmp_path_factory):
-    """Start Portal on a free port, with its own data."""
+@contextlib.contextmanager
+def serve(folder, key=ADMIN, port=None):
+    """Run Portal with its data in a folder, on a free port unless one is given."""
     pytest_socket.enable_socket()
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
-    folder = tmp_path_factory.mktemp("portal")
+    if port is None:
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
     process = subprocess.Popen(
         [
             *shlex.split(os.environ.get("PORTAL_COMMAND") or _portal_command()),
             *("--isolated", "--host", "127.0.0.1", "--port", str(port)),
-            *("--admin-api-key", ADMIN, "--cwd", str(folder)),
+            *("--admin-api-key", key, "--cwd", str(folder)),
         ],
         # Portal limits how often one address may ask for approval.
         env={**os.environ, "PORTAL_FORWARDED_ALLOW_IPS": "127.0.0.1"},
@@ -72,6 +73,13 @@ def portal_url(tmp_path_factory):
     finally:
         process.terminate()
         process.wait(10)
+
+
+@pytest.fixture(scope="session")
+def portal_url(tmp_path_factory):
+    """Start Portal on a free port, with its own data."""
+    with serve(tmp_path_factory.mktemp("portal")) as url:
+        yield url
 
 
 class Portal:

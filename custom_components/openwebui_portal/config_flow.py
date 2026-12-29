@@ -6,8 +6,9 @@ from collections.abc import Mapping
 from typing import Any
 
 import probatio
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_API_KEY, CONF_HOST, CONF_NAME, CONF_PORT, CONF_URL
+from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     AreaSelector,
@@ -18,6 +19,7 @@ from homeassistant.helpers.selector import (
 
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 from homeassistant.helpers.storage import Store
+from yarl import URL
 
 from .api import (
     PendingScreen,
@@ -39,6 +41,18 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
 
     _app: dict[str, Any]
     _screen: PendingScreen
+
+    @classmethod
+    @callback
+    def async_supports_options_flow(cls, config_entry: ConfigEntry) -> bool:
+        """Only the app makes a key that the user has not seen."""
+        return CONF_APP in config_entry.data
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        """Return the dialog with the way into Portal's Admin."""
+        return PortalAdminFlow()
 
     async def _async_check(self, data: dict[str, Any]) -> dict[str, str]:
         """Normalize the address, try the key, and return any errors."""
@@ -197,4 +211,26 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
                 "code": f"{code[:3]} {code[3:]}",
                 "browser": self._screen.browser,
             },
+        )
+
+
+class PortalAdminFlow(OptionsFlow):
+    """Show the app's admin key, and where to use it. There is nothing to set.
+
+    The key manages all of Portal. Home Assistant only opens this dialog for
+    administrators, and does not log or keep what it shows.
+    """
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Show the key and the address."""
+        if user_input is not None:
+            return self.async_create_entry(data=dict(self.config_entry.options))
+        data = self.config_entry.data
+        # The entry has the app's name on an internal network, which a browser
+        # can't open. The app has the same port on Home Assistant's own address.
+        url = URL(data[CONF_URL]).with_host(self.hass.config.api.local_ip) / "admin"
+        return self.async_show_form(
+            step_id="init",
+            data_schema=probatio.Schema({}),
+            description_placeholders={"key": data[CONF_API_KEY], "url": str(url)},
         )
