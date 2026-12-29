@@ -107,6 +107,16 @@ def main():
     assert answers("127.0.0.1"), "no IPv4"
     assert answers("[::1]"), "no IPv6"
 
+    # What Open Web UI opens, from a process that is no more than Portal.
+    page = docker(
+        *("exec", f"{NAME}-supervisor", "python", "-c"),
+        "import urllib.request as u; print(u.urlopen('http://abc-portal:8099/x').read().decode())",
+    )
+    assert "/portal/admin" in page, page
+    owner = sh("for p in /proc/[0-9]*; do grep -qa '[i]ngress.py' $p/cmdline"
+               " && echo $(stat -c %u $p) $(tr -d '\\0' < $p/environ | grep -c SUPERVISOR); done")
+    assert owner == "10001 0", owner
+
     # What Portal, which the network can reach, may touch.
     found = sh(
         "for p in /proc/[0-9]*; do grep -qa '[o]portal' $p/cmdline"

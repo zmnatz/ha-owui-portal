@@ -210,6 +210,18 @@ def start_portal(options: dict, key: str) -> subprocess.Popen:
     )
 
 
+def start_ingress() -> subprocess.Popen:
+    """Start what Open Web UI opens, without anything that is private."""
+    return subprocess.Popen(
+        [sys.executable, "-I", "/opt/ingress.py"],
+        cwd="/",
+        env={},
+        user=PORTAL_USER,
+        group=PORTAL_USER,
+        extra_groups=[],
+    )
+
+
 def connect(portal: subprocess.Popen, key: str, notice: str | None) -> None:
     """Announce Portal to Home Assistant."""
     if wait_until_ready(portal):
@@ -261,6 +273,7 @@ def main() -> int:
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     portal = start_portal(options, key)
+    ingress = start_ingress()
     try:
         connect(portal, key, notice)
         # Portal stopped by itself, which the Supervisor should see as a failure.
@@ -269,6 +282,8 @@ def main() -> int:
         portal.terminate()
         portal.wait()
         return 0
+    finally:
+        ingress.kill()
 
 
 if __name__ == "__main__":
