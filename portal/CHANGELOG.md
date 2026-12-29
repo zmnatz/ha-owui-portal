@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fix: the app no longer asks for a restart when an update only changes the integration's version.
+
 ## 0.2.3
 
 - The app and the integration now share one version number.

@@ -141,11 +141,24 @@ def main():
     wait(lambda: len(sent()) >= 5, "update")
     assert "# old" not in sh(f"cat {INTEGRATION}/const.py")
 
+    # A new version of the same code is copied without asking for a restart.
+    sh(
+        f"cd {INTEGRATION} && sed -i 's/\"version\": .*/\"version\": \"0.1.0\"/' manifest.json"
+        " && python -I -c \"import sys;sys.path.insert(0,'/private'); import run;"
+        " from pathlib import Path; p=Path('.'); (p/run.MARKER).write_text(run.digest(p))\""
+    )
+    count = len(sent())
+    start()
+    wait(lambda: len(sent()) > count, "announcement after a new version")
+    time.sleep(2)
+    assert [m["path"] for m in sent()[count:]] == ["/discovery"], sent()[count:]
+    assert "0.1.0" not in sh(f"cat {INTEGRATION}/manifest.json")
+
     # Someone else's copy is not. The user's own key replaces the generated one.
     sh(f"echo '# mine' >> {INTEGRATION}/const.py")
     options(install_integration=True, admin_api_key="my-own-key")
     url = start()
-    last = wait(lambda: len(sent()) >= 6 and sent()[5], "own key")
+    last = wait(lambda: len(sent()) >= 7 and sent()[6], "own key")
     assert last["body"]["config"]["api_key"] == "my-own-key"
     assert viewers(url, "my-own-key") == 200 and viewers(url, key) == 401
     assert "# mine" in sh(f"cat {INTEGRATION}/const.py")
