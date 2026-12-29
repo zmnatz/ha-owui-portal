@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0
+## 0.2.3
 
 - The app and the integration now share one version number.
 - Portal 0.5.2.
