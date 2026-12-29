@@ -98,7 +98,10 @@ def outdated() -> bool:
 
 
 def install_integration() -> bool:
-    """Copy the integration to Home Assistant. Return whether it needs a restart.
+    """Copy the integration to Home Assistant. Return whether to ask for a restart.
+
+    An integration with updates.py sees that it was replaced, and asks for the
+    restart itself, in Settings > Updates.
 
     The marker holds the hash of what the app installed. Without it, or when the
     files differ from it, the copy belongs to the Marketplace or the user.
@@ -113,6 +116,7 @@ def install_integration() -> bool:
         if digest(target) == digest(SOURCE):
             return False
     restart = not (target.exists() and same_code(target, SOURCE))
+    asks_itself = (target / "updates.py").is_file()
     parent.mkdir(exist_ok=True)
     new, old = parent / f".{DOMAIN}.new", parent / f".{DOMAIN}.old"
     for path in (new, old):
@@ -127,7 +131,7 @@ def install_integration() -> bool:
         log("Installed the integration. Restart Home Assistant to load it.")
     else:
         log("Updated the integration's version. No restart is needed.")
-    return restart
+    return restart and not asks_itself
 
 
 def supervisor(path: str, body: dict) -> None:

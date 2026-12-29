@@ -1,5 +1,5 @@
 name: Open WebUI Portal (develop)
-version: "0.3.0.13"
+version: "0.3.0.14"
 slug: portal
 description: Live dashboards on your tablets and screens, made by your assistant
 url: https://github.com/zmnatz/ha-owui-portal
@@ -18,7 +18,7 @@ ingress: true
 panel_icon: mdi:monitor-dashboard
 discovery:
   - openwebui_portal
-# Only to ask for a restart after installing the integration.
+# Only for notifications: to restart after installing the integration, or that it is too old.
 homeassistant_api: true
 map:
   - type: homeassistant_config

@@ -141,14 +141,27 @@ def main():
     time.sleep(2)
     assert len(sent()) == 3, "asked for a restart again"
 
-    # An outdated copy of its own is updated.
+    # An outdated copy of its own is updated. This one cannot ask for a restart.
     sh(
-        f"cd {INTEGRATION} && echo '# old' >> const.py && python -I -c \"import sys;"
+        f"cd {INTEGRATION} && rm -f updates.py && echo '# old' >> const.py && python -I -c \"import sys;"
         "sys.path.insert(0,'/private'); import run; from pathlib import Path;"
         "p=Path('.'); (p/run.MARKER).write_text(run.digest(p))\""
     )
     start()
     wait(lambda: len(sent()) >= 5, "update")
+    assert "# old" not in sh(f"cat {INTEGRATION}/const.py")
+
+    # One that can is updated without a notification.
+    sh(
+        f"cd {INTEGRATION} && echo '# old' >> const.py && touch updates.py && python -I -c"
+        " \"import sys;sys.path.insert(0,'/private'); import run; from pathlib import Path;"
+        "p=Path('.'); (p/run.MARKER).write_text(run.digest(p))\""
+    )
+    count = len(sent())
+    start()
+    wait(lambda: len(sent()) > count, "announcement after an update")
+    time.sleep(2)
+    assert [m["path"] for m in sent()[count:]] == ["/discovery"], sent()[count:]
     assert "# old" not in sh(f"cat {INTEGRATION}/const.py")
 
     # A new version of the same code is copied without asking for a restart.
@@ -167,8 +180,9 @@ def main():
     # Someone else's copy is not. The user's own key replaces the generated one.
     sh(f"echo '# mine' >> {INTEGRATION}/const.py")
     options(install_integration=True, admin_api_key="my-own-key")
+    count = len(sent())
     url = start()
-    last = wait(lambda: len(sent()) >= 7 and sent()[6], "own key")
+    last = wait(lambda: len(sent()) > count and sent()[count], "own key")
     assert last["body"]["config"]["api_key"] == "my-own-key"
     assert viewers(url, "my-own-key") == 200 and viewers(url, key) == 401
     assert "# mine" in sh(f"cat {INTEGRATION}/const.py")
