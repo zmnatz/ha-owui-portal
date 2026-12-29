@@ -14,4 +14,4 @@ By hand, the address is `https://github.com/zmnatz/ha-owui-portal#app`, includin
 - `python3 test/test.py` builds the app and runs it against a stand-in for the Supervisor. It needs Docker.
 - `./sync.sh` copies the integration from `main` into the app, with its version.
 - To update Portal, change the image digest in `portal/Dockerfile`.
-- The app and the integration share one version. For a change to either, raise `version` in the integration's `manifest.json` on `main`, run `./sync.sh` and add to `portal/CHANGELOG.md`. Merging on `main` makes the release, and Home Assistant offers the app update once this branch has it.
+- The app and the integration share one version. After a release on `main`, run `./sync.sh`, add to `portal/CHANGELOG.md` and merge into `app`. Home Assistant offers the update once it is on this branch.
