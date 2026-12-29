@@ -1,4 +1,9 @@
 // The "Portal dashboard" card. Home Assistant's frontend loads this by itself.
+
+// Home Assistant's app replaces the browser's registry of elements when it starts, and
+// would lose a card that was there first. This can load before it, so wait for the app.
+await customElements.whenDefined('home-assistant');
+
 const DOMAIN = 'openwebui_portal';
 const TYPE = 'openwebui-portal-card';
 const GUIDE = 'https://github.com/zmnatz/ha-owui-portal#show-a-dashboard-on-a-card';
