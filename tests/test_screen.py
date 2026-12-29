@@ -79,6 +79,24 @@ async def test_pair_and_show(portal, browser):
     assert (await ask(other))[0]["status"] == "pending"
 
 
+async def test_several_screens_in_one_browser(portal, browser):
+    client = await browser()
+    # A test browser, unlike a real one, keeps no cookies for an IP address.
+    ids = {}
+    for name in ("", "left", "top"):
+        response = await client.get("/portal", params={"screen": name} if name else {})
+        base = response.url.path.rstrip("/")
+        assert base == (f"{BASE}-{name}" if name else BASE)
+        assert f'const base = "{base}"' in await response.text()
+        response = await client.post(f"{base}/pairings", json={"name": "Wall"})
+        assert response.cookies[f"{DOMAIN}_screen"]["path"] == base
+        ids[name] = (await response.json())["id"]
+    assert len(set(ids.values())) == 3
+    for path in ("/portal?screen=a.b", "/portal?screen=..%2fx", f"/api/{DOMAIN}/screen-/", f"{BASE}-A/"):
+        url = URL(str(client.make_url("/")).rstrip("/") + path, encoded=True)
+        assert (await client.session.get(url)).status in (400, 404)
+
+
 async def test_adopt_from_home_assistant(hass, portal, browser):
     client = await browser()
     pairing, _ = await ask(client)

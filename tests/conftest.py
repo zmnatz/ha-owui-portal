@@ -1,6 +1,6 @@
 """Run the integration against a real Portal server.
 
-PORTAL_COMMAND is the `oportal` to start, for example `uvx oportal@latest`.
+PORTAL_COMMAND is the `oportal` to start, for example `uvx oportal@0.4.3`.
 """
 
 import asyncio
@@ -38,7 +38,7 @@ def portal_url(tmp_path_factory):
     folder = tmp_path_factory.mktemp("portal")
     process = subprocess.Popen(
         [
-            *shlex.split(os.environ.get("PORTAL_COMMAND", "uvx oportal@latest")),
+            *shlex.split(os.environ.get("PORTAL_COMMAND", "uvx oportal@0.4.3")),
             *("--isolated", "--host", "127.0.0.1", "--port", str(port)),
             *("--admin-api-key", ADMIN, "--cwd", str(folder)),
         ],

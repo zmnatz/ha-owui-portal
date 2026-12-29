@@ -113,7 +113,9 @@ On the screen, open your Home Assistant address followed by `/portal`, such as `
 
 This needs Portal's admin key, which the app sets up for you. To change the key later, open the integration's three-dot menu > **Reconfigure**.
 
-This address works for any Portal that the integration is connected to. The screen needs no Home Assistant login, so it only opens on your home network. If Home Assistant is behind a reverse proxy, it must be [set up to see the real addresses](https://www.home-assistant.io/integrations/http/#reverse-proxies). Portal's own Admin page and Trusted mode are not available there. A screen that was added at Portal's own address has to be added again.
+This address works for any Portal that the integration is connected to. The screen needs no Home Assistant login, so it only opens on your home network. If Home Assistant is behind a reverse proxy, it must be [set up to see the real addresses](https://www.home-assistant.io/integrations/http/#reverse-proxies). For several screens in one browser, such as frames side by side on a Home Assistant dashboard, add a name of your choice to each address: `/portal?screen=left`, `/portal?screen=right`. Use lowercase letters and digits. Each is added as a screen of its own.
+
+Portal's own Admin page and Trusted mode are not available there. A screen that was added at Portal's own address has to be added again.
 
 ## Ask for
 
@@ -165,6 +167,7 @@ This is not an ingress address. Ingress only accepts a browser session from Home
 - Pages only show things; nothing on them can be tapped yet.
 - The weather tile shows current conditions, not the forecast.
 - Portal can list a tablet as connected for a while after it drops off the network, and so can its connection sensor. When an assistant shows something, the integration checks that the screen responds.
+- Portal 0.5.0 and later don't work yet: live values no longer reach the screens. Use 0.4.3, which the app includes.
 - Portal is an alpha project, so an update there can break this.
 
 ## Test
