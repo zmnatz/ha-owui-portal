@@ -21,6 +21,13 @@
   .value { font-size: min(24cqh, 14cqw); font-weight: 700; line-height: 1.1; max-width: 100%; overflow: hidden;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical }
   .label { font-size: min(13cqh, 8.5cqw); color: #b9c2d3; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .days { display: none; align-self: stretch; flex: 1; min-height: 0; overflow: hidden; text-align: left; font-size: min(9cqh, 5.5cqw); line-height: 1.35 }
+  .days b { display: block; color: #b9c2d3; font-weight: 600 }
+  .days p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .days span { color: #ffd479; font-variant-numeric: tabular-nums }
+  .agenda .days { display: block }
+  .agenda .icon, .agenda .value { display: none }
+  .agenda .label { order: -1; font-weight: 700; color: inherit }
   .good { background: #1f7a4d55; border-color: #35b374 }
   .look { background: #b3660055; border-color: #ffa940 }
   .none { opacity: .5 }
@@ -77,7 +84,7 @@ function describe(item) {
 const tiles = config.tiles.map(ref => {
   const tile = document.createElement('div'), inner = document.createElement('div');
   tile.className = 'tile'; inner.className = 'in';
-  const parts = ['icon', 'value', 'label'].map(name => {
+  const parts = ['icon', 'value', 'label', 'days'].map(name => {
     const part = document.createElement('div');
     part.className = name; inner.append(part);
     return part;
@@ -86,6 +93,42 @@ const tiles = config.tiles.map(ref => {
   tile.append(inner); $('tiles').append(tile);
   return { ref, tile, parts };
 });
+
+// An all-day event has dates without a time, which Date would read as UTC.
+const when = text => text.includes('T') ? new Date(text) : new Date(text + 'T00:00');
+function agenda(box, events) {
+  const now = new Date(), midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = new Map();
+  for (const event of events) {
+    if (when(event.end ?? event.start) <= now) continue;
+    // One that started earlier is listed today.
+    const start = when(event.start), day = new Date(Math.max(new Date(start.getFullYear(), start.getMonth(), start.getDate()), midnight));
+    const time = event.start.includes('T') && start >= midnight ? start.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+    if (!days.has(+day)) days.set(+day, []);
+    days.get(+day).push([time, event.summary ?? 'Busy']);
+  }
+  const lines = [];
+  for (const [day, items] of [...days].sort((a, b) => a[0] - b[0])) {
+    if (lines.length > 30) break;
+    const heading = document.createElement('b'), away = Math.round((day - midnight) / 864e5);
+    heading.textContent = away === 0 ? 'Today' : away === 1 ? 'Tomorrow' :
+      new Date(day).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
+    lines.push(heading);
+    for (const [time, summary] of items) {
+      const line = document.createElement('p'), part = document.createElement('span');
+      part.textContent = time ? time + ' ' : '';
+      line.append(part, summary);
+      lines.push(line);
+    }
+  }
+  box.replaceChildren(...lines);
+  return lines.length > 0;
+}
+function trim(box) {
+  // No half lines, and no day without its events.
+  while (box.lastChild && (box.scrollHeight > box.clientHeight + 1 || box.lastChild.tagName === 'B') && box.childElementCount > 1)
+    box.lastChild.remove();
+}
 
 function layout() {
   // Pick the column count whose tiles come closest to a comfortable 4:3.
@@ -106,7 +149,9 @@ ha.onUpdate(states => {
     const item = states[ref];
     const [icon, value, tone] = item ? describe(item) : ['❔', 'Unavailable', 'none'];
     parts[0].textContent = icon; parts[1].textContent = value; parts[2].textContent = item?.name ?? ref;
-    tile.className = 'tile ' + tone;
+    const busy = item?.events?.length && agenda(parts[3], item.events);
+    tile.className = 'tile ' + (busy ? 'agenda' : tone);
+    if (busy) trim(parts[3]);
   }
 });
 </script>

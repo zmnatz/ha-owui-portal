@@ -109,6 +109,11 @@ class PortalClient:
         # Portal 0.5.0 replaced a page's data with state, which it merges.
         self._has_state = False
 
+    @property
+    def has_stores(self) -> bool:
+        """Tell whether Portal has stores, which came with state."""
+        return self._has_state
+
     async def _request(
         self,
         method: str,
@@ -127,7 +132,7 @@ class PortalClient:
                 timeout=TIMEOUT,
                 allow_redirects=False,
             ) as response:
-                if response.status == 200:
+                if response.status in (200, 201):
                     return await response.json()
                 try:
                     detail = (await response.json())["detail"]
@@ -211,9 +216,34 @@ class PortalClient:
         saved = await self._request("GET", path, params={"viewer": page.viewer})
         await self._request("POST", "/portal", json={"viewer": viewer, **saved})
 
-    async def async_show(self, viewer: str, content: str | None) -> None:
-        """Replace a viewer's screen, or clear it with None."""
-        await self._request("POST", "/portal", json={"viewer": viewer, "content": content})
+    async def async_show(self, viewer: str, content: str | None, store: str | None = None) -> None:
+        """Replace a viewer's screen, or clear it with None.
+
+        The page can read the store.
+        """
+        body: dict[str, Any] = {"viewer": viewer, "content": content}
+        if store:
+            body["stores"] = {STATE_KEY: {"id": store, "access": "read"}}
+        await self._request("POST", "/portal", json=body)
+
+    async def async_create_store(self, name: str, data: dict[str, Any]) -> str:
+        """Create a store and return its ID."""
+        return (await self._request("POST", "/stores", json={"name": name, "data": data}))["id"]
+
+    async def async_find_store(self, name: str) -> str | None:
+        """Return the ID of a store that this key can write to."""
+        for store in await self._request("GET", "/stores"):
+            if store["name"].casefold() == name.casefold() and store["access"] == "write":
+                return store["id"]
+        return None
+
+    async def async_update_store(self, store: str, data: dict[str, Any]) -> None:
+        """Merge data into a store. Screens that show it change right away."""
+        await self._request("PATCH", f"/stores/{store}", json=data)
+
+    async def async_delete_store(self, store: str) -> None:
+        """Delete a store. Needs an admin key."""
+        await self._request("DELETE", f"/admin/stores/{store}")
 
     async def async_set_data(self, viewer: str, data: dict[str, Any]) -> None:
         """Send new data to the page on screen without reloading it."""
