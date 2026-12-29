@@ -1,7 +1,6 @@
 """The Portal app, adding screens from Home Assistant, and MCP."""
 
 import json
-import socket
 
 import aiohttp
 import pytest
@@ -10,6 +9,7 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 from homeassistant.setup import async_setup_component
+from yarl import URL
 
 from .conftest import ADMIN, DOMAIN, Portal, serve
 from .test_setup import state
@@ -59,16 +59,13 @@ async def test_app_needs_no_key(hass, portal):
 
 
 async def test_new_key_keeps_the_connection_and_the_screens(hass, tmp_path, socket_enabled):
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
     async with aiohttp.ClientSession(cookie_jar=aiohttp.DummyCookieJar()) as session:
-        with serve(tmp_path, port=port) as url:
+        with serve(tmp_path) as url:
             viewer, headers = await Portal(url, session).pair("Kitchen")
             entry = (await discover(hass, app(url)))["result"]
             await hass.async_block_till_done()
         # The app restarts Portal with the key from its options, and announces it.
-        with serve(tmp_path, "my-own-key", port) as url:
+        with serve(tmp_path, "my-own-key", URL(url).port) as url:
             await discover(hass, app(url, "my-own-key"))
             await hass.async_block_till_done()
             assert entry.state.value == "loaded" and entry.data["api_key"] == "my-own-key"
@@ -80,7 +77,7 @@ async def test_new_key_keeps_the_connection_and_the_screens(hass, tmp_path, sock
 
 
 @pytest.fixture
-async def admin_page(hass, hass_client):
+async def configure_dialog(hass, hass_client):
     """Open an entry's Configure dialog, as the frontend does."""
     assert await async_setup_component(hass, "config", {})
 
@@ -94,12 +91,12 @@ async def admin_page(hass, hass_client):
     return open_dialog
 
 
-async def test_administrator_sees_the_way_into_admin(hass, portal, admin_page, caplog):
+async def test_administrator_sees_the_way_into_admin(hass, portal, configure_dialog, caplog):
     entry = (await discover(hass, app(portal.url)))["result"]
     await hass.async_block_till_done()
     assert entry.supports_options
     hass.config.api.local_ip = "192.168.1.5"
-    client, status, text = await admin_page(entry)
+    client, status, text = await configure_dialog(entry)
     form = json.loads(text)
     assert status == 200 and form["step_id"] == "init"
     shown = form["description_placeholders"]
@@ -114,20 +111,20 @@ async def test_administrator_sees_the_way_into_admin(hass, portal, admin_page, c
     assert result["type"] == "create_entry" and ADMIN not in json.dumps(result)
     assert dict(entry.data) == before and not entry.options
     assert ADMIN not in caplog.text
-    assert not any(ADMIN in str(state.as_dict()) for state in hass.states.async_all())
+    assert not any(ADMIN in str(item.as_dict()) for item in hass.states.async_all())
     await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def test_others_do_not_see_the_key(
-    hass, portal, admin_page, hass_client, hass_read_only_access_token
+    hass, portal, configure_dialog, hass_client, hass_read_only_access_token
 ):
     entry = (await discover(hass, app(portal.url)))["result"]
     await hass.async_block_till_done()
-    _, status, text = await admin_page(entry, hass_read_only_access_token)
+    _, status, text = await configure_dialog(entry, hass_read_only_access_token)
     assert status == 401 and ADMIN not in text
 
     # Nor in a dialog that an administrator has open.
-    form = json.loads((await admin_page(entry))[2])
+    form = json.loads((await configure_dialog(entry))[2])
     client = await hass_client(hass_read_only_access_token)
     path = f"/api/config/config_entries/options/flow/{form['flow_id']}"
     for response in (await client.get(path), await client.post(path, json={})):

@@ -227,7 +227,8 @@ class PortalAdminFlow(OptionsFlow):
             return self.async_create_entry(data=dict(self.config_entry.options))
         data = self.config_entry.data
         # The entry has the app's name on an internal network, which a browser
-        # can't open. The app has the same port on Home Assistant's own address.
+        # can't open. Unless the user changed it, the app has the same port on
+        # Home Assistant's own address.
         url = URL(data[CONF_URL]).with_host(self.hass.config.api.local_ip) / "admin"
         return self.async_show_form(
             step_id="init",

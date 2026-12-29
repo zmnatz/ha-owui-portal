@@ -50,7 +50,7 @@ You don't need it for daily use. It manages Portal itself, such as its screens a
 1. In Home Assistant, as an administrator, go to **Settings** > **Devices & services** > **Open WebUI Portal** and select **Configure** (the gear). It shows the key and a link to Admin.
 2. Open the link, `http://<home assistant>:8000/admin`, and sign in with the key.
 
-If there is no **Configure**, or to choose your own key:
+If there is no **Configure**, your version of the integration is older. Update it, or choose your own key:
 
 1. In the app's **Configuration** tab, set **Admin key** and save. If you don't see it, turn on the switch for unused optional options.
 2. Restart the app. Home Assistant learns the new key by itself, and your screens stay approved.
