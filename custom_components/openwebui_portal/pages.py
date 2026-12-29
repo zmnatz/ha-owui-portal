@@ -34,6 +34,15 @@ def is_ours(preview: str) -> bool:
     return f"<script>{_cache['runtime.js'][:24]}" in preview
 
 
+def without_helper(content: str) -> str:
+    """Return a page of ours as it was before the live value helper was added.
+
+    The helper changes between versions, and the rest shows which page it is.
+    """
+    before, start, rest = content.partition(f"<script>{_cache['runtime.js'][:24]}")
+    return before + rest.partition("</script>")[2] if start else content
+
+
 def tile_page(title: str, tiles: list[str], note: str | None, clock: bool) -> str:
     """Return the built-in layout, one tile per entity."""
     config: dict[str, Any] = {
