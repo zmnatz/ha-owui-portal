@@ -49,7 +49,8 @@ class ScreenTimers:
         self._followed: dict[str, tuple[Any, Callable[[], None]]] = {}
         # Viewer ID to what was last put over it.
         self._shown: dict[str, list[dict[str, Any]]] = {}
-        self._looked = False
+        # Viewers without anything left on them by a run before this one.
+        self._checked: set[str] = set()
         self._stop: list[Callable[[], None]] = []
         self._later: Callable[[], None] | None = None
         self._lock = asyncio.Lock()
@@ -150,7 +151,8 @@ class ScreenTimers:
                     "id": timer.timer_id,
                     "name": timer.name,
                     "status": str(timer.status),
-                    "total": timer.total_duration.total_seconds(),
+                    # As people know it: "the 5 minute timer", also with time added.
+                    "length": timer.created_duration.total_seconds(),
                 }
                 if timer.status == "active" and timer.finishes_at:
                     item["finishes_at"] = timer.finishes_at.isoformat()
@@ -181,17 +183,18 @@ class ScreenTimers:
                 return
             self._follow()
             areas = self._timers() if self.entry.options.get(CONF_TIMERS, True) else {}
-            # Look once for what a run before this one left behind.
-            looked, self._looked = self._looked, True
             for viewer in list((self.coordinator.data or {}).values()):
+                if not self._stop:
+                    return
                 if not viewer.connected:
                     continue
                 area = viewer_place(self.coordinator, viewer)[1]
                 timers = areas.get(area, []) if area else []
-                if not timers and viewer.id not in self._shown and looked:
+                if not timers and viewer.id not in self._shown and viewer.id in self._checked:
                     continue
                 try:
                     await self._async_put(viewer.id, timers)
+                    self._checked.add(viewer.id)
                 except PortalError as err:
                     # The next update tries again.
                     LOGGER.debug("Could not show the timers on %s: %s", viewer.id, err)

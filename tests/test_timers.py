@@ -29,7 +29,7 @@ class Timer:
     timer_id: str
     name: str | None
     status: str
-    total_duration: timedelta
+    created_duration: timedelta
     finishes_at: datetime | None = None
     paused_remaining: timedelta | None = None
     ended_at: datetime | None = None
@@ -173,7 +173,7 @@ async def test_a_timer_counts_down_over_the_dashboard(hass, portal, kitchen, sho
     component.change(more, running("Eggs", 3, "2"))
     # The next one to finish comes first.
     await showing(("Eggs", "active"), ("Pasta", "active"))
-    assert shown[-1][1]["total"] == 540
+    assert shown[-1][1]["finishes_at"] == more.finishes_at.isoformat()
 
     more.status, more.finishes_at, more.ended_at = "finished", None, dt_util.utcnow()
     component.change(more)
@@ -193,9 +193,31 @@ async def test_a_finished_timer_goes_by_itself(hass, portal, kitchen, monkeypatc
 async def test_cancel_takes_it_away(hass, portal, kitchen):
     viewer, entry = kitchen
     component = satellite(hass, entry, "Kitchen")
-    component.change(running())
+    timer = running()
+    component.change(timer)
     await on(hass, portal, viewer)
-    component.change()
+    # It stays in the list.
+    timer.status, timer.finishes_at, timer.ended_at = "cancelled", None, dt_util.utcnow()
+    component.change(timer)
+    await on(hass, portal, viewer, present=False)
+
+
+async def test_a_timer_left_by_an_earlier_run_goes(hass, portal, kitchen, monkeypatch):
+    viewer, entry = kitchen
+    client = entry.runtime_data.manager.client
+    await client.async_overlay(viewer, "Old", 600, timers.OVERLAY)
+    look, failed = client.async_screen, []
+
+    async def fail_once(*args):
+        if not failed:
+            failed.append(True)
+            raise PortalError("Timeout")
+        return await look(*args)
+
+    monkeypatch.setattr(client, "async_screen", fail_once)
+    satellite(hass, entry, "Kitchen")
+    await quiet(hass)
+    assert failed
     await on(hass, portal, viewer, present=False)
 
 
@@ -353,14 +375,15 @@ async def test_home_assistants_own_timer_list(hass, portal, kitchen, shown):
         await settle(hass, check)
 
     first = await entity.async_create_timer(name="Pasta", duration=timedelta(minutes=5))
-    await showing(name="Pasta", status="active", total=300)
+    await showing(name="Pasta", status="active", length=300)
     await entity.async_pause_timer(first)
     await showing(status="paused")
     await entity.async_unpause_timer(first)
-    await showing(status="active", total=300)
+    await showing(status="active")
     # This leaves the state, the number of active timers, as it was.
     await entity.async_add_time(first, timedelta(minutes=5))
-    await showing(status="active", total=600)
+    [timer] = entity.timers
+    await showing(status="active", length=300, finishes_at=timer.finishes_at.isoformat())
     await entity.async_finish_timer(first)
     await showing(status="finished")
     await on(hass, portal, viewer)

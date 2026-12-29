@@ -58,7 +58,7 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> PortalOptionsFlow:
-        """Show the way into Admin, and how to add Portal to AI apps."""
+        """Show the way into Admin, how to add Portal to AI apps, and the voice timers' switch."""
         return PortalOptionsFlow()
 
     async def _async_check(self, data: dict[str, Any]) -> dict[str, str]:
