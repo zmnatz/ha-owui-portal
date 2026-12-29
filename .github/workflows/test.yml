@@ -1,7 +1,7 @@
 name: test
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
 permissions:
   contents: read
@@ -30,18 +30,7 @@ jobs:
         with:
           category: integration
           comment: false
-  # One release for each version, which the integration and the app share.
-  release:
-    if: github.event_name == 'push'
-    needs: [test, hassfest, marketplace]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v5
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          tag="v$(jq -r .version custom_components/openwebui_portal/manifest.json)"
-          gh release view "$tag" >/dev/null 2>&1 ||
-            gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes
+  release-check:
+    uses: zmnatz/github-workflows/.github/workflows/gitflow-release-check.yml@v1
+    with:
+      version-command: jq -r .version custom_components/openwebui_portal/manifest.json

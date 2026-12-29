@@ -1,0 +1,17 @@
+name: merge-back
+# After a release or hotfix merges into main, merges main back into develop.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # to retry
+permissions:
+  contents: read
+concurrency:
+  group: merge-back
+jobs:
+  merge-back:
+    uses: zmnatz/github-workflows/.github/workflows/gitflow-merge-back.yml@v1
+    with:
+      version-command: jq -r .version custom_components/openwebui_portal/manifest.json
+    secrets:
+      RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
