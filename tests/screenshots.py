@@ -24,6 +24,8 @@ import yaml
 from homeassistant.components.calendar import CalendarEntity, CalendarEvent
 from homeassistant.components.calendar.const import DATA_COMPONENT
 from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
+from homeassistant.components.todo import TodoItem, TodoItemStatus, TodoListEntity, TodoListEntityFeature
+from homeassistant.components.todo.const import DATA_COMPONENT as TODO
 from homeassistant.components.weather import WeatherEntity, WeatherEntityFeature
 from homeassistant.components.weather.const import DATA_COMPONENT as WEATHER
 from homeassistant.const import UnitOfTemperature
@@ -112,6 +114,15 @@ class Tablet:
             for text in texts:
                 while not await self._sees(text):
                     await asyncio.sleep(0.1)
+
+    async def tap(self, text):
+        """Tap the text on the screen."""
+        for frame in self.page.frames[1:]:
+            found = frame.get_by_text(text, exact=True).locator("visible=true")
+            if await found.count():
+                await found.click()
+                return
+        raise AssertionError(f"{text} is not on the screen")
 
     async def page_count(self):
         """Return how many pages were sent to it."""
@@ -313,6 +324,82 @@ async def test_house(hass, tablet, tools):  # noqa: F811
     add_state(hass, "lock.front_door", "locked", "Front Door")
     await kitchen.shows("Locked")
     await kitchen.shoot("house")
+
+
+class ShoppingList(TodoListEntity):
+    _attr_name = "Shopping List"
+    _attr_supported_features = TodoListEntityFeature.UPDATE_TODO_ITEM
+    entity_id = "todo.shopping_list"
+
+    def __init__(self):
+        self._attr_todo_items = [
+            TodoItem(uid=summary, summary=summary, status=TodoItemStatus.NEEDS_ACTION)
+            for summary in ("Milk", "Eggs", "Bread", "Coffee")
+        ]
+
+    async def async_update_todo_item(self, item):
+        self._attr_todo_items = [item if old.uid == item.uid else old for old in self.todo_items]
+        self.__dict__.pop("todo_items", None)
+        self.async_write_ha_state()
+
+
+async def test_shopping_list(hass, tablet, tools):  # noqa: F811
+    kitchen = await tablet("Kitchen tablet", 12)
+    assert await async_setup_component(hass, "todo", {})
+    shopping = ShoppingList()
+    await hass.data[TODO].async_add_entities([shopping])
+    async_expose_entity(hass, "conversation", shopping.entity_id, True)
+    await ask(
+        tools,
+        "make_dashboard",
+        name="Shopping",
+        entities=["Shopping List"],
+        screen="Kitchen tablet",
+    )
+    await kitchen.shows("Milk", "Coffee")
+    # A tap on the screen ticks the item in Home Assistant.
+    await kitchen.tap("Eggs")
+    async with asyncio.timeout(10):
+        while {item.uid: item.status for item in shopping.todo_items}["Eggs"] != "completed":
+            await asyncio.sleep(0.1)
+    await kitchen.shoot("shopping-list")
+
+
+CHECKLIST = """<!doctype html><html><body><ul id="list"></ul><script>
+ha.onUpdate(states => {
+  const item = states['todo.shopping_list'];
+  list.replaceChildren(...(item?.items ?? []).map(({ uid, summary, status }) => {
+    const line = document.createElement('li'), done = status === 'completed';
+    line.textContent = (done ? '\u2611 ' : '\u2610 ') + summary;
+    line.onclick = () => ha.tick('todo.shopping_list', uid, !done);
+    return line;
+  }));
+});
+</script></body></html>"""
+
+
+async def test_a_custom_checklist(hass, tablet, tools):  # noqa: F811
+    """The example in the README. Takes no screenshot."""
+    kitchen = await tablet("Kitchen tablet", 12)
+    assert await async_setup_component(hass, "todo", {})
+    shopping = ShoppingList()
+    await hass.data[TODO].async_add_entities([shopping])
+    async_expose_entity(hass, "conversation", shopping.entity_id, True)
+    await ask(
+        tools,
+        "make_custom_page",
+        name="Shopping",
+        html=CHECKLIST,
+        entities=[shopping.entity_id],
+        screen="Kitchen tablet",
+    )
+    for before, after, status in (("☐", "☑", "completed"), ("☑", "☐", "needs_action")):
+        await kitchen.shows(f"{before} Eggs")
+        await kitchen.tap(f"{before} Eggs")
+        await kitchen.shows(f"{after} Eggs")
+        async with asyncio.timeout(10):
+            while {item.uid: item.status for item in shopping.todo_items}["Eggs"] != status:
+                await asyncio.sleep(0.1)
 
 
 async def test_timer(hass, tablet, tools):  # noqa: F811

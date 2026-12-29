@@ -37,6 +37,16 @@ The weather tile shows the current conditions, and the next few days if the enti
 
 It lists what is coming up, for as many days as fit.
 
+### The shopping list
+
+> Put the shopping list on the kitchen tablet, and call it Shopping.
+
+![Dashboard called Shopping with a checklist: milk, bread and coffee still to buy, and eggs ticked off](images/shopping-list.png)
+
+**Needs:** a to-do list in Home Assistant. To tick from the screen, Portal 0.5.0 or later that asks for approval of new screens, and with a limited Portal key, one that can write to all stores. Without these the list is view only, and shows up to 30 items.
+
+Tap an item to tick it off, and tap it again to bring it back. Nothing can be added, renamed or deleted from a screen. Anyone who can touch the screen can do this, without signing in. On a [card](../README.md#show-a-dashboard-on-a-card) the list is view only.
+
 ### The doors and locks, by the front door
 
 > Show the locks of the front door and the back door, the garage door, the patio door, the hall window and the porch light on the hall tablet. Call it Doors.
@@ -136,7 +146,10 @@ flowchart LR
   integration -- "values, after about 1 second<br>and every 60 seconds" --> portal
   integration -- "weather forecasts, with the values,<br>read every 15 minutes" --> portal
   integration -- "calendar events, in a store,<br>checked every 5 minutes" --> portal
+  integration -- "to-do items, in a store,<br>when the list changes" --> portal
   portal --> page
+  page -- "ticks, in another store" --> portal
+  portal -- "ticks" --> integration
 ```
 
 1. **The page is sent once.** A dashboard is saved in Home Assistant with a list of its entities, and its page goes to Portal. It is only sent again when you show or change the dashboard, or when it has to be renewed, such as after an update of the integration that changes how pages are made.
@@ -148,6 +161,12 @@ flowchart LR
 ### Calendar events
 
 The state of a calendar in Home Assistant only has one event. So the integration reads the events itself and keeps them in a Portal store for that dashboard, which its page can read. It looks for changes about every five minutes, and also when the calendar's current or next event changes. An event that you add can therefore take some minutes to appear.
+
+### To-do lists
+
+The items of a list reach the screen in the same store as calendar events, as soon as the list changes. A tick goes the other way, through a second store that the page can write to. The integration waits on that store, and calls `todo.update_item`.
+
+Anyone who can touch a screen can write anything into that store, so the integration does not trust it. It only takes a new status, `completed` or `needs_action`, for an item that exists, on a list that the dashboard shows and the assistant that made it may see. Everything else is thrown away. A tick from while the integration was not running is thrown away too.
 
 ### Weather forecasts
 

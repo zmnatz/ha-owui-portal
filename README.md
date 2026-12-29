@@ -25,6 +25,7 @@ A Home Assistant custom integration that puts live dashboards on [Portal](https:
 - **Dashboards also fit on a card** in Home Assistant itself, [on any device](#show-a-dashboard-on-a-card).
 - **Weather shows the days ahead,** with the high and low of each, if your weather integration has a forecast.
 - **Calendars show their events,** as an agenda or in a design of your own. This needs Portal 0.5.0.
+- **To-do and shopping lists can be ticked off** on the screen, and stay in step with Home Assistant.
 - **Voice timers count down** on the screen in the same room as the voice satellite. This needs Home Assistant 2026.12.
 - **An assistant can only show what it can see:** the entities exposed to Assist.
 - **Screens are shared.** Before each update the integration checks that its own page is still showing. When another agent has put up a page, it stops.
@@ -175,7 +176,7 @@ Good to know:
 - **Change it like any other.** "Add the garage to Morning" changes the cards too. To put a dashboard that is on a card on a screen as well, name the screen.
 - It has no screen to add. Behind the scenes, Home Assistant makes a viewer in Portal for each dashboard that a card uses. In Portal's Admin, and to AI apps that you connected [over MCP](#mcp), it is called "Card: Morning". If another app shows something else on it, the dashboard is back within about a minute.
 - That viewer is deleted along with the dashboard, and after 30 days in which no card showed it. An administrator then has to open the card once more.
-- Pages can't be tapped or scrolled. Pages that other AI apps made can't be picked, because they have no live values.
+- Pages can't be tapped or scrolled, so to-do lists on a card are view only. Pages that other AI apps made can't be picked, because they have no live values.
 - Each card keeps a connection open. At an address that starts with `http://`, browsers allow about six at a time, so use at most four of these cards on one view.
 
 ### Describe a dashboard in the card's editor
@@ -247,6 +248,25 @@ ha.onUpdate(states => {
 ```
 
 `daily` has up to eight days from today. `temperature` is the high and `templow` the low. If the entity has an hourly forecast, `hourly` has the next 24 hours. Both can also have `precipitation_probability`, `precipitation`, `wind_speed` and `humidity`. Everything but `datetime` can be missing. See [how it reaches the screen](docs/use-cases.md#weather-forecasts).
+
+For a to-do list, the page gets the items the same way, and can tick them:
+
+```html
+<ul id="list"></ul>
+<script>
+ha.onUpdate(states => {
+  const item = states['todo.shopping_list'];
+  list.replaceChildren(...(item?.items ?? []).map(({ uid, summary, status }) => {
+    const line = document.createElement('li'), done = status === 'completed';
+    line.textContent = (done ? '☑ ' : '☐ ') + summary;
+    line.onclick = () => ha.tick('todo.shopping_list', uid, !done);
+    return line;
+  }));
+});
+</script>
+```
+
+Each item has `uid`, `summary`, `status` (`needs_action` or `completed`) and maybe `due`. `item.can_tick` says whether `ha.tick` does anything. A screen gets up to 100 items of a list, those still to do first.
 
 ## Voice timers
 
@@ -392,10 +412,11 @@ If the app can't sign in with OAuth, create a long-lived access token in your Ho
 
 ## Limits
 
-- Pages only show things; nothing on them can be tapped yet.
+- The only thing a person at a screen can do is [tick off to-do items](docs/use-cases.md#the-shopping-list). Nothing else can be tapped to control your home.
+- Screens have no Home Assistant login, so anyone who can touch one can tick and untick the lists on it. Ticking needs Portal 0.5.0 or later, with approval of new screens. Without these, lists are view only.
 - Portal can list a tablet as connected for a while after it drops off the network, and so can its connection sensor. When an assistant shows something, the integration checks that the screen responds.
 - Tested with Portal 0.5.2, which the app includes, and 0.4.3. On 0.4.3, calendars only show their current or next event.
-- With a limited key, calendar events need a key that can write to all stores.
+- With a limited key, calendar events and ticking need one that can write to all stores.
 - Portal is an alpha project, so an update there can break this.
 
 ## Test

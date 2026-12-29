@@ -1,6 +1,6 @@
-"""Calendar events, kept in Portal stores that pages read.
+"""Calendar events and to-do items, kept in Portal stores that pages read.
 
-An entity's state only has one event. Each dashboard with calendars gets a store
+An entity's state has one event, and no items. Each dashboard with any gets a store
 of its own, so that a screen can read no more than what its dashboard shows.
 """
 
@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import time
 from datetime import timedelta
+from hashlib import sha256
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -22,7 +23,7 @@ _FIELDS = ("start", "end", "summary", "location")
 
 
 class CalendarStores:
-    """Keeps the events of dashboards in Portal up to date."""
+    """Keeps the events and to-do items of dashboards in Portal up to date."""
 
     def __init__(self, hass: HomeAssistant, client: PortalClient) -> None:
         """Initialize without stores."""
@@ -38,21 +39,34 @@ class CalendarStores:
         """Read a dashboard's calendars again the next time."""
         self._read_at.pop(key, None)
 
-    async def async_sync(self, key: str, name: str, entities: dict[str, str | None]) -> str | None:
+    async def async_sync(
+        self,
+        key: str,
+        name: str,
+        entities: dict[str, str | None],
+        lists: list[dict[str, Any]],
+    ) -> str | None:
         """Update a dashboard's store. Return its ID, or nothing if it has none.
 
         Entities map the names on the page to entity IDs, or to nothing where
-        the assistant that made the page may not see the entity.
+        the assistant that made the page may not see the entity. Lists are the
+        to-do lists as the page gets them, which share the store.
         """
-        if not entities:
+        if not entities and not lists:
             await self.async_drop(key)
             return None
         if not self.client.has_stores:
             return None
         read_at = self._read_at.get(key)
-        if read_at is not None and time.monotonic() - read_at < EVENTS_INTERVAL.total_seconds():
+        fresh = (
+            read_at is not None
+            and time.monotonic() - read_at < EVENTS_INTERVAL.total_seconds()
+        )
+        sent = self._sent.get(key, {})
+        if fresh and sent.get("lists") == lists:
             return self.ids.get(key)
-        data = await self._async_read(key, entities)
+        events = sent["calendars"] if fresh else await self._async_read(key, entities)
+        data = {"calendars": events, "lists": lists}
         try:
             if (store := self.ids.get(key)) and self._sent.get(key) != data:
                 try:
@@ -61,18 +75,22 @@ class CalendarStores:
                     # Deleted in Portal's Admin, or this is another Portal.
                     del self.ids[key]
             if key not in self.ids:
-                self.ids[key] = await self._async_create(f"Home Assistant: {name}"[:64], data)
+                self.ids[key] = await async_create_or_take(
+                    self.client, store_name(key, name), data
+                )
         except PortalForbiddenError as err:
             if not self._warned:
                 self._warned = True
                 LOGGER.warning(
-                    "Dashboards get no calendar events, because the Portal key may not write to "
-                    "stores. Allow it to write to all stores in Portal's Admin. %s",
+                    "Dashboards get no calendar events, and to-do lists cannot be ticked, because "
+                    "the Portal key may not write to stores. Allow it to write to all stores "
+                    "in Portal's Admin. %s",
                     err,
                 )
             self.ids.pop(key, None)
         self._sent[key] = data
-        self._read_at[key] = time.monotonic()
+        if not fresh:
+            self._read_at[key] = time.monotonic()
         return self.ids.get(key)
 
     async def async_drop(self, key: str) -> None:
@@ -83,25 +101,14 @@ class CalendarStores:
             try:
                 await self.client.async_delete_store(store)
             except HomeAssistantError as err:
-                # Only an admin key can. Do not leave the events behind.
+                # Only an admin key can. Do not leave the contents behind.
                 LOGGER.debug("Could not delete store %s: %s", store, err)
                 try:
-                    await self.client.async_update_store(store, {"calendars": []})
+                    await self.client.async_update_store(store, {"calendars": [], "lists": []})
                 except HomeAssistantError as problem:
                     LOGGER.debug("Could not empty store %s: %s", store, problem)
 
-    async def _async_create(self, name: str, data: dict[str, Any]) -> str:
-        try:
-            return await self.client.async_create_store(name, data)
-        except PortalConflictError:
-            # Left from before Home Assistant lost track of it.
-            store = await self.client.async_find_store(name)
-            if store is None:
-                raise
-            await self.client.async_update_store(store, data)
-            return store
-
-    async def _async_read(self, key: str, entities: dict[str, str | None]) -> dict[str, Any]:
+    async def _async_read(self, key: str, entities: dict[str, str | None]) -> list[dict[str, Any]]:
         """Return the events from this month to the end of the month after next.
 
         The week before and after are there for pages that show whole weeks.
@@ -142,7 +149,32 @@ class CalendarStores:
             }
 
         # A list, because Portal replaces those whole and merges objects.
-        return {"calendars": await asyncio.gather(*(read(*item) for item in entities.items()))}
+        return list(await asyncio.gather(*(read(*item) for item in entities.items())))
+
+
+def store_name(key: str, name: str, suffix: str = "") -> str:
+    """Return the name of a dashboard's store, of up to the 64 characters Portal takes.
+
+    A store with the name is taken over, so names that are cut must still differ.
+    """
+    full = f"Home Assistant: {name}{suffix}"
+    if len(full) <= 64:
+        return full
+    suffix = f" {sha256(key.encode()).hexdigest()[:8]}{suffix}"
+    return f"Home Assistant: {name}"[: 64 - len(suffix)] + suffix
+
+
+async def async_create_or_take(client: PortalClient, name: str, data: dict[str, Any]) -> str:
+    """Create a store, or take the one with this name that this key can write to."""
+    try:
+        return await client.async_create_store(name, data)
+    except PortalConflictError:
+        # Left from before Home Assistant lost track of it.
+        store = await client.async_find_store(name)
+        if store is None:
+            raise
+        await client.async_update_store(store, data)
+        return store
 
 
 def calendars(entities: dict[str, str]) -> dict[str, str]:
