@@ -322,7 +322,9 @@ class PortalClient:
             path, data = "/portal/state", {STATE_KEY: jsonlib.dumps(data)}
         await self._request("POST", path, params={"viewer": viewer}, json=data)
 
-    async def async_overlay(self, viewer: str, content: str, seconds: float) -> None:
+    async def async_overlay(
+        self, viewer: str, content: str, seconds: float, overlay_id: str = "home_assistant"
+    ) -> None:
         """Show something on top of the screen for a while."""
         await self._request(
             "POST",
@@ -331,7 +333,7 @@ class PortalClient:
                 "viewer": viewer,
                 "content": content,
                 "overlay": True,
-                "overlay_id": "home_assistant",
+                "overlay_id": overlay_id,
                 "duration": seconds,
             },
         )
