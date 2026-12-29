@@ -1,7 +1,7 @@
 {
   "domain": "openwebui_portal",
   "name": "Open WebUI Portal",
-  "after_dependencies": ["conversation", "frontend"],
+  "after_dependencies": ["assist_pipeline", "conversation", "frontend"],
   "codeowners": ["@zmnatz"],
   "config_flow": true,
   "dependencies": ["homeassistant", "http", "llm"],
@@ -10,5 +10,5 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/zmnatz/ha-owui-portal/issues",
   "requirements": [],
-  "version": "0.2.3.1"
+  "version": "0.2.3.2"
 }

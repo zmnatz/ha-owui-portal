@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.2.3.1
+## 0.2.3.2
 
-Test build of develop at 2671ede. Not released yet:
+Test build of develop at d9e4b9a. Not released yet:
 
+- feat: describe a dashboard in the card's editor and let the assistant make it (#34)
 - ci: build the app from develop on the app-develop branch (#32)
 - feat: a card that shows a Portal dashboard inside Home Assistant (#31)
 - docs: use cases with prompts, screenshots and how values reach a screen (#27)
