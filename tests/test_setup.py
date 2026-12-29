@@ -1,11 +1,14 @@
 """Setup, viewers as devices, actions, and sharing a screen with other agents."""
 
 import time
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
+import pytest
 from homeassistant.config_entries import SOURCE_USER
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
@@ -48,6 +51,48 @@ async def test_flow(hass, portal):
     assert result["data"] == {"url": portal.url, "api_key": ADMIN}
 
 
+async def test_dashboards_are_devices_that_can_be_deleted(hass, portal, setup, hass_ws_client):
+    kitchen = await portal.connect("Kitchen")
+    entry = await setup()
+    assert await async_setup_component(hass, "config", {})
+    await make(hass, kitchen, "Morning", html="<p>Hi")
+    await make(hass, kitchen, "Night", html="<p>Bye")
+    # Neither a poll nor a restart takes them for viewers that are gone.
+    await entry.runtime_data.coordinator.async_refresh()
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    morning, night = device(hass, "dashboard:morning"), device(hass, "dashboard:night")
+    assert (morning.name, night.name) == ("Morning", "Night")
+    assert list(entry.runtime_data.coordinator.data) == [kitchen]
+    with pytest.raises(ServiceValidationError, match="not a Portal viewer"):
+        await hass.services.async_call(
+            DOMAIN, "show_dashboard", {"name": "Night", "device_id": morning.id}, blocking=True
+        )
+
+    client = await hass_ws_client(hass)
+
+    async def remove(device_id):
+        await client.send_json_auto_id(
+            {"type": "config/device_registry/remove", "device_id": device_id}
+        )
+        return (await client.receive_json())["success"]
+
+    # This one is on the screen, which is cleared. The screen itself is connected, so it stays.
+    assert await remove(night.id)
+    assert not await remove(device(hass, kitchen).id)
+    assert list(entry.runtime_data.manager.dashboards) == ["morning"]
+    assert device(hass, "dashboard:night") is None
+    assert (await portal.screen(kitchen))["content"] is None
+
+    # And the other way around.
+    await hass.services.async_call(DOMAIN, "delete_dashboard", {"name": "Morning"}, blocking=True)
+    assert device(hass, "dashboard:morning") is None
+
+    await make(hass, kitchen, "Late", html="<p>Hi")
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert not await remove(device(hass, "dashboard:late").id)
+
+
 async def test_viewers_follow_portal(hass, portal, setup):
     online = await portal.connect("Kitchen")
     offline, _ = await portal.pair("Office")
@@ -77,9 +122,11 @@ async def test_scoped_key(hass, portal, setup):
     await entry.runtime_data.coordinator.async_refresh()
     await hass.async_block_till_done()
     assert state(hass, "binary_sensor", mine, "connected") == "off"
+    await hass.services.async_call(DOMAIN, "make_dashboard", {"name": "Doors"}, blocking=True)
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert state(hass, "binary_sensor", mine, "connected") == "off"
+    assert list(entry.runtime_data.coordinator.data) == [mine]
 
     hass.states.async_set("lock.front", "locked")
     await make(hass, mine, entities=["lock.front"])
@@ -247,3 +294,23 @@ async def test_revoked_key_asks_for_a_new_one(hass, portal, setup):
     assert result["reason"] == "reauth_successful"
     await hass.async_block_till_done()
     assert entry.data["api_key"] == ADMIN and entry.state.value == "loaded"
+
+
+async def test_attributes_that_are_not_json(hass, portal, setup):
+    """Integrations use sets, dates and numbers that JSON does not have."""
+    viewer = await portal.connect("Kitchen")
+    await setup()
+    odd = {
+        "modes": {"heat"},
+        "frozen": frozenset({"a"}),
+        "at": datetime(2026, 12, 29, tzinfo=UTC),
+        "every": timedelta(minutes=5),
+        "none": float("nan"),
+        "huge": 2**70,
+        "fine": {"list": [1, 2.5, None, True]},
+    }
+    hass.states.async_set("climate.hall", "heat", odd)
+    await make(hass, viewer, "House", entities=["climate.hall"])
+    shown = (await portal.data(viewer))["states"]["climate.hall"]["attributes"]
+    assert shown["modes"] == ["heat"] and shown["fine"] == odd["fine"] and shown["none"] is None
+    assert shown["at"].startswith("2026-12-29T00:00") and shown["huge"] == str(2**70)

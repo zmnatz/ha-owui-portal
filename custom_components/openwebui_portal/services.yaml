@@ -13,7 +13,9 @@ make_dashboard:
       selector:
         device:
           multiple: true
-          integration: openwebui_portal
+          filter:
+            integration: openwebui_portal
+            model: Portal viewer
     note:
       selector:
         text:
@@ -38,7 +40,9 @@ show_dashboard:
       selector:
         device:
           multiple: true
-          integration: openwebui_portal
+          filter:
+            integration: openwebui_portal
+            model: Portal viewer
 delete_dashboard:
   fields:
     name:

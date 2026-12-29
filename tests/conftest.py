@@ -1,9 +1,11 @@
 """Run the integration against a real Portal server.
 
-PORTAL_COMMAND is the `oportal` to start, for example `uvx oportal@0.5.2`.
+PORTAL_COMMAND is the `oportal` to start, for example `uvx oportal@0.4.3`. Without
+it, the version in requirements-portal.txt is started.
 """
 
 import asyncio
+import contextlib
 import itertools
 import json
 import os
@@ -13,6 +15,7 @@ import subprocess
 import time
 import urllib.request
 from http.cookies import SimpleCookie
+from pathlib import Path
 
 import aiohttp
 
@@ -28,22 +31,36 @@ ADMIN = "admin-key"
 _addresses = itertools.count()
 
 
-@pytest.fixture(scope="session")
-def portal_url(tmp_path_factory):
-    """Start Portal on a free port, with its own data."""
+def _portal_command() -> str:
+    pins = Path(__file__).parent.parent / "requirements-portal.txt"
+    version = next(
+        line.removeprefix("oportal==")
+        for line in pins.read_text().splitlines()
+        if line.startswith("oportal==")
+    )
+    return f"uvx oportal@{version}"
+
+
+@contextlib.contextmanager
+def serve(folder, key=ADMIN, port=None, approval=True):
+    """Run Portal with its data in a folder, on a free port unless one is given."""
     pytest_socket.enable_socket()
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
-    folder = tmp_path_factory.mktemp("portal")
+    if port is None:
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
     process = subprocess.Popen(
         [
-            *shlex.split(os.environ.get("PORTAL_COMMAND", "uvx oportal@0.5.2")),
+            *shlex.split(os.environ.get("PORTAL_COMMAND") or _portal_command()),
             *("--isolated", "--host", "127.0.0.1", "--port", str(port)),
-            *("--admin-api-key", ADMIN, "--cwd", str(folder)),
+            *("--admin-api-key", key, "--cwd", str(folder)),
         ],
         # Portal limits how often one address may ask for approval.
-        env={**os.environ, "PORTAL_FORWARDED_ALLOW_IPS": "127.0.0.1"},
+        env={
+            **os.environ,
+            "PORTAL_FORWARDED_ALLOW_IPS": "127.0.0.1",
+            "PORTAL_REQUIRE_APPROVAL": str(approval).lower(),
+        },
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
@@ -60,6 +77,13 @@ def portal_url(tmp_path_factory):
     finally:
         process.terminate()
         process.wait(10)
+
+
+@pytest.fixture(scope="session")
+def portal_url(tmp_path_factory):
+    """Start Portal on a free port, with its own data."""
+    with serve(tmp_path_factory.mktemp("portal")) as url:
+        yield url
 
 
 class Portal:

@@ -92,7 +92,12 @@ async def test_several_screens_in_one_browser(portal, browser):
         assert response.cookies[f"{DOMAIN}_screen"]["path"] == base
         ids[name] = (await response.json())["id"]
     assert len(set(ids.values())) == 3
-    for path in ("/portal?screen=a.b", "/portal?screen=..%2fx", f"/api/{DOMAIN}/screen-/", f"{BASE}-A/"):
+    for path in (
+        "/portal?screen=a.b",
+        "/portal?screen=..%2fx",
+        f"/api/{DOMAIN}/screen-/",
+        f"{BASE}-A/",
+    ):
         url = URL(str(client.make_url("/")).rstrip("/") + path, encoded=True)
         assert (await client.session.get(url)).status in (400, 404)
 
@@ -119,7 +124,7 @@ async def test_adopt_from_home_assistant(hass, portal, browser):
         (DOMAIN, pairing["id"]), entry.entry_id
     )
     assert device.name == "Hall"
-    assert len(er.async_entries_for_device(er.async_get(hass), device.id)) == 5
+    assert len(er.async_entries_for_device(er.async_get(hass), device.id)) == 7
     assert not screens(hass)
 
 
@@ -162,3 +167,78 @@ async def test_not_connected(hass, hass_client_no_auth):
     assert await async_setup_component(hass, DOMAIN, {})
     client = await hass_client_no_auth()
     assert (await client.get(f"{BASE}/")).status == 503
+
+
+ADMIN_BASE = f"/api/{DOMAIN}/admin"
+KEY = {"X-API-Key": ADMIN}
+
+
+async def test_admin_page(browser):
+    client = await browser()
+    response = await client.get("/portal/admin")
+    assert response.status == 200 and response.url.path == f"{ADMIN_BASE}/admin"
+    assert response.headers["X-Frame-Options"] in ("DENY", "SAMEORIGIN")
+    page = await response.text()
+    assert "Sign in to Portal" in page and ADMIN not in page and 'href="/_app' not in page
+    script = page.split('import("./')[1].split('"')[0]
+    assert (await client.get(f"{ADMIN_BASE}/{script}")).status == 200
+
+
+async def test_admin_manages_portal_with_its_key(portal, browser):
+    client = await browser()
+    viewer, _ = await portal.pair("Hall")
+    path = f"{ADMIN_BASE}/admin/viewers"
+    assert (await (await client.get(path, headers=KEY)).json())["paired"][0]["name"] == "Hall"
+    response = await client.patch(f"{path}/{viewer}", headers=KEY, json={"name": "Den"})
+    assert response.status == 200, await response.text()
+    async with asyncio.timeout(5):
+        # Whatever a request asks for, it is Admin's stream.
+        stream = await client.get(f"{ADMIN_BASE}/events?agent=true", headers=KEY)
+        assert stream.status == 200 and await stream.content.readline()
+    stream.close()
+    response = await client.delete(f"{path}/{viewer}", headers=KEY)
+    assert response.status < 300
+    assert not (await portal.call("GET", "/admin/viewers"))["paired"]
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        *("/admin/viewers", "/admin/keys", "/admin/stores", "/events", "/portal/history"),
+        *("/files/secret.png", "/stores/x"),
+    ],
+)
+async def test_admin_lends_no_key(portal, browser, path):
+    if "stores" in path and "data" in await portal.call("GET", "/portal"):
+        pytest.skip("Portal 0.4 has no stores")
+    client = await browser()
+    for headers in ({}, {"X-API-Key": "wrong"}, {"Cookie": f"{DOMAIN}_screen=x"}):
+        response = await client.get(f"{ADMIN_BASE}{path}", headers=headers)
+        assert response.status == 401 and "Set-Cookie" not in response.headers
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        *("/", "/mcp", "/portal", "/files", "/openapi.json", "/docs", "//example.com"),
+        *("/admin/other", "/_app/%2e%2e/mcp"),
+    ],
+)
+async def test_admin_has_only_what_its_page_needs(browser, path):
+    client = await browser()
+    url = URL(f"{client.make_url('/')}".rstrip("/") + ADMIN_BASE + path, encoded=True)
+    assert (await client.session.get(url, headers=KEY)).status in (400, 404)
+
+
+async def test_admin_from_other_sites_and_networks(browser):
+    client = await browser()
+    response = await client.post(
+        f"{ADMIN_BASE}/admin/keys",
+        json={"name": "x"},
+        headers={**KEY, "Origin": "https://evil.example"},
+    )
+    assert response.status == 403
+    for name, value in (("is_local", False), ("is_cloud_connection", True)):
+        with patch(f"custom_components.{DOMAIN}.screen.{name}", return_value=value):
+            for path in ("/admin", "/admin/viewers"):
+                assert (await client.get(f"{ADMIN_BASE}{path}", headers=KEY)).status == 403

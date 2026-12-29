@@ -210,8 +210,15 @@ async def test_says_when_a_screen_does_not_respond(hass, portal, setup, tools, m
     portal.streams[viewer].close()
 
 
-async def test_no_tools_without_screens(hass, portal, setup):
-    await setup()
-    context = llm.LLMContext("test", Context(), "en", "conversation", None)
-    api = await llm.async_get_api(hass, llm.LLM_API_ASSIST, context)
-    assert not [tool for tool in api.tools if tool.name.startswith(DOMAIN)]
+async def test_without_screens_only_tools_for_cards(hass, portal, setup):
+    async def names():
+        context = llm.LLMContext("test", Context(), "en", "conversation", None)
+        api = await llm.async_get_api(hass, llm.LLM_API_ASSIST, context)
+        prefix = f"{DOMAIN}__"
+        return {t.name.removeprefix(prefix) for t in api.tools if t.name.startswith(prefix)}
+
+    entry = await setup()
+    assert await names() == {"list_screens", "make_dashboard", "make_custom_page", "get_dashboard"}
+    # A key that cannot start cards either.
+    entry.runtime_data.manager.client._admin = False
+    assert await names() == set()

@@ -2,18 +2,20 @@
 
 from __future__ import annotations
 
-import json as jsonlib
 from dataclasses import dataclass
+from http.cookies import SimpleCookie
 from typing import Any
 
 import aiohttp
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.json import json_dumps
 from yarl import URL
 
-from .const import RESPONSE_SECONDS
+from .const import RESPONSE_SECONDS, SOUND_SECONDS, STORE_WAIT
 
 TIMEOUT = aiohttp.ClientTimeout(total=15)
 STATE_KEY = "home_assistant"
+TICKS_KEY = "home_assistant_ticks"
 
 
 class PortalError(HomeAssistantError):
@@ -82,6 +84,19 @@ class Listing:
     pending: dict[str, PendingScreen]
 
 
+@dataclass(frozen=True, slots=True)
+class Screen:
+    """What a viewer is showing."""
+
+    content: str | None
+    overlays: list[str]
+
+
+def cookie_name(server: URL) -> str:
+    """Return the name of Portal's cookie, which depends on its own address."""
+    return "__Host-portal" if server.scheme == "https" else f"portal_local_{server.port}"
+
+
 def normalize_url(value: str) -> str:
     """Return the server's base URL from any Portal link a user may paste."""
     url = URL(value.strip())
@@ -101,7 +116,10 @@ class PortalClient:
     """
 
     def __init__(self, session: aiohttp.ClientSession, url: str, key: str) -> None:
-        """Initialize the client."""
+        """Initialize the client.
+
+        Pairing needs a session that keeps no cookies.
+        """
         self._session = session
         self._url = url
         self._headers = {"X-API-Key": key}
@@ -114,6 +132,11 @@ class PortalClient:
         """Tell whether Portal has stores, which came with state."""
         return self._has_state
 
+    @property
+    def is_admin(self) -> bool:
+        """Tell whether the key may approve viewers, once these were listed."""
+        return self._admin
+
     async def _request(
         self,
         method: str,
@@ -121,6 +144,9 @@ class PortalClient:
         *,
         params: dict[str, str] | None = None,
         json: dict[str, Any] | None = None,
+        cookies: SimpleCookie | None = None,
+        headers: dict[str, str] | None = None,
+        timeout: aiohttp.ClientTimeout | None = None,
     ) -> Any:
         try:
             async with self._session.request(
@@ -129,10 +155,16 @@ class PortalClient:
                 headers=self._headers,
                 params=params,
                 json=json,
-                timeout=TIMEOUT,
+                timeout=timeout or TIMEOUT,
                 allow_redirects=False,
             ) as response:
                 if response.status in (200, 201):
+                    if cookies is not None:
+                        cookies.update(response.cookies)
+                    if headers is not None:
+                        headers.update(
+                            {name.lower(): value for name, value in response.headers.items()}
+                        )
                     return await response.json()
                 try:
                     detail = (await response.json())["detail"]
@@ -195,9 +227,24 @@ class PortalClient:
         """Pair a screen that waits for approval."""
         await self._request("POST", "/admin/viewers", json={"id": viewer, "name": name})
 
-    async def async_screen(self, viewer: str) -> str | None:
-        """Return the HTML a viewer is showing."""
-        return (await self._async_state(viewer=viewer))["content"]
+    async def async_pair(self, name: str) -> tuple[str, str]:
+        """Ask for approval as a new viewer. Return its ID and token."""
+        cookies = SimpleCookie()
+        pairing = await self._request("POST", "/pairings", json={"name": name}, cookies=cookies)
+        cookie = cookies.get(cookie_name(URL(self._url)))
+        if pairing["status"] != "pending" or cookie is None:
+            raise PortalError("Portal does not ask for approval of viewers, which cards need")
+        return pairing["id"], cookie.value
+
+    async def async_unpair(self, viewer: str) -> None:
+        """Delete a viewer, with the pages Portal saved for it."""
+        await self._request("DELETE", f"/admin/viewers/{viewer}")
+
+    async def async_screen(self, viewer: str) -> Screen:
+        """Return what a viewer is showing."""
+        state = await self._async_state(viewer=viewer)
+        overlays = {overlay for item in state["viewers"] for overlay in item["overlays"]}
+        return Screen(state["content"], sorted(overlays))
 
     async def async_library(self, viewer: str) -> list[SavedPage]:
         """Return the pages Portal saved for a viewer, newest first."""
@@ -216,14 +263,18 @@ class PortalClient:
         saved = await self._request("GET", path, params={"viewer": page.viewer})
         await self._request("POST", "/portal", json={"viewer": viewer, **saved})
 
-    async def async_show(self, viewer: str, content: str | None, store: str | None = None) -> None:
+    async def async_show(
+        self, viewer: str, content: str | None, store: str | None = None, ticks: str | None = None
+    ) -> None:
         """Replace a viewer's screen, or clear it with None.
 
-        The page can read the store.
+        The page can read the store, and write to the one for ticks.
         """
         body: dict[str, Any] = {"viewer": viewer, "content": content}
         if store:
             body["stores"] = {STATE_KEY: {"id": store, "access": "read"}}
+            if ticks:
+                body["stores"][TICKS_KEY] = {"id": ticks, "access": "write"}
         await self._request("POST", "/portal", json=body)
 
     async def async_create_store(self, name: str, data: dict[str, Any]) -> str:
@@ -237,9 +288,27 @@ class PortalClient:
                 return store["id"]
         return None
 
-    async def async_update_store(self, store: str, data: dict[str, Any]) -> None:
-        """Merge data into a store. Screens that show it change right away."""
-        await self._request("PATCH", f"/stores/{store}", json=data)
+    async def async_update_store(
+        self, store: str, data: dict[str, Any], rev: str | None = None
+    ) -> None:
+        """Merge data into a store. Screens that show it change right away.
+
+        With a rev, this fails with a conflict if the store has changed since.
+        """
+        params = None if rev is None else {"rev": rev}
+        await self._request("PATCH", f"/stores/{store}", params=params, json=data)
+
+    async def async_read_store(
+        self, store: str, since: str | None = None
+    ) -> tuple[dict[str, Any], str]:
+        """Return a store's data and rev.
+
+        With since, this waits a while for the rev to become another one.
+        """
+        params = None if since is None else {"since": since, "timeout": str(STORE_WAIT)}
+        headers: dict[str, str] = {}
+        data = await self._request("GET", f"/stores/{store}", params=params, headers=headers)
+        return data, headers.get("etag", "").strip('"')
 
     async def async_delete_store(self, store: str) -> None:
         """Delete a store. Needs an admin key."""
@@ -251,10 +320,12 @@ class PortalClient:
         if self._has_state:
             # As text, so that Portal replaces it whole. Merging would keep
             # attributes that an entity no longer has.
-            path, data = "/portal/state", {STATE_KEY: jsonlib.dumps(data)}
+            path, data = "/portal/state", {STATE_KEY: json_dumps(data)}
         await self._request("POST", path, params={"viewer": viewer}, json=data)
 
-    async def async_overlay(self, viewer: str, content: str, seconds: float) -> None:
+    async def async_overlay(
+        self, viewer: str, content: str, seconds: float, overlay_id: str = "home_assistant"
+    ) -> None:
         """Show something on top of the screen for a while."""
         await self._request(
             "POST",
@@ -263,10 +334,34 @@ class PortalClient:
                 "viewer": viewer,
                 "content": content,
                 "overlay": True,
-                "overlay_id": "home_assistant",
+                "overlay_id": overlay_id,
                 "duration": seconds,
             },
         )
+
+    async def async_dismiss(self, viewer: str, overlay: str) -> None:
+        """Take away something that is on top of the screen."""
+        body: dict[str, Any] = {"viewer": viewer, "content": None, "overlay": True}
+        if overlay:  # Portal lists one without a name as "".
+            body["overlay_id"] = overlay
+        await self._request("POST", "/portal", json=body)
+
+    async def async_play(self, viewer: str, content: str) -> Any:
+        """Run an invisible page that plays a sound, and return its answer once it is over."""
+        answer = await self._request(
+            "POST",
+            "/portal",
+            json={
+                "viewer": viewer,
+                "content": content,
+                "overlay": True,
+                "overlay_id": "home_assistant_sound",
+                "wait": True,
+                "timeout": SOUND_SECONDS,
+            },
+            timeout=aiohttp.ClientTimeout(total=SOUND_SECONDS + 10),
+        )
+        return answer["result"]
 
     async def async_responds(self, viewer: str) -> bool:
         """Check that a viewer draws what Portal sends.
