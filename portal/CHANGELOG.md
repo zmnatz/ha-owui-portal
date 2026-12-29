@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.2.3.4
+## 0.2.3.5
 
-Test build of develop at 8052619. Not released yet:
+Test build of develop at 8cd29dc. Not released yet:
 
+- docs: Open Web UI opens Admin (#39)
 - feat: delete Portals as devices, and edit them in the card's editor (#37)
 - docs: a button to add the develop app (#33)
 - feat: describe a dashboard in the card's editor and let the assistant make it (#34)

@@ -7,8 +7,8 @@ configuration:
   admin_api_key:
     name: Admin key
     description: >-
-      Only needed to open Portal's own Admin page. Without it, the app makes a
-      key that only Home Assistant knows.
+      What you sign in with on Portal's Admin page. Without it, the app makes a
+      key, which the integration shows under Configure.
   trusted_proxies:
     name: Trusted proxies
     description: >-
