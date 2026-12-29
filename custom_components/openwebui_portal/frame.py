@@ -24,7 +24,6 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.loader import async_get_integration
-from homeassistant.util import slugify
 from yarl import URL
 
 from .api import PortalError
@@ -210,8 +209,8 @@ async def _async_status(hass: HomeAssistant, name: str, is_admin: bool) -> dict[
     if not entries or not entries[0].runtime_data.coordinator.last_update_success:
         return {"status": "not_connected"}
     manager = entries[0].runtime_data.manager
-    key = slugify(name)
-    if key not in manager.dashboards:
+    key = manager.key(name)
+    if manager.get(key) is None:
         return {"status": "not_found"}
     if not manager.client.is_admin:
         return {"status": "limited_key"}

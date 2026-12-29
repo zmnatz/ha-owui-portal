@@ -18,6 +18,7 @@ from .cards import CardViewers, async_remove_all
 from .const import DOMAIN
 from .coordinator import PortalCoordinator
 from .dashboards import DashboardManager
+from .describe import async_setup_describe
 from .frame import async_setup_cards, async_update_cards
 from .mcp import PortalMcpView
 from .screen import AdminShortUrlView, AdminView, ScreenView, ShortUrlView
@@ -56,6 +57,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     ):
         hass.http.register_view(view)
     await async_setup_cards(hass)
+    async_setup_describe(hass)
     return True
 
 

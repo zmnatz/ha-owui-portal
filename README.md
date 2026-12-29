@@ -158,9 +158,9 @@ The **Portal dashboard** card shows one of the dashboards you made here, live, i
 
 ![Two Portal dashboards on cards in Home Assistant](docs/images/card.png)
 
-1. Make a dashboard first, by [asking for it](#ask-for) or with [`make_dashboard`](#automations).
-2. On your Home Assistant dashboard, select **Edit** > **Add card**, and search for **Portal dashboard** under **By card**. If it isn't there, reload the page.
-3. Pick the dashboard and save.
+1. On your Home Assistant dashboard, select **Edit** > **Add card**, and search for **Portal dashboard** under **By card**. If it isn't there, reload the page.
+2. Pick a dashboard that you already made, or [describe a new one](#describe-a-dashboard-in-the-cards-editor).
+3. Save.
 
 > [!IMPORTANT]
 > **Everyone who can sign in to Home Assistant and opens the card sees everything on it,** including entities that they can't see otherwise.
@@ -174,6 +174,30 @@ Good to know:
 - That viewer is deleted along with the dashboard, and after 30 days in which no card showed it. An administrator then has to open the card once more.
 - Pages can't be tapped or scrolled. Pages that other AI apps made can't be picked, because they have no live values.
 - Each card keeps a connection open. At an address that starts with `http://`, browsers allow about six at a time, so use at most four of these cards on one view.
+
+### Describe a dashboard in the card's editor
+
+You don't need a screen for this. In the card's editor, write what you want to see, pick an assistant and select **Create**. It can take a minute or more. You get a live preview, as large as the card.
+
+![A described dashboard in the card's editor, with its preview](docs/images/describe.png)
+
+Descriptions to start from:
+
+- "The weather, the garage and the family calendar, like a train station board"
+- "Are all doors locked? Large and green if they are, and red with the names of the open ones if not"
+- "The temperature in every room as a simple floor plan, in soft colors"
+
+Then:
+
+- **Change it:** write what should be different, such as "Make the clock bigger".
+- **Use this:** saves it under the name you see, and puts it on the card. From then on it is a dashboard like any other, also for other cards and screens. If the name is taken, it asks before it replaces that dashboard.
+- **Discard:** leaves nothing behind. Closing the editor does the same within a minute.
+
+The assistant must use AI and have **Assist** selected under **Control Home Assistant** in its settings, as in [step 4](#4-let-your-assistant-use-it). The editor says what to change if it can't do this.
+
+- **AI is only used while you describe.** Opening the dashboard later costs nothing.
+- **Your text and the names and states of the entities exposed to Assist go to the assistant.** The editor says when that is, or may be, a cloud service.
+- **It can only read from your home and make this dashboard.** Home Assistant can't make sure of that for assistants from custom integrations. With those the editor warns you, because your text could also make them do something else, such as unlock a door.
 
 ## Automations
 
