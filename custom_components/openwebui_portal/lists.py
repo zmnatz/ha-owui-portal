@@ -18,8 +18,8 @@ from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 
 from .api import PortalClient, PortalConflictError, PortalError, PortalNotFoundError
-from .calendars import async_create_or_take
-from .const import ITEMS_LIMIT, ITEMS_SECONDS, LOGGER, TICKS_LIMIT
+from .calendars import async_create_or_take, store_name
+from .const import ITEMS_SECONDS, LOGGER, TICKS_LIMIT
 
 _FIELDS = ("uid", "summary", "status", "due")
 _STATUSES = ("needs_action", "completed")
@@ -59,7 +59,7 @@ async def async_read_list(hass: HomeAssistant, entity_id: str) -> list[dict[str,
     items = sorted(items, key=lambda item: item.get("status") == "completed")
     return [
         {name: str(item[name]) for name in _FIELDS if item.get(name)}
-        for item in items[:ITEMS_LIMIT]
+        for item in items
     ]
 
 
@@ -102,14 +102,13 @@ class TickStores:
         """Return the store of a dashboard, and listen to it."""
         if (task := self._watching.get(key)) and not task.done():
             return self.ids[key]
-        name = f"{f'Home Assistant: {name}'[:56]} (ticks)"
         if store := self.ids.get(key):
             try:
                 await self._async_take(store)  # What is left over is too old to act on.
             except PortalNotFoundError:
                 del self.ids[key]
         if key not in self.ids:
-            store = await async_create_or_take(self.client, name, {})
+            store = await async_create_or_take(self.client, store_name(key, name, " (ticks)"), {})
             await self._async_take(store)
             self.ids[key] = store
         # Not a task of Home Assistant's: it only ends when it is cancelled.
@@ -123,7 +122,7 @@ class TickStores:
             self._watching.pop(key).cancel()
 
     async def async_drop(self, key: str) -> None:
-        """Delete a dashboard's store."""
+        """Delete the store a dashboard is ticked in."""
         if task := self._watching.pop(key, None):
             task.cancel()
         if store := self.ids.pop(key, None):
@@ -155,12 +154,17 @@ class TickStores:
         return data, rev
 
     async def _async_watch(self, key: str, store: str) -> None:
+        """Wait for ticks and take them, until cancelled or the store is gone."""
         rev = None
         while True:
             try:
                 data, rev = await self._async_take(store, rev)
                 if data:
-                    await self._async_tick(key, data)
+                    # They are no longer in the store, so finish them even when the
+                    # screen shows something else before that.
+                    await asyncio.shield(
+                        self.hass.async_create_task(self._async_tick(key, data), "Portal ticks")
+                    )
                     await asyncio.sleep(0.5)  # A screen cannot keep Home Assistant busy.
             except PortalConflictError:
                 await asyncio.sleep(0.1)
@@ -183,9 +187,10 @@ class TickStores:
             if not isinstance(changes, dict) or not (entity_id := self.may_tick(key, ref)):
                 continue
             items = await async_read_list(self.hass, entity_id)
-            statuses = {item.get("uid"): item.get("status") for item in items or ()}
+            known = {item.get("uid") for item in items or ()}
             for uid, status in changes.items():
-                if status not in _STATUSES or uid not in statuses or statuses[uid] == status:
+                # Not compared to the status the item has, which can be out of date.
+                if status not in _STATUSES or uid not in known:
                     continue
                 if not left:
                     return

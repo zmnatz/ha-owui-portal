@@ -1,6 +1,6 @@
-"""Calendar events, kept in Portal stores that pages read.
+"""Calendar events and to-do items, kept in Portal stores that pages read.
 
-An entity's state only has one event. Each dashboard with calendars gets a store
+An entity's state has one event, and no items. Each dashboard with any gets a store
 of its own, so that a screen can read no more than what its dashboard shows.
 """
 
@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import time
 from datetime import timedelta
+from hashlib import sha256
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -22,7 +23,7 @@ _FIELDS = ("start", "end", "summary", "location")
 
 
 class CalendarStores:
-    """Keeps the events of dashboards in Portal up to date."""
+    """Keeps the events and to-do items of dashboards in Portal up to date."""
 
     def __init__(self, hass: HomeAssistant, client: PortalClient) -> None:
         """Initialize without stores."""
@@ -75,14 +76,15 @@ class CalendarStores:
                     del self.ids[key]
             if key not in self.ids:
                 self.ids[key] = await async_create_or_take(
-                    self.client, f"Home Assistant: {name}"[:64], data
+                    self.client, store_name(key, name), data
                 )
         except PortalForbiddenError as err:
             if not self._warned:
                 self._warned = True
                 LOGGER.warning(
                     "Dashboards get no calendar events, and to-do lists cannot be ticked, because "
-                    "the Portal key may not write to stores. Allow it to write to all stores in Portal's Admin. %s",
+                    "the Portal key may not write to stores. Allow it to write to all stores "
+                    "in Portal's Admin. %s",
                     err,
                 )
             self.ids.pop(key, None)
@@ -99,7 +101,7 @@ class CalendarStores:
             try:
                 await self.client.async_delete_store(store)
             except HomeAssistantError as err:
-                # Only an admin key can. Do not leave the events behind.
+                # Only an admin key can. Do not leave the contents behind.
                 LOGGER.debug("Could not delete store %s: %s", store, err)
                 try:
                     await self.client.async_update_store(store, {"calendars": [], "lists": []})
@@ -148,6 +150,18 @@ class CalendarStores:
 
         # A list, because Portal replaces those whole and merges objects.
         return list(await asyncio.gather(*(read(*item) for item in entities.items())))
+
+
+def store_name(key: str, name: str, suffix: str = "") -> str:
+    """Return the name of a dashboard's store, of up to the 64 characters Portal takes.
+
+    A store with the name is taken over, so names that are cut must still differ.
+    """
+    full = f"Home Assistant: {name}{suffix}"
+    if len(full) <= 64:
+        return full
+    suffix = f" {sha256(key.encode()).hexdigest()[:8]}{suffix}"
+    return f"Home Assistant: {name}"[: 64 - len(suffix)] + suffix
 
 
 async def async_create_or_take(client: PortalClient, name: str, data: dict[str, Any]) -> str:

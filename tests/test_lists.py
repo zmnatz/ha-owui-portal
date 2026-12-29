@@ -248,3 +248,53 @@ async def test_a_list_that_is_gone_for_a_while(hass, portal, setup, lists, store
     assert len(await portal.call("GET", "/portal/history", viewer=viewer)) == pages
     await tick(portal, {"todo.shopping": {"1": "completed"}})
     assert lists[0].statuses() == {"1": DONE, "2": DONE}
+
+
+async def test_a_change_of_mind_before_the_list_is_refreshed(hass, portal, setup, lists, stores):
+    viewer = await portal.connect("Kitchen")
+    await setup()
+    await make(hass, viewer, "House", entities=["todo.shopping"])
+    lists[0].change = lambda items: None  # As a cloud list that has yet to answer.
+    await tick(portal, {"todo.shopping": {"1": "completed"}})
+    await tick(portal, {"todo.shopping": {"1": "needs_action"}})
+    assert [status for _, _, status in lists[0].updates] == [DONE, OPEN]
+
+
+async def test_an_item_past_the_limit_can_be_unticked(hass, portal, setup, lists, stores):
+    done = TodoItem(uid="done", summary="Eggs", status=DONE)
+    lists[0].change([TodoItem(uid=str(i), summary=str(i), status=OPEN) for i in range(100)] + [done])
+    viewer = await portal.connect("Kitchen")
+    await setup()
+    await make(hass, viewer, "House", entities=["todo.shopping"])
+    assert len((await store(portal))["lists"][0]["items"]) == 100
+    await tick(portal, {"todo.shopping": {"done": "needs_action"}})
+    assert lists[0].updates == [("done", "Eggs", OPEN)]
+
+
+async def test_ticks_finish_after_the_screen_shows_something_else(hass, portal, setup, lists, stores):
+    update, started, go_on = lists[0].async_update_todo_item, asyncio.Event(), asyncio.Event()
+
+    async def slow(item):
+        started.set()
+        await go_on.wait()
+        await update(item)
+
+    lists[0].async_update_todo_item = slow
+    viewer = await portal.connect("Kitchen")
+    await setup()
+    await make(hass, viewer, "House", entities=["todo.shopping"])
+    await tick(portal, {"todo.shopping": {"1": "completed", "2": "needs_action"}})
+    await started.wait()
+    await make(hass, viewer, "Doors", entities=["todo.other"])
+    go_on.set()
+    await hass.async_block_till_done()
+    assert lists[0].statuses() == {"1": DONE, "2": OPEN}
+
+
+async def test_long_names_do_not_share_a_store(hass, portal, setup, lists, stores):
+    viewers = [await portal.connect(name) for name in ("Kitchen", "Hall")]
+    await setup()
+    for viewer, end in zip(viewers, ("up", "down"), strict=True):
+        await make(hass, viewer, f"Everything that is on the shopping list {end}", entities=["todo.shopping"])
+    names = [s["name"] for s in await portal.call("GET", "/stores")]
+    assert len([name for name in names if name.endswith("(ticks)")]) == 2

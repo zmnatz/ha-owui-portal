@@ -33,7 +33,7 @@ class PortalCard extends HTMLElement {
       :host { display: block; height: 100% }
       ha-card { height: 100%; min-height: 160px; overflow: hidden; display: grid }
       :host(:not([fills])) ha-card { height: auto; aspect-ratio: 4 / 3 }
-      /* Pages only show things. Without this, a finger on one could not scroll the dashboard. */
+      /* Pages on a card only show things. Without this, a finger on one could not scroll the dashboard. */
       iframe { border: 0; width: 100%; height: 100%; display: block; pointer-events: none }
       p { place-self: center; margin: 0; padding: 16px; text-align: center; color: var(--secondary-text-color) }
     </style><ha-card></ha-card>`;

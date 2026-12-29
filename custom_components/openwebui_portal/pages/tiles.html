@@ -142,6 +142,10 @@ function trim(box) {
 }
 
 function checklist(box, ref, item) {
+  // Leave it alone while nothing changed, or a tap in the meantime would be lost.
+  const drawn = JSON.stringify([item.items, item.can_tick]);
+  if (box.drawn === drawn) return;
+  box.drawn = drawn;
   const top = box.scrollTop;
   box.replaceChildren(...item.items.map(entry => {
     const line = document.createElement('button'), mark = document.createElement('i'), text = document.createElement('span');

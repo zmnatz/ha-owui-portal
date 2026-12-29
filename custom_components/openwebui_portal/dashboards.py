@@ -30,7 +30,7 @@ from . import pages
 from .api import PortalError, PortalForbiddenError, PortalNotFoundError, SavedPage
 from .calendars import CalendarStores, calendars
 from .cards import CardViewers
-from .const import DOMAIN, HEARTBEAT, ITEMS_IN_VALUES, LOGGER, PUSH_COOLDOWN
+from .const import DOMAIN, HEARTBEAT, ITEMS_IN_VALUES, ITEMS_LIMIT, LOGGER, PUSH_COOLDOWN
 from .coordinator import PortalCoordinator
 from .lists import TickStores, async_read_list, can_tick, subscribe, todo_lists
 
@@ -452,7 +452,7 @@ class DashboardManager:
             store = await self.calendars.async_sync(key, name, entities, lists)
         except PortalError as err:
             # The rest of the dashboard works without. The next heartbeat tries again.
-            LOGGER.debug("Could not send the events of %s: %s", dashboard.name, err)
+            LOGGER.debug("Could not send the events and lists of %s: %s", dashboard.name, err)
             store = self.calendars.ids.get(key)
         # Cards cannot be tapped, so whoever opens one gets nothing to write to.
         if store is None or self.cards.owns(viewer):
@@ -478,7 +478,7 @@ class DashboardManager:
                 {
                     "id": ref,
                     "tick": items is not None and can_tick(self.hass, entity_id),
-                    "items": items or [],
+                    "items": (items or [])[:ITEMS_LIMIT],
                 }
             )
         return result
@@ -661,6 +661,8 @@ class DashboardManager:
     async def _async_push_dirty(self) -> None:
         """Send values to the viewers whose entities changed."""
         async with self._lock:
+            if self._stopped:  # Or it would listen for ticks again.
+                return
             dirty, self._dirty = self._dirty, set()
             before, renewed = len(self.active), False
             for viewer in dirty:

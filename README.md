@@ -389,11 +389,11 @@ If the app can't sign in with OAuth, create a long-lived access token in your Ho
 ## Limits
 
 - The only thing a person at a screen can do is [tick off to-do items](docs/use-cases.md#the-shopping-list). Nothing else can be tapped to control your home.
-- Screens have no Home Assistant login, so anyone who can touch one can tick and untick the lists on it. Ticking needs Portal 0.5.0 or later, and with a limited key, a key that can write to all stores. Without these, lists are view only.
+- Screens have no Home Assistant login, so anyone who can touch one can tick and untick the lists on it. Ticking needs Portal 0.5.0 or later, with approval of new screens. Without these, lists are view only.
 - The weather tile shows current conditions, not the forecast.
 - Portal can list a tablet as connected for a while after it drops off the network, and so can its connection sensor. When an assistant shows something, the integration checks that the screen responds.
 - Tested with Portal 0.5.2, which the app includes, and 0.4.3. On 0.4.3, calendars only show their current or next event.
-- With a limited key, calendar events need a key that can write to all stores.
+- With a limited key, calendar events and ticking need one that can write to all stores.
 - Portal is an alpha project, so an update there can break this.
 
 ## Test
