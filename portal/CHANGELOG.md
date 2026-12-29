@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- Each screen has a **Show** list, to pick a dashboard or a page that Portal saved. Restart Home Assistant after this update.
+
 ## 0.1.1
 
 - Screens open at your Home Assistant address, followed by `/portal`.

@@ -29,6 +29,11 @@ def custom_page(html: str) -> str:
     return runtime + html
 
 
+def is_ours(preview: str) -> bool:
+    """Tell from the start of a page whether it has the live value helper."""
+    return f"<script>{_cache['runtime.js'][:24]}" in preview
+
+
 def tile_page(title: str, tiles: list[str], note: str | None, clock: bool) -> str:
     """Return the built-in layout, one tile per entity."""
     config: dict[str, Any] = {
