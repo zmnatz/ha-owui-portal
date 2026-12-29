@@ -1,0 +1,148 @@
+# What you can do with it
+
+Prompts to copy, what each one gives you, and [how the values on a screen stay up to date](#how-values-reach-a-screen).
+
+Change the names in the prompts to those of your own screens and devices. The homes, people and events in the screenshots are made up.
+
+**Where you type matters:**
+
+| You type in | You get |
+| --- | --- |
+| Home Assistant's assistant, by voice or in Assist chat | A dashboard with live values: [the examples below](#ask-home-assistants-assistant) |
+| Claude, ChatGPT, Open WebUI or another app that is [connected over MCP](../README.md#mcp) | A page that stays as the app made it, [without live values](#ask-another-ai-app) |
+
+## Ask Home Assistant's assistant
+
+Type these in Assist chat, or say them to a voice satellite. They all need:
+
+- an assistant that uses an LLM, as in [Let your assistant use it](../README.md#4-let-your-assistant-use-it);
+- the entities [exposed](../README.md#4-let-your-assistant-use-it) to that assistant.
+
+An assistant can word things its own way, so your dashboard can differ a little from the screenshot. If it picks the wrong device, use the exact name from Home Assistant.
+
+### A dashboard for the morning
+
+> Make a dashboard called Morning on the kitchen tablet with the weather, my commute, the front door and the garage door. Add the note "Trash goes out today".
+
+![Dashboard called Morning at 7 AM, with the note "Trash goes out today" and four tiles: partly cloudy and 54°F, a commute of 24 minutes, front door locked and garage door closed](images/morning.png)
+
+**Needs:** a weather entity, and a sensor with your travel time, such as one from the [Waze Travel Time](https://www.home-assistant.io/integrations/waze_travel_time/) integration.
+
+The weather tile shows the current conditions. The note is fixed text, and stays until you change the dashboard.
+
+### The family calendar
+
+> Put the family calendar on the kitchen tablet, and call it Family calendar.
+
+![Agenda of a calendar called Family. Today: swimming lesson at 4:00 PM and dinner with Robin at 6:30 PM. Tomorrow: library books due, and dentist for Alex at 9:15 AM](images/family-calendar.png)
+
+**Needs:** a calendar in Home Assistant, and Portal 0.5.0 or later. With a limited Portal key, the key must be able to write to all stores.
+
+It lists what is coming up, for as many days as fit.
+
+### The doors and locks, by the front door
+
+> Show the locks of the front door and the back door, the garage door, the patio door, the hall window and the porch light on the hall tablet. Call it Doors.
+
+![Dashboard called Doors with six tiles. The back door is unlocked and its tile is orange. The front door is locked, and the garage door, patio door and hall window are closed, in green. The porch light is on](images/doors.png)
+
+**Needs:** locks, covers or door and window sensors.
+
+Tiles are green when closed or locked, and orange when open or unlocked. Don't rely on a screen for security: check the door itself.
+
+### A page that looks like your house
+
+> Design a page called House for the kitchen tablet. Draw our house in the evening, with a red roof and a window each for the living room, the kitchen and the bedroom. Light up a window when the light in that room is on. Make the front door green when it is locked and red when it is not, and write its state on it.
+
+![Drawing of a house at night with a red roof. The windows of the living room and the kitchen are lit, the bedroom window is dark, and the green front door says "Locked"](images/house.png)
+
+**Needs:** a lock and a light for each room. The assistant writes the page itself, so this takes longer and the result depends on its model. Every try looks different.
+
+Describe what should change, and when, as above. To adjust it, ask for the change: "Make the windows on House bigger."
+
+### A message over the screen
+
+> Put "Dinner is ready" on the kitchen tablet.
+
+![Banner that says "Dinner is ready" over the top of the family calendar](images/message.png)
+
+**Needs:** a screen that is on. If it doesn't respond, the assistant tells you so.
+
+The message goes away after 15 seconds, and what was there is still there. For another time, say so: "for two minutes".
+
+### Another dashboard at bedtime
+
+First make the dashboard:
+
+> Make a dashboard called Night on the bedroom tablet with the front door, the garage door and the living room light.
+
+Then let an automation show it. The assistant's Portal tools can't make automations, so add it yourself in **Settings** > **Automations & scenes**. In a new automation, open the three-dot menu > **Edit in YAML**, and paste:
+
+```yaml
+alias: Night dashboard at bedtime
+triggers:
+  - trigger: time
+    at: "21:30:00"
+actions:
+  - action: openwebui_portal.show_dashboard
+    data:
+      name: Night
+      device_id: <the bedroom tablet's device>
+```
+
+For the device, go back to the visual editor and pick the screen there.
+
+![Dashboard called Night after 9 PM, with three tiles: front door locked, garage door closed and living room light on](images/bedtime.png)
+
+**Needs:** a dashboard with this name. Make a second automation that shows Morning again when you get up.
+
+## Ask another AI app
+
+Type this one in Claude, ChatGPT, Open WebUI or another app, not in Home Assistant:
+
+> Make a packing list for a beach weekend, and put it on the kitchen tablet with Portal.
+
+![Page called Beach weekend with three lists: things to wear, for the beach and to bring](images/packing-list.png)
+
+**Needs:** the app [connected to Portal over MCP](../README.md#mcp).
+
+This suits things that don't change by themselves, such as a recipe, a plan or a list. **These pages don't get live values from Home Assistant.** If such an app writes that a door is locked, that is what it was when the page was made. For a door, ask Home Assistant's assistant.
+
+The page takes the place of a dashboard that was on the screen. To get the dashboard back, ask Home Assistant's assistant: "Show Morning on the kitchen tablet."
+
+## How values reach a screen
+
+The AI only makes the page. After that, the integration sends the values, and no AI is involved.
+
+```mermaid
+flowchart LR
+  subgraph ha [Home Assistant]
+    entities[Your entities]
+    integration[Portal integration]
+  end
+  portal[Portal]
+  subgraph screen [Screen]
+    page[The page]
+  end
+  entities -- "a value changes" --> integration
+  integration -- "the page, once" --> portal
+  integration -- "values, after about 1 second<br>and every 60 seconds" --> portal
+  integration -- "calendar events, in a store,<br>checked every 5 minutes" --> portal
+  portal --> page
+```
+
+1. **The page is sent once.** A dashboard is saved in Home Assistant with a list of its entities, and its page goes to Portal. It is only sent again when you show or change the dashboard, or when it has to be renewed, such as after an update of the integration that changes how pages are made.
+2. **The integration listens** for changes to the entities of the dashboards that are showing. It gathers changes for about a second.
+3. **It checks that its own page is still on the screen,** then sends the current values of that dashboard to Portal, which passes them to the page. If something else is on the screen, it sends nothing, and leaves that screen alone until you show a dashboard on it again.
+4. **The page fills them in.** Elements with `data-entity` get the new value, and pages with a script of their own get it through `ha.onUpdate`. The page is not made or loaded again.
+5. **All values are also sent every 60 seconds,** changed or not. A page that gets nothing for 200 seconds shows "Not live" with the time of the last update, within 10 seconds after that. The bar goes away with the next update.
+
+### Calendar events
+
+The state of a calendar in Home Assistant only has one event. So the integration reads the events itself and keeps them in a Portal store for that dashboard, which its page can read. It looks for changes about every five minutes, and also when the calendar's current or next event changes. An event that you add can therefore take some minutes to appear.
+
+### What a screen may show
+
+- **A dashboard that an assistant made** only shows entities that are exposed to that assistant. If you stop exposing one, it shows as unavailable from the next time values are sent, which is within about a minute. The events of a calendar go at the next check for changes.
+- **A dashboard that an automation made** with `make_dashboard` can show any entity.
+- **Attributes that can hold credentials** are left out, such as access tokens and links to camera pictures.

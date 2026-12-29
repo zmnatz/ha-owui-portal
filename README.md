@@ -17,6 +17,8 @@ A Home Assistant custom integration that puts live dashboards on [Portal](https:
 
 ![A dashboard with six live tiles](screenshot.png)
 
+**[See what you can do with it](docs/use-cases.md):** prompts to copy, with screenshots, and how values reach a screen.
+
 - **Each paired viewer is a device,** with a connection sensor, the dashboard it shows, a list to pick another from, a button to clear it and a notify entity for messages.
 - **Values stay live without AI.** Changes arrive within about two seconds. A page that stops getting updates says "Not live" after about three minutes.
 - **Calendars show their events,** as an agenda or in a design of your own. This needs Portal 0.5.0.
@@ -121,14 +123,12 @@ Portal's own Admin page and Trusted mode are not available there. A screen that 
 
 ## Ask for
 
+The [use cases](docs/use-cases.md) have prompts for making dashboards, designing pages and showing messages. Once you have a dashboard:
+
 | Say | What happens |
 | --- | --- |
-| "Make a dashboard called Morning with the weather and my commute on the kitchen tablet" | Saves it and shows it, with a tile for each entity |
-| "Put the family calendar on the kitchen tablet" | Shows what is coming up, by day |
 | "Add the garage to Morning" | Changes it on every screen that shows it |
 | "Show Morning in the hall" | Shows a saved dashboard, by screen or area |
-| "Design a page that looks like our house, with the lock and the lights" | The agent writes the page itself. Slower, so better typed than spoken |
-| "Put 'dinner is ready' on the kitchen tablet" | A message over the screen for 15 seconds |
 | "Clear the kitchen tablet" | Clears it, and keeps the dashboard |
 
 ## Pick what a screen shows
@@ -161,7 +161,7 @@ ha.onUpdate(states => {
 </script>
 ```
 
-They have `start`, `end`, `summary` and `location`, and run from this month to the end of the month after next. An all-day event has dates without a time, and ends on the day after its last. Home Assistant keeps them in a Portal store for each dashboard, which the screen can only read. It checks for changes every five minutes, and when the calendar's current or next event changes.
+They have `start`, `end`, `summary` and `location`, and run from this month to the end of the month after next. An all-day event has dates without a time, and ends on the day after its last. See [how they reach the screen](docs/use-cases.md#calendar-events).
 
 ## MCP
 
@@ -212,7 +212,7 @@ If the app can't sign in with OAuth, create a long-lived access token in your Ho
 
 - It offers everything the integration's own Portal key allows. Either way of signing in also gives access to Home Assistant itself, so only connect apps you trust.
 - An app that runs in the cloud can only connect if your Home Assistant is reachable from the internet.
-- Pages that another app puts on a screen don't get live values from Home Assistant. For those, ask [Home Assistant's assistant](#ask-for) for the dashboard.
+- Pages that another app puts on a screen don't get live values from Home Assistant. For those, ask [Home Assistant's assistant](docs/use-cases.md#ask-home-assistants-assistant) for the dashboard.
 - This is not an ingress address. Ingress only accepts a browser session from Home Assistant's own pages, which MCP apps don't have.
 
 ## Limits
@@ -227,6 +227,8 @@ If the app can't sign in with OAuth, create a long-lived access token in your Ho
 ## Test
 
 `./test.sh` runs the tests against a real Portal server, which it starts with `uvx`. Set `PORTAL_COMMAND='uvx oportal@0.4.3'` to use another version. The test harness trails Home Assistant by a release or two.
+
+`tests/screenshots.py` takes the screenshots of the use cases again. The top of the file says how.
 
 ## Contribute and release
 
