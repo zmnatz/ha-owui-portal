@@ -167,10 +167,11 @@ class DashboardManager:
     def showing(self, viewer: str) -> Dashboard | None:
         """Return the dashboard on a viewer."""
         active = self.active.get(viewer)
-        return self._get(active["dashboard"]) if active else None
+        return self.get(active["dashboard"]) if active else None
 
     @callback
-    def _get(self, key: str) -> Dashboard | None:
+    def get(self, key: str) -> Dashboard | None:
+        """Return a saved dashboard, or a draft once something is made."""
         return self.dashboards.get(key) or self.drafts.get(key)
 
     @callback
@@ -307,7 +308,7 @@ class DashboardManager:
             key = self.key(name)
             if self._stopped:
                 raise PortalError("Portal is not connected")
-            if self._get(key) is None:
+            if self.get(key) is None:
                 raise PortalNotFoundError(f"No dashboard named {name}")
             if key not in self.cards.viewers:
                 await self._async_make_card(key)
@@ -390,7 +391,7 @@ class DashboardManager:
 
     @callback
     def _require(self, key: str) -> Dashboard:
-        if (dashboard := self._get(key)) is None:
+        if (dashboard := self.get(key)) is None:
             raise PortalNotFoundError("This dashboard is no longer saved")
         return dashboard
 

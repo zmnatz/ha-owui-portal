@@ -188,7 +188,7 @@ class PortalDescribe extends HTMLElement {
   #answer = '';
   // What it waits for: "ask" or "save".
   #busy;
-  // Saving can need a yes first: the name that exists.
+  // Why saving needs a yes first.
   #exists;
   #problem;
   #leaving;
@@ -278,7 +278,10 @@ class PortalDescribe extends HTMLElement {
     this.#problem = this.#exists = undefined;
     this.#render();
     try {
-      if (!this.#draft) await this.#open();
+      if (!this.#draft) {
+        await this.#open();
+        this.#render();
+      }
       const { name, answer } = await this.#ws('ask', { agent_id: assistant, text, ...cardSize(this.#config) });
       // The name can have been changed here already.
       this.#made ??= name;
@@ -287,12 +290,7 @@ class PortalDescribe extends HTMLElement {
       this.#data = { ...this.#data, text: '' };
       if (!this.#preview) this.#showPreview();
     } catch (error) {
-      if (error.code === 'not_found') {
-        this.#end();
-        this.#forget(`${error.message} Create it again.`);
-      } else if (error.code !== 'cancelled') {
-        this.#problem ??= error.message ?? 'The connection to Home Assistant was lost. Try again.';
-      }
+      if (error.code !== 'cancelled') this.#fail(error);
     }
     this.#busy = undefined;
     this.#render();
@@ -321,10 +319,17 @@ class PortalDescribe extends HTMLElement {
       this.dispatchEvent(new CustomEvent('portal-made', { detail: dashboard }));
     } catch (error) {
       if (error.code === 'exists') this.#exists = error.message;
-      else this.#problem = error.message ?? 'The connection to Home Assistant was lost. Try again.';
+      else this.#fail(error);
     }
     this.#busy = undefined;
     this.#render();
+  }
+
+  #fail({ code, message }) {
+    if (code === 'not_found') {
+      this.#end();
+      this.#forget(`${message} Create it again.`);
+    } else this.#problem ??= message ?? 'The connection to Home Assistant was lost. Try again.';
   }
 
   #end() {
@@ -377,11 +382,11 @@ class PortalDescribe extends HTMLElement {
     };
 
     const parts = [this.#form];
-    if (!this.#assistants.length) parts.push(alert('info', 'Home Assistant has no assistant that uses AI yet.'));
+    if (!this.#assistants.length && !this.#problem) parts.push(alert('info', 'Home Assistant has no assistant that uses AI yet.'));
     else if (chosen?.problem) parts.push(alert('error', chosen.problem));
     else if (chosen) {
       parts.push(note(`Your text, and the names and states of the entities exposed to Assist, go to ${chosen.name}`
-        + `${chosen.cloud ? ', which is a cloud service' : ''}. Only this step uses AI, not showing the dashboard.`));
+        + `${chosen.cloud ? ', which is a cloud service' : chosen.cloud === null ? ', which may be a cloud service' : ''}. Only this step uses AI, not showing the dashboard.`));
       if (!chosen.limited) {
         parts.push(alert('warning', `${chosen.name} is not part of Home Assistant, which cannot make sure that it only `
           + 'makes dashboards. It could also do other things that your text asks for, such as unlock a door.'));
@@ -393,7 +398,7 @@ class PortalDescribe extends HTMLElement {
     parts.push(row(
       button(made ? 'Change it' : 'Create', () => this.#ask(), !ready, made ? 'plain' : 'accent'),
       ...(working ? [
-        button('Cancel', () => this.#ws('cancel').catch(() => {}), false),
+        button('Cancel', () => this.#ws('cancel').catch(() => {}), !this.#draft),
         make('ha-spinner', { size: 'small' }),
         note('Working on it. This can take a minute or more.'),
       ] : []),

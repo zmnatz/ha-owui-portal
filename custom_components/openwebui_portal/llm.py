@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -19,7 +21,6 @@ from homeassistant.helpers.llm import (
     ToolResult,
 )
 from homeassistant.util import slugify
-from homeassistant.util.hass_dict import HassKey
 
 from . import pages
 from .api import Viewer
@@ -339,11 +340,13 @@ class Turn:
     width: int
     height: int
     made: str | None = None
+    saving: asyncio.Task[None] | None = None
     over: bool = False
 
 
-# By the ID of the request's context, which every agent hands on to its tools.
-TURNS: HassKey[dict[str, Turn]] = HassKey(f"{DOMAIN}_turns")
+# Set while an agent works for the editor. Not every agent hands on the request's
+# context to its tools, and the normal tools would change saved dashboards and screens.
+TURN: ContextVar[Turn | None] = ContextVar(f"{DOMAIN}_turn", default=None)
 
 
 class DraftTool(PortalTool):
@@ -369,12 +372,17 @@ class DraftTool(PortalTool):
     ) -> dict[str, Any]:
         if self.turn.over:
             raise HomeAssistantError("The user no longer waits for this")
-        await self.manager.async_save_draft(self.turn.draft, dashboard)
-        self.turn.made = dashboard.name
+        self.turn.saving = hass.async_create_task(self._async_save(dashboard))
+        # Stopping halfway could leave something in Portal that nobody knows about.
+        await asyncio.shield(self.turn.saving)
         return {
             "dashboard": dashboard.name,
             "note": "Made. The user sees a preview, and decides whether to use it.",
         }
+
+    async def _async_save(self, dashboard: Dashboard) -> None:
+        await self.manager.async_save_draft(self.turn.draft, dashboard)
+        self.turn.made = dashboard.name
 
 
 class DraftDashboardTool(DraftTool, MakeDashboardTool):
@@ -430,8 +438,7 @@ def async_get_tools(hass: HomeAssistant, llm_context: LLMContext, api_id: str) -
     if not entries:
         return None
     data = entries[0].runtime_data
-    turns = hass.data.get(TURNS, {})
-    if llm_context.context and (turn := turns.get(llm_context.context.id)):
+    if turn := TURN.get():
         return _draft_tools(data, turn)
     coordinator = data.coordinator
     if not coordinator.data:

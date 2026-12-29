@@ -6,6 +6,7 @@ import pytest
 from homeassistant.components import conversation
 from homeassistant.components.conversation.const import DATA_COMPONENT
 from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
+from homeassistant.core import Context
 from homeassistant.helpers import intent, llm
 from homeassistant.setup import async_setup_component
 
@@ -215,13 +216,17 @@ async def test_it_only_gets_tools_for_dashboards(hass, agent, editor):
     assert "intent__HassTurnOn" in names and f"{DOMAIN}__list_screens" in names
 
 
-async def test_an_agent_that_gets_its_own_tools(hass, portal, agent, editor):
+@pytest.mark.parametrize("context", ["same", "none", "new"])
+async def test_an_agent_that_gets_its_own_tools(hass, portal, agent, editor, context):
     """It may do anything with the home, but our tools still only change the draft."""
     kitchen = await portal.connect("Kitchen")
     await manager(hass).coordinator.async_refresh()
 
     async def handle(user_input, chat_log):
-        api = await llm.async_get_api(hass, "assist", user_input.as_llm_context("fake"))
+        llm_context = user_input.as_llm_context("fake")
+        if context != "same":
+            llm_context.context = Context() if context == "new" else None
+        api = await llm.async_get_api(hass, "assist", llm_context)
         assert not [tool for tool in api.tools if "screen" in tool.name]
         html = '<b data-entity="Front Lock"></b>'
         args = {"name": "Mine", "entities": ["Front Lock"], "html": html}
@@ -321,6 +326,32 @@ async def test_cancel(hass, agent, editor):
     # It can go on after that.
     agent.script = makes()
     assert "result" in await editor.ask("The front lock")
+
+
+async def test_what_was_made_is_shown_whatever_happens_next(hass, agent, editor):
+    made = asyncio.Event()
+
+    async def fails(call):
+        await makes()(call)
+        raise ValueError("While it says what it did")
+
+    agent.script = fails
+    assert (await editor.ask("The front lock"))["result"] == {"name": "Doors", "answer": ""}
+
+    async def talks(call):
+        await makes(note="New")(call)
+        made.set()
+        await asyncio.sleep(60)
+
+    agent.script = talks
+    await editor.send(
+        "draft/ask", draft=editor.draft, agent_id=AGENT, text="Slow", width=480, height=376
+    )
+    async with asyncio.timeout(5):
+        await made.wait()
+    await editor.send("draft/cancel", draft=editor.draft)
+    answers = [await editor.receive(), await editor.receive()]
+    assert {"name": "Doors", "answer": ""} in [answer["result"] for answer in answers]
 
 
 async def test_a_late_tool_call_brings_nothing_back(hass, agent, editor):

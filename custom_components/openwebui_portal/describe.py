@@ -25,7 +25,7 @@ from homeassistant.util.hass_dict import HassKey
 from .api import PortalError
 from .const import DOMAIN, LOGGER
 from .dashboards import DashboardExistsError, DashboardManager
-from .llm import TURNS, Turn
+from .llm import TURN, Turn
 
 # These need packages that Home Assistant only installs along with conversation.
 if TYPE_CHECKING:
@@ -76,7 +76,11 @@ class _DashboardsOnly(llm.API):
 
 @callback
 def _limit_tools(chat_log: ChatLog) -> None:
-    """Have an agent that takes its tools from this log only get those for dashboards."""
+    """Have an agent that takes its tools from this log only get those for dashboards.
+
+    A conversation has no parameter for its tools. But every agent in Home Assistant
+    asks the log for them, and this log is ours.
+    """
     provide = chat_log.async_provide_llm_data
 
     async def limited(
@@ -121,6 +125,7 @@ def _describe_agent(hass: HomeAssistant, agent: ConversationEntity) -> dict[str,
         integration = async_get_loaded_integration(hass, platform)
     except IntegrationNotLoaded:
         integration = None
+    iot_class = integration.iot_class if integration else None
     problem = None
     # Wyoming agents say that they can control the home, but get no tools for it.
     if agent.entity_id == HOME_ASSISTANT_AGENT or platform == "wyoming":
@@ -138,7 +143,8 @@ def _describe_agent(hass: HomeAssistant, agent: ConversationEntity) -> dict[str,
         "id": agent.entity_id,
         "name": name,
         "problem": problem,
-        "cloud": bool(integration and (integration.iot_class or "").startswith("cloud")),
+        # Nothing when it is not known.
+        "cloud": iot_class.startswith("cloud") if iot_class else None,
         # Home Assistant's own integrations take their tools from the chat log.
         "limited": bool(integration and integration.is_built_in),
     }
@@ -224,8 +230,8 @@ async def _async_converse(
     """Have an agent work on a draft. Return its answer."""
     from homeassistant.components import conversation
 
-    turns = hass.data.setdefault(TURNS, {})
-    turns[context.id] = turn
+    # This is a task of its own, so nothing else sees it.
+    TURN.set(turn)
     try:
         with (
             async_get_chat_session(hass, draft.conversation_id) as session,
@@ -240,7 +246,6 @@ async def _async_converse(
         return result.response
     finally:
         turn.over = True
-        del turns[context.id]
 
 
 @websocket_api.websocket_command(
@@ -281,6 +286,12 @@ async def _ws_ask(
         f"{DOMAIN} describe",
     )
     await asyncio.wait([draft.work])
+    if turn.saving:
+        await asyncio.wait([turn.saving])
+    if turn.made and (draft.work.cancelled() or draft.work.exception()):
+        # It was only still talking about it.
+        connection.send_result(msg["id"], {"name": turn.made, "answer": ""})
+        return None
     if draft.work.cancelled():
         return fail("cancelled", "Cancelled")
     if err := draft.work.exception():
@@ -305,7 +316,7 @@ async def _ws_ask(
 def _ws_cancel(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Stop the assistant. The draft stays as it was."""
+    """Stop the assistant. What it already made stays in the draft."""
     if draft := _find_draft(hass, connection, msg):
         draft.cancel()
         connection.send_result(msg["id"])

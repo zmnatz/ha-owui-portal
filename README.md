@@ -196,7 +196,7 @@ Then:
 The assistant must use AI and have **Assist** selected under **Control Home Assistant** in its settings, as in [step 4](#4-let-your-assistant-use-it). The editor says what to change if it can't do this.
 
 - **AI is only used while you describe.** Opening the dashboard later costs nothing.
-- **Your text and the names and states of the entities exposed to Assist go to the assistant.** The editor says when that is a cloud service.
+- **Your text and the names and states of the entities exposed to Assist go to the assistant.** The editor says when that is, or may be, a cloud service.
 - **It can only read from your home and make this dashboard.** Home Assistant can't make sure of that for assistants from custom integrations. With those the editor warns you, because your text could also make them do something else, such as unlock a door.
 
 ## Automations

@@ -210,7 +210,7 @@ async def _async_status(hass: HomeAssistant, name: str, is_admin: bool) -> dict[
         return {"status": "not_connected"}
     manager = entries[0].runtime_data.manager
     key = manager.key(name)
-    if key not in manager.dashboards and not manager.drafts.get(key):
+    if manager.get(key) is None:
         return {"status": "not_found"}
     if not manager.client.is_admin:
         return {"status": "limited_key"}
