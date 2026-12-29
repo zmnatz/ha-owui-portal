@@ -24,9 +24,9 @@ from homeassistant.util import slugify
 
 from . import pages
 from .api import Viewer
-from .const import DOMAIN, MESSAGE_SECONDS
+from .const import DOMAIN, ENTITIES_LIMIT, MESSAGE_SECONDS
 from .dashboards import Dashboard
-from .screens import area_name, find_entities, find_viewer, viewer_place
+from .screens import area_name, exposed_entities, find_entities, find_viewer, viewer_place
 
 if TYPE_CHECKING:
     from . import PortalConfigEntry, PortalData
@@ -69,6 +69,10 @@ _LIVE_VALUES = (
     "A to-do list (todo) has items: [{uid, summary, status, due}], with status "
     "needs_action or completed, and can_tick. ha.tick(NAME, uid, true or false) ticks an item "
     "off or back on, if can_tick. That is all a page can change: no adding, renaming or deleting."
+)
+_LIVE = (
+    "Use this instead of set_portal for anything from Home Assistant: its values stay live "
+    "without you. set_portal shows them once and they go out of date. "
 )
 _CHANGES = ToolAnnotations(destructive=True, idempotent=True, open_world=False)
 
@@ -277,6 +281,35 @@ class ShowDashboardTool(PortalTool):
         return await self._async_shown(dashboard, viewer)
 
 
+class ListEntitiesTool(PortalTool):
+    """List entities, for apps that do not know the home."""
+
+    name = f"{DOMAIN}__list_entities"
+    title = "List Home Assistant entities"
+    description = (
+        "Lists the entities in Home Assistant that a dashboard can show, with their state now. "
+        "Use it to find what to put in entities. Never write these states into a page."
+    )
+    parameters = probatio.Schema(
+        {
+            probatio.Optional("search", description="Part of a name, ID or area"): cv.string,
+            probatio.Optional("domain", description="Such as light, sensor or weather"): cv.string,
+        }
+    )
+    annotations = ListScreensTool.annotations
+
+    async def _async_run(
+        self, hass: HomeAssistant, args: dict[str, Any], context: LLMContext
+    ) -> dict[str, Any]:
+        entities = exposed_entities(hass, context.assistant, args.get("search"), args.get("domain"))
+        result: dict[str, Any] = {"entities": entities[:ENTITIES_LIMIT]}
+        if len(entities) > ENTITIES_LIMIT:
+            result["note"] = f"These are {ENTITIES_LIMIT} of {len(entities)}. Search for the rest."
+        elif not entities:
+            result["note"] = "Nothing found. The user chooses what is exposed to Assist."
+        return result
+
+
 class ClearScreenTool(PortalTool):
     """Clear a screen."""
 
@@ -393,6 +426,20 @@ class DraftTool(PortalTool):
         self.turn.made = dashboard.name
 
 
+class LiveDashboardTool(MakeDashboardTool):
+    """Make a dashboard from another AI app."""
+
+    title = "Make live Home Assistant dashboard"
+    description = _LIVE + MakeDashboardTool.description
+
+
+class LivePageTool(MakePageTool):
+    """Make a dashboard from HTML from another AI app."""
+
+    title = "Make live Home Assistant page"
+    description = _LIVE + MakePageTool.description
+
+
 class DraftDashboardTool(DraftTool, MakeDashboardTool):
     """Make a dashboard for a card in the built-in layout."""
 
@@ -435,6 +482,20 @@ def _draft_tools(data: PortalData, turn: Turn) -> LLMTools:
         )
     tools = (DraftDashboardTool, DraftPageTool, GetDraftTool)
     return LLMTools(tools=[tool(data, turn) for tool in tools], prompt=prompt)
+
+
+@callback
+def async_get_mcp_tools(data: PortalData) -> dict[str, PortalTool]:
+    """Return the tools that Portal's own MCP server lacks, by name."""
+    tools = (
+        ListEntitiesTool,
+        ListScreensTool,
+        LiveDashboardTool,
+        LivePageTool,
+        GetDashboardTool,
+        ShowDashboardTool,
+    )
+    return {tool.name: tool(data) for tool in tools}
 
 
 @callback

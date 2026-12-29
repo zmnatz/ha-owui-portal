@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.2.3.8
+## 0.2.3.9
 
-Test build of develop at 9d42e2e. Not released yet:
+Test build of develop at 0d2dac5. Not released yet:
 
+- feat: live dashboards over MCP, announcements, a frozen sensor, and fixes (#41)
 - feat: show to-do lists on a screen and tick them off from it (#36)
 - feat: show voice timers on the screen in the same room (#40)
 - feat: show the weather forecast on tiles and give it to custom pages (#35)

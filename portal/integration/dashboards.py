@@ -16,26 +16,28 @@ from typing import Any, NotRequired, TypedDict
 from homeassistant.components.homeassistant.exposed_entities import async_should_expose
 from homeassistant.core import Event, HomeAssistant, State, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import instance_id
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.event import (
     EventStateChangedData,
     async_track_state_change_event,
     async_track_time_interval,
 )
+from homeassistant.helpers.json import json_dumps
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.template.states import TemplateState
 from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
+from homeassistant.util.json import json_loads
 
 from . import pages
 from .api import PortalError, PortalForbiddenError, PortalNotFoundError, SavedPage
-from .calendars import CalendarStores, calendars
+from .calendars import DashboardStores, calendars
 from .cards import CardViewers
 from .const import (
     DOMAIN,
     HEARTBEAT,
     ITEMS_IN_VALUES,
-    ITEMS_LIMIT,
     LOGGER,
     PUSH_COOLDOWN,
     STATE_LIMIT,
@@ -93,7 +95,15 @@ def _digest(content: str) -> str:
 
 def _size(values: dict[str, Any]) -> int:
     """Return how much values count for in Portal, which gets them as text in JSON."""
-    return len(json.dumps(json.dumps(values)))
+    return len(json.dumps(json_dumps(values)))
+
+
+def _plain(value: Any) -> Any:
+    """Return an attribute as JSON has it. Integrations also use sets, dates and more."""
+    try:
+        return json_loads(json_dumps(value))
+    except (TypeError, ValueError):
+        return str(value)
 
 
 def describe_state(hass: HomeAssistant, state: State) -> dict[str, Any]:
@@ -105,7 +115,7 @@ def describe_state(hass: HomeAssistant, state: State) -> dict[str, Any]:
         "unit": state.attributes.get("unit_of_measurement"),
         "last_changed": state.last_changed.isoformat(),
         "attributes": {
-            key: value
+            key: _plain(value)
             for key, value in state.as_dict()["attributes"].items()
             if not any(secret in key for secret in _SECRET)
         },
@@ -135,7 +145,7 @@ class DashboardManager:
         self._dirty: set[str] = set()
         self._stopped = False
         self.cards = cards
-        self.calendars = CalendarStores(hass, self.client)
+        self.stores = DashboardStores(hass, self.client)
         self.ticks = TickStores(hass, self.client, self._may_tick)
         self.forecasts = Forecasts(hass)
         self._stop_states: Callable[[], None] | None = None
@@ -160,8 +170,9 @@ class DashboardManager:
                 for viewer, item in data["active"].items()
                 if item["dashboard"] in self.dashboards
             }
-            self.calendars.ids = data.get("stores", {})
+            self.stores.ids = data.get("stores", {})
             self.ticks.ids = data.get("ticks", {})
+        self.stores.owner = self.ticks.owner = await instance_id.async_get(self.hass)
         self._sync_devices()
         await self._async_drop_old_drafts()
         for key, viewer in self.cards.viewers.items():
@@ -227,7 +238,7 @@ class DashboardManager:
         self, key: str, dashboard: Dashboard, viewers: Iterable[str] = ()
     ) -> None:
         """Show a dashboard that changed on viewers, and on those already showing it."""
-        self.calendars.expire(key)
+        self.stores.expire(key)
         try:
             for viewer in viewers:
                 await self._async_publish(viewer, key)
@@ -241,7 +252,7 @@ class DashboardManager:
                     LOGGER.warning("Could not update a viewer: %s", err)
         finally:
             if not calendars(dashboard.entities) and not todo_lists(dashboard.entities):
-                await self.calendars.async_drop(key)
+                await self.stores.async_drop(key)
             if not todo_lists(dashboard.entities):
                 await self.ticks.async_drop(key)
             await self._async_changed()
@@ -298,11 +309,11 @@ class DashboardManager:
     async def _async_drop_draft(self, key: str) -> None:
         self.drafts.pop(key, None)
         await self._async_drop_card(key)
-        await self.calendars.async_drop(key)
+        await self.stores.async_drop(key)
         await self.ticks.async_drop(key)
 
     async def _async_drop_old_drafts(self) -> None:
-        for key in {*self.cards.viewers, *self.calendars.ids}:
+        for key in {*self.cards.viewers, *self.stores.ids}:
             if key.startswith(_DRAFT):
                 await self._async_drop_draft(key)
 
@@ -320,7 +331,7 @@ class DashboardManager:
                     await self.client.async_show(viewer, None)
                 self.active.pop(viewer, None)
             del self.dashboards[key]
-            await self.calendars.async_drop(key)
+            await self.stores.async_drop(key)
             await self.ticks.async_drop(key)
             await self._async_changed()
         return True
@@ -465,11 +476,11 @@ class DashboardManager:
         }
         lists = await self._async_lists(dashboard)
         try:
-            store = await self.calendars.async_sync(key, name, entities, lists)
+            store = await self.stores.async_sync(key, name, entities, lists)
         except PortalError as err:
             # The rest of the dashboard works without. The next heartbeat tries again.
             LOGGER.debug("Could not send the events and lists of %s: %s", dashboard.name, err)
-            store = self.calendars.ids.get(key)
+            store = self.stores.ids.get(key)
         # Cards cannot be tapped, so whoever opens one gets nothing to write to.
         if store is None or self.cards.owns(viewer):
             return store, None
@@ -494,7 +505,7 @@ class DashboardManager:
                 {
                     "id": ref,
                     "tick": items is not None and can_tick(self.hass, entity_id),
-                    "items": (items or [])[:ITEMS_LIMIT],
+                    "items": self.ticks.async_shorten(entity_id, items or []),
                 }
             )
         return result
@@ -568,7 +579,7 @@ class DashboardManager:
             {
                 "dashboards": {key: asdict(item) for key, item in self.dashboards.items()},
                 "active": self.active,
-                "stores": self.calendars.ids,
+                "stores": self.stores.ids,
                 "ticks": self.ticks.ids,
             }
         )
@@ -596,7 +607,7 @@ class DashboardManager:
             else:
                 states[name] = None
         # Without a store, lists go with the values and nothing can be ticked.
-        if key not in self.calendars.ids or self.active[viewer].get("detached"):
+        if key not in self.stores.ids or self.active[viewer].get("detached"):
             for item in await self._async_lists(dashboard):
                 if states[item["id"]]:
                     states[item["id"]]["items"] = item["items"][:ITEMS_IN_VALUES]
@@ -654,7 +665,7 @@ class DashboardManager:
         viewers = self._showing_entity(entity_id)
         if entity_id.startswith("calendar."):
             for viewer in viewers:
-                self.calendars.expire(self.active[viewer]["dashboard"])
+                self.stores.expire(self.active[viewer]["dashboard"])
         self._mark(viewers)
 
     @callback

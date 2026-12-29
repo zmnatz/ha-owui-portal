@@ -16,6 +16,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .api import PortalClient
 from .cards import CardViewers, async_remove_all
+from .checks import ScreenChecks
 from .const import DOMAIN
 from .coordinator import PortalCoordinator, dashboard_of, viewer_of
 from .dashboards import DashboardManager
@@ -29,6 +30,7 @@ from .timers import ScreenTimers
 PLATFORMS = [
     Platform.BINARY_SENSOR,
     Platform.BUTTON,
+    Platform.MEDIA_PLAYER,
     Platform.NOTIFY,
     Platform.SELECT,
     Platform.SENSOR,
@@ -43,6 +45,7 @@ class PortalData:
     coordinator: PortalCoordinator
     manager: DashboardManager
     timers: ScreenTimers
+    checks: ScreenChecks
 
 
 type PortalConfigEntry = ConfigEntry[PortalData]
@@ -80,9 +83,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: PortalConfigEntry) -> bo
     await manager.async_start()
     entry.async_on_unload(manager.async_stop)
     timers = ScreenTimers(hass, entry, coordinator)
-    entry.runtime_data = PortalData(coordinator, manager, timers)
+    checks = ScreenChecks(hass, coordinator)
+    entry.runtime_data = PortalData(coordinator, manager, timers, checks)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     timers.async_start()
+    entry.async_on_unload(checks.async_start())
     entry.async_on_unload(coordinator.async_add_listener(lambda: async_update_cards(hass)))
     entry.async_on_unload(entry.async_on_state_change(lambda: async_update_cards(hass)))
     return True

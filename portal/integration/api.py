@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-import json as jsonlib
 from dataclasses import dataclass
 from http.cookies import SimpleCookie
 from typing import Any
 
 import aiohttp
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.json import json_dumps
 from yarl import URL
 
-from .const import RESPONSE_SECONDS, STORE_WAIT
+from .const import RESPONSE_SECONDS, SOUND_SECONDS, STORE_WAIT
 
 TIMEOUT = aiohttp.ClientTimeout(total=15)
 STATE_KEY = "home_assistant"
@@ -146,6 +146,7 @@ class PortalClient:
         json: dict[str, Any] | None = None,
         cookies: SimpleCookie | None = None,
         headers: dict[str, str] | None = None,
+        timeout: aiohttp.ClientTimeout | None = None,
     ) -> Any:
         try:
             async with self._session.request(
@@ -154,7 +155,7 @@ class PortalClient:
                 headers=self._headers,
                 params=params,
                 json=json,
-                timeout=TIMEOUT,
+                timeout=timeout or TIMEOUT,
                 allow_redirects=False,
             ) as response:
                 if response.status in (200, 201):
@@ -319,7 +320,7 @@ class PortalClient:
         if self._has_state:
             # As text, so that Portal replaces it whole. Merging would keep
             # attributes that an entity no longer has.
-            path, data = "/portal/state", {STATE_KEY: jsonlib.dumps(data)}
+            path, data = "/portal/state", {STATE_KEY: json_dumps(data)}
         await self._request("POST", path, params={"viewer": viewer}, json=data)
 
     async def async_overlay(
@@ -344,6 +345,23 @@ class PortalClient:
         if overlay:  # Portal lists one without a name as "".
             body["overlay_id"] = overlay
         await self._request("POST", "/portal", json=body)
+
+    async def async_play(self, viewer: str, content: str) -> Any:
+        """Run an invisible page that plays a sound, and return its answer once it is over."""
+        answer = await self._request(
+            "POST",
+            "/portal",
+            json={
+                "viewer": viewer,
+                "content": content,
+                "overlay": True,
+                "overlay_id": "home_assistant_sound",
+                "wait": True,
+                "timeout": SOUND_SECONDS,
+            },
+            timeout=aiohttp.ClientTimeout(total=SOUND_SECONDS + 10),
+        )
+        return answer["result"]
 
     async def async_responds(self, viewer: str) -> bool:
         """Check that a viewer draws what Portal sends.
