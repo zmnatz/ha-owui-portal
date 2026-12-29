@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.2.3.5
+## 0.2.3.6
 
-Test build of develop at 8cd29dc. Not released yet:
+Test build of develop at 6daa3ad. Not released yet:
 
+- feat: show the weather forecast on tiles and give it to custom pages (#35)
 - docs: Open Web UI opens Admin (#39)
 - feat: delete Portals as devices, and edit them in the card's editor (#37)
 - docs: a button to add the develop app (#33)

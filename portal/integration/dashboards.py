@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import secrets
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field, replace
@@ -29,8 +30,9 @@ from . import pages
 from .api import PortalError, PortalForbiddenError, PortalNotFoundError, SavedPage
 from .calendars import CalendarStores, calendars
 from .cards import CardViewers
-from .const import DOMAIN, HEARTBEAT, LOGGER, PUSH_COOLDOWN
+from .const import DOMAIN, HEARTBEAT, LOGGER, PUSH_COOLDOWN, STATE_LIMIT
 from .coordinator import PortalCoordinator
+from .forecasts import Forecasts, weather
 
 # Attributes that hold credentials, or links that contain them.
 _SECRET = ("token", "password", "secret", "entity_picture", "stream_source")
@@ -76,6 +78,11 @@ def _digest(content: str) -> str:
     return sha256(content.encode()).hexdigest()
 
 
+def _size(values: dict[str, Any]) -> int:
+    """Return how much values count for in Portal, which gets them as text in JSON."""
+    return len(json.dumps(json.dumps(values)))
+
+
 def describe_state(hass: HomeAssistant, state: State) -> dict[str, Any]:
     """Return what a page gets to know about an entity."""
     result: dict[str, Any] = {
@@ -116,6 +123,7 @@ class DashboardManager:
         self._stopped = False
         self.cards = cards
         self.calendars = CalendarStores(hass, self.client)
+        self.forecasts = Forecasts(hass)
         self._stop_states: Callable[[], None] | None = None
         self._stop_heartbeat: Callable[[], None] | None = None
         self._debouncer = Debouncer(
@@ -414,7 +422,7 @@ class DashboardManager:
             # A Portal without approval of screens does not let them use stores.
             await self.client.async_show(viewer, content)
         self.active[viewer] = {"dashboard": key, "digest": _digest(content), "store": store}
-        await self.client.async_set_data(viewer, self._values(dashboard))
+        await self.client.async_set_data(viewer, await self._async_values(dashboard))
 
     async def _async_events(self, key: str) -> str | None:
         """Update the calendar events of a dashboard. Return the store with them."""
@@ -496,16 +504,28 @@ class DashboardManager:
             self.hass, dashboard.assistant, entity_id
         )
 
-    @callback
-    def _values(self, dashboard: Dashboard) -> dict[str, Any]:
+    async def _async_values(self, dashboard: Dashboard) -> dict[str, Any]:
+        await self.forecasts.async_refresh(
+            entity_id
+            for entity_id in weather(dashboard.entities.values())
+            if self._may_show(dashboard, entity_id)
+        )
         states: dict[str, Any] = {}
         for name, entity_id in dashboard.entities.items():
             state = self.hass.states.get(entity_id)
             if state and self._may_show(dashboard, entity_id):
                 states[name] = describe_state(self.hass, state)
+                if forecast := self.forecasts.get(entity_id):
+                    states[name]["forecast"] = forecast
             else:
                 states[name] = None
-        return {"updated": dt_util.utcnow().isoformat(), "states": states}
+        values = {"updated": dt_util.utcnow().isoformat(), "states": states}
+        forecasts = [item["forecast"] for item in states.values() if item and "forecast" in item]
+        for kind in ("hourly", "daily") if forecasts else ():
+            if _size(values) > STATE_LIMIT:
+                for forecast in forecasts:
+                    forecast.pop(kind, None)
+        return values
 
     @callback
     def _track(self) -> None:
@@ -589,7 +609,9 @@ class DashboardManager:
                         await self._async_publish(viewer, active["dashboard"])
                         renewed = True
                     else:
-                        await self.client.async_set_data(viewer, self._values(dashboard))
+                        await self.client.async_set_data(
+                            viewer, await self._async_values(dashboard)
+                        )
                 except PortalNotFoundError:
                     # Unpaired, or taken away from this key.
                     if is_card and self.client.is_admin:
