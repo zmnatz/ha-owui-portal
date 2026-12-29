@@ -211,19 +211,21 @@ These apps connect from the internet, not from your home network. You need:
 
 **This gives the app access to Home Assistant itself,** not only to Portal: it signs in as you. Only connect apps you trust.
 
-To get the server URL, go to **Settings** > **Devices & services** > **Open WebUI Portal** in Home Assistant and select **Configure** (the gear). It shows the URL to copy and an **Add to Claude** link. If there is no suitable address, it says what is missing.
+To get the server URL, go to **Settings** > **Devices & services** > **Open WebUI Portal** in Home Assistant and select **Configure** (the gear). It shows the URL to copy and an **Add to Claude** link. If your external address doesn't suit an app, it says why.
 
 By hand, the server URL is your external Home Assistant address followed by `/api/openwebui_portal/mcp`, such as `https://home.example.com/api/openwebui_portal/mcp`.
 
 ### Add it to Claude
 
-The Free plan allows one custom connector. On Team and Enterprise, an owner adds it for the organization first, in **Organization settings** > **Connectors**. Each member then connects it with their own login.
+The Free plan allows one custom connector. On Team and Enterprise, an owner must add it for the organization, so step 1 is different.
 
 1. In Home Assistant, open **Configure** as above and select **Add to Claude**. Claude opens with the name and URL filled in.
 
+   **On Team and Enterprise,** an owner copies the server URL and adds it in [Organization settings > Connectors](https://claude.ai/admin-settings/connectors) instead. Members then start at step 3, from [their connectors](https://claude.ai/customize/connectors/yours).
+
    By hand, go to [Claude's connectors](https://claude.ai/customize/connectors), select **Add** > **Add custom connector**, and enter the server URL.
 2. Check that the URL is yours, and select **Continue** if it is shown. Keep the sign-in settings that Claude detects. If it asks for an OAuth client, choose Claude's own (CIMD), not automatic registration.
-3. Select **Add**, then **Connect**, and sign in to Home Assistant.
+3. Select **Add** if you are adding it, then **Connect**, and sign in to Home Assistant.
 4. In a chat, select **+** > **Connectors** and turn on **Portal**.
 
 **Check it:** ask "Which screens does Portal have?" Claude should use a Portal tool and name your screens.
@@ -252,7 +254,7 @@ See also [ChatGPT's documentation](https://developers.openai.com/api/docs/guides
 
 ### Add it to Gemini
 
-**This may not work.** Google's documentation [says that it needs dynamic client registration](https://developers.google.com/connected-apps/mcp/oauth), which Home Assistant doesn't have, and elsewhere that client ID metadata documents, which it does have, are enough.
+**This may not work.** Google's documentation [says that it needs dynamic client registration](https://developers.google.com/connected-apps/mcp/oauth), which Home Assistant doesn't have, even for servers with client ID metadata documents, which it does have. [Another page](https://developers.google.com/connected-apps/gpc/perform-the-steps) says that Google checks for those documents first.
 
 You must be 18 or over and in the US, use Gemini in English with a personal Google Account, and have **History** on. You add the app on the web. After that it is in the mobile app too.
 
@@ -262,7 +264,7 @@ You must be 18 or over and in the US, use Gemini in English with a personal Goog
 
 If Gemini asks for credentials under **Advanced features**, stop there. Home Assistant has no client ID or secret to give you.
 
-**Check it:** in a chat, type `@`, select **Portal**, and ask which screens it has. Gemini should name your screens. It asks before it changes something.
+**Check it:** in a chat, type `@`, select the app you added, and ask which screens Portal has. Gemini should name your screens. It asks before it changes something.
 
 See also [Gemini's documentation](https://support.google.com/gemini/answer/17209137?hl=en).
 

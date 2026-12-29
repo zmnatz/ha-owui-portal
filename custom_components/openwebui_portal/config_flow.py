@@ -35,8 +35,12 @@ from .const import CONF_APP, DOMAIN
 from .mcp import PortalMcpView
 
 _URL = TextSelector(TextSelectorConfig(type=TextSelectorType.URL))
-_GUIDE = "https://github.com/zmnatz/ha-owui-portal#mcp"
 _KEY = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+_AI_APPS = {
+    "chatgpt_url": "https://chatgpt.com/plugins",
+    "gemini_url": "https://gemini.google.com/apps",
+    "guide_url": "https://github.com/zmnatz/ha-owui-portal#mcp",
+}
 
 
 class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -48,7 +52,7 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> PortalOptionsFlow:
-        """Offer Portal to AI apps."""
+        """Show how to add Portal to AI apps."""
         return PortalOptionsFlow()
 
     async def _async_check(self, data: dict[str, Any]) -> dict[str, str]:
@@ -214,46 +218,41 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
 class PortalOptionsFlow(OptionsFlow):
     """Show how to add Portal to AI apps. There is nothing to set."""
 
-    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Show the MCP address, and a link that fills it in for Claude."""
-        if user_input is not None:
-            return self.async_create_entry(data=dict(self.config_entry.options))
+    def _external_address(self, *, standard_port: bool) -> str | None:
         try:
-            # Claude only connects from the internet, on port 443.
-            address = get_url(
+            return get_url(
                 self.hass,
                 allow_internal=False,
                 allow_ip=False,
                 require_ssl=True,
-                require_standard_port=True,
+                require_standard_port=standard_port,
             )
         except NoURLAvailableError:
-            return await self.async_step_no_address()
-        server_url = f"{address}{PortalMcpView.url}"
-        query = urlencode(
-            {
-                "modal": "add-custom-connector",
-                "connectorName": "Portal",
-                "connectorUrl": server_url,
-            }
-        )
-        return self.async_show_form(
-            step_id="init",
-            description_placeholders={
-                "server_url": server_url,
-                "claude_url": f"https://claude.ai/customize/connectors?{query}",
-                "chatgpt_url": "https://chatgpt.com/plugins",
-                "gemini_url": "https://gemini.google.com/apps",
-                "guide_url": _GUIDE,
-            },
-        )
+            return None
 
-    async def async_step_no_address(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Say why there is no link."""
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Show the MCP address, with a link for Claude, or say what is missing."""
         if user_input is not None:
             return self.async_create_entry(data=dict(self.config_entry.options))
-        return self.async_show_form(
-            step_id="no_address", description_placeholders={"guide_url": _GUIDE}
-        )
+        placeholders = dict(_AI_APPS)
+        # Claude only connects on port 443. The other apps don't say that they do.
+        if address := self._external_address(standard_port=True):
+            step = "init"
+            query = urlencode(
+                {
+                    "modal": "add-custom-connector",
+                    "connectorName": "Portal",
+                    "connectorUrl": f"{address}{PortalMcpView.url}",
+                }
+            )
+            placeholders["claude_url"] = f"https://claude.ai/customize/connectors?{query}"
+        elif address := self._external_address(standard_port=False):
+            step = "other_port"
+        else:
+            step = "no_address"
+        if address:
+            placeholders["server_url"] = f"{address}{PortalMcpView.url}"
+        return self.async_show_form(step_id=step, description_placeholders=placeholders)
+
+    async_step_other_port = async_step_init
+    async_step_no_address = async_step_init

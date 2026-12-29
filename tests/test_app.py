@@ -193,10 +193,19 @@ async def test_configure_links_to_claude(hass, portal, setup):
     assert result["type"] == "create_entry"
 
 
-@pytest.mark.parametrize(
-    "address",
-    [None, "http://home.example.com", "https://home.example.com:8123", "https://203.0.113.5"],
-)
+async def test_configure_has_no_claude_link_for_another_port(hass, portal, setup):
+    entry = await setup()
+    hass.config.external_url = "https://home.example.com:8123"
+    form = await hass.config_entries.options.async_init(entry.entry_id)
+    assert form["step_id"] == "other_port"
+    shown = form["description_placeholders"]
+    assert shown["server_url"] == "https://home.example.com:8123/api/openwebui_portal/mcp"
+    assert "claude_url" not in shown
+    result = await hass.config_entries.options.async_configure(form["flow_id"], {})
+    assert result["type"] == "create_entry"
+
+
+@pytest.mark.parametrize("address", [None, "http://home.example.com", "https://203.0.113.5"])
 async def test_configure_needs_an_address_apps_can_reach(hass, portal, setup, address):
     entry = await setup()
     hass.config.internal_url = "https://inside.example.com"
