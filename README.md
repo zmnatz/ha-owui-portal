@@ -21,6 +21,7 @@ A Home Assistant custom integration that puts live dashboards on [Portal](https:
 
 - **Each paired viewer is a device,** with a connection sensor, the dashboard it shows, a list to pick another from, a button to clear it and a notify entity for messages.
 - **Values stay live without AI.** Changes arrive within about two seconds. A page that stops getting updates says "Not live" after about three minutes.
+- **Each dashboard is a device too,** so you can [delete it](#delete-a-dashboard) like any other. Home Assistant calls it a Portal there and on cards, because it has dashboards of its own.
 - **Dashboards also fit on a card** in Home Assistant itself, [on any device](#show-a-dashboard-on-a-card).
 - **Calendars show their events,** as an agenda or in a design of your own. This needs Portal 0.5.0.
 - **To-do and shopping lists can be ticked off** on the screen, and stay in step with Home Assistant.
@@ -155,12 +156,12 @@ Each screen's device has a **Show** list. Use it on a Home Assistant dashboard, 
 
 ## Show a dashboard on a card
 
-The **Portal dashboard** card shows one of the dashboards you made here, live, inside a Home Assistant dashboard. It looks the same on a wall tablet, a laptop and in the phone app, also away from home. When an assistant or an automation changes the dashboard, every card and every screen that shows it follows.
+The **Portal** card shows one of the dashboards you made here, live, inside a Home Assistant dashboard. It looks the same on a wall tablet, a laptop and in the phone app, also away from home. When an assistant or an automation changes the dashboard, every card and every screen that shows it follows.
 
 ![Two Portal dashboards on cards in Home Assistant](docs/images/card.png)
 
-1. On your Home Assistant dashboard, select **Edit** > **Add card**, and search for **Portal dashboard** under **By card**. If it isn't there, reload the page.
-2. Pick a dashboard that you already made, or [describe a new one](#describe-a-dashboard-in-the-cards-editor).
+1. On your Home Assistant dashboard, select **Edit** > **Add card**, and search for **Portal** under **By card**. If it isn't there, reload the page.
+2. Pick a Portal that you already made, or [describe a new one](#describe-a-dashboard-in-the-cards-editor).
 3. Save.
 
 > [!IMPORTANT]
@@ -182,6 +183,8 @@ You don't need a screen for this. In the card's editor, write what you want to s
 
 ![A described dashboard in the card's editor, with its preview](docs/images/describe.png)
 
+To change one that you already have, pick it and select **Edit this Portal**. Write what should be different, look at the preview, and select **Save changes**. With another name it is saved as a new one.
+
 Descriptions to start from:
 
 - "The weather, the garage and the family calendar, like a train station board"
@@ -199,6 +202,13 @@ The assistant must use AI and have **Assist** selected under **Control Home Assi
 - **AI is only used while you describe.** Opening the dashboard later costs nothing.
 - **Your text and the names and states of the entities exposed to Assist go to the assistant.** The editor says when that is, or may be, a cloud service.
 - **It can only read from your home and make this dashboard.** Home Assistant can't make sure of that for assistants from custom integrations. With those the editor warns you, because your text could also make them do something else, such as unlock a door.
+
+### Delete a dashboard
+
+- **As a device:** go to **Settings** > **Devices & services** > **Open WebUI Portal**, open the dashboard's device, and select **Delete** in its menu.
+- **In the card's editor:** pick it and select **Delete this Portal**.
+
+Both delete it for good, and clear the screens and cards that show it. This needs a connection to Portal.
 
 ## Automations
 

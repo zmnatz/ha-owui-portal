@@ -425,8 +425,8 @@ def _draft_tools(data: PortalData, turn: Turn) -> LLMTools:
     )
     if draft := data.manager.drafts.get(turn.draft):
         prompt += (
-            f' You already made "{draft.name}" for this card. If the user wants to change it, '
-            "read it first, then make it again with everything that stays."
+            f' The card already has "{draft.name}". If the user wants to change it, read it '
+            "first, then make it again under the same name with everything that stays."
         )
     tools = (DraftDashboardTool, DraftPageTool, GetDraftTool)
     return LLMTools(tools=[tool(data, turn) for tool in tools], prompt=prompt)

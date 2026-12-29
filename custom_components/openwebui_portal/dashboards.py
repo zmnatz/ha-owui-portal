@@ -144,6 +144,7 @@ class DashboardManager:
             }
             self.calendars.ids = data.get("stores", {})
             self.ticks.ids = data.get("ticks", {})
+        self._sync_devices()
         await self._async_drop_old_drafts()
         for key, viewer in self.cards.viewers.items():
             if key in self.dashboards:
@@ -228,10 +229,16 @@ class DashboardManager:
             await self._async_changed()
 
     @callback
-    def async_open_draft(self) -> str:
-        """Return the key of a new draft. Always drop it afterwards."""
+    def async_open_draft(self, name: str | None = None) -> str:
+        """Return the key of a new draft, which can start as a copy of a saved dashboard.
+
+        Always drop it afterwards.
+        """
+        start = None
+        if name is not None and (start := self.find(name)) is None:
+            raise PortalNotFoundError(f'There is no Portal named "{name}". It may be deleted.')
         key = f"{_DRAFT}{secrets.token_hex(8)}"
-        self.drafts[key] = None
+        self.drafts[key] = start and replace(start)
         return key
 
     async def async_save_draft(self, key: str, dashboard: Dashboard) -> None:
@@ -518,10 +525,17 @@ class DashboardManager:
         if screen.content is None or _digest(screen.content) != active["digest"]:
             await self._async_publish(viewer, active["dashboard"])
 
+    @callback
+    def _sync_devices(self) -> None:
+        self.coordinator.async_sync_dashboards(
+            {key: dashboard.name for key, dashboard in self.dashboards.items()}
+        )
+
     async def _async_changed(self) -> None:
         self._track()
         # Only listen for ticks while the dashboard is on a screen.
         self.ticks.async_keep({item["dashboard"] for item in self.active.values()})
+        self._sync_devices()
         self.coordinator.async_update_listeners()
         await self._store.async_save(
             {

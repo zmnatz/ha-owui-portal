@@ -12,6 +12,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 
 from .const import DOMAIN
+from .coordinator import viewer_of
 from .dashboards import Dashboard
 from .screens import find_entities
 
@@ -33,10 +34,7 @@ def _viewers(hass: HomeAssistant, call: ServiceCall) -> list[str]:
     result = []
     for device_id in call.data[ATTR_DEVICE_ID]:
         device = dr.async_get(hass).async_get(device_id)
-        viewer = next(
-            (i for domain, i in device.identifiers if domain == DOMAIN) if device else iter(()),
-            None,
-        )
+        viewer = viewer_of(device) if device else None
         if viewer is None:
             raise ServiceValidationError(f"{device_id} is not a Portal viewer")
         result.append(viewer)
