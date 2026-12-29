@@ -24,6 +24,7 @@ from .frame import async_setup_cards, async_update_cards
 from .mcp import PortalMcpView
 from .screen import AdminShortUrlView, AdminView, ScreenView, ShortUrlView
 from .services import async_setup_services
+from .timers import ScreenTimers
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
@@ -41,6 +42,7 @@ class PortalData:
 
     coordinator: PortalCoordinator
     manager: DashboardManager
+    timers: ScreenTimers
 
 
 type PortalConfigEntry = ConfigEntry[PortalData]
@@ -77,8 +79,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: PortalConfigEntry) -> bo
     manager = DashboardManager(hass, coordinator, cards)
     await manager.async_start()
     entry.async_on_unload(manager.async_stop)
-    entry.runtime_data = PortalData(coordinator, manager)
+    timers = ScreenTimers(hass, entry, coordinator)
+    entry.runtime_data = PortalData(coordinator, manager, timers)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    timers.async_start()
     entry.async_on_unload(coordinator.async_add_listener(lambda: async_update_cards(hass)))
     entry.async_on_unload(entry.async_on_state_change(lambda: async_update_cards(hass)))
     return True
@@ -98,6 +102,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: PortalConfigEntry) -> b
     """Disconnect from Portal."""
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         return False
+    # Not in async_on_unload, where the session closes before this is done.
+    await entry.runtime_data.timers.async_stop()
     await entry.runtime_data.manager.async_finish()
     return True
 

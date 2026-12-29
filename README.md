@@ -25,6 +25,7 @@ A Home Assistant custom integration that puts live dashboards on [Portal](https:
 - **Dashboards also fit on a card** in Home Assistant itself, [on any device](#show-a-dashboard-on-a-card).
 - **Weather shows the days ahead,** with the high and low of each, if your weather integration has a forecast.
 - **Calendars show their events,** as an agenda or in a design of your own. This needs Portal 0.5.0.
+- **Voice timers count down** on the screen in the same room as the voice satellite. This needs Home Assistant 2026.12.
 - **An assistant can only show what it can see:** the entities exposed to Assist.
 - **Screens are shared.** Before each update the integration checks that its own page is still showing. When another agent has put up a page, it stops.
 
@@ -246,6 +247,16 @@ ha.onUpdate(states => {
 ```
 
 `daily` has up to eight days from today. `temperature` is the high and `templow` the low. If the entity has an hourly forecast, `hourly` has the next 24 hours. Both can also have `precipitation_probability`, `precipitation`, `wind_speed` and `humidity`. Everything but `datetime` can be missing. See [how it reaches the screen](docs/use-cases.md#weather-forecasts).
+
+## Voice timers
+
+On Home Assistant 2026.12 or later, a timer that you set on a voice satellite counts down on the screen in the same area. It appears over the bottom corner of the dashboard, shows several timers together, says "Done" for 20 seconds when one finishes, and then goes away.
+
+- **Both need an area.** Give the satellite's device and the screen the same area. Without that, nothing is shown. An area set on the timer list itself counts instead of the device's.
+- **A screen that shows another app's page is left alone.** Timers only go over dashboards from Home Assistant, and over empty screens.
+- **It is on by default,** because it only appears in the room where someone set a timer, leaves the dashboard up and removes itself. To turn it off, open **Settings** > **Devices & services** > **Open WebUI Portal** > **Configure** > **Voice timers**.
+- **The screen counts by itself,** so its clock must be right.
+- It also works with a [limited key](#2-create-a-portal-key), on the screens that the key may use.
 
 ## MCP
 

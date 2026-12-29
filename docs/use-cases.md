@@ -93,6 +93,16 @@ For the device, go back to the visual editor and pick the screen there.
 
 **Needs:** a dashboard with this name. Make a second automation that shows Morning again when you get up.
 
+## A kitchen timer
+
+> Set a pasta timer for 9 minutes.
+
+Say it to the voice satellite in the kitchen. The countdown appears on the kitchen's screen, over what is there.
+
+![Dashboard with a timer called Pasta counting down in the bottom corner](images/timer.png)
+
+**Needs:** Home Assistant 2026.12 or later, a voice satellite, and a screen in [the same area](../README.md#voice-timers).
+
 ## Ask another AI app
 
 Type this one in Claude, ChatGPT, Open WebUI or another app, not in Home Assistant:
