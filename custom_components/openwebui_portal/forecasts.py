@@ -113,7 +113,7 @@ class Forecasts:
 
 def _kinds(state: State) -> list[str]:
     """Return the types to read. The first is the one that days are made from."""
-    supported = state.attributes.get("supported_features", 0)
+    supported = state.attributes.get("supported_features") or 0
     kinds = []
     if supported & WeatherEntityFeature.FORECAST_DAILY:
         kinds.append("daily")

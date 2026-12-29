@@ -35,8 +35,8 @@
   .outlook .in { display: grid; grid-template: "label label" auto "icon value" auto "days days" auto / auto auto; align-content: space-evenly;
     justify-content: center; justify-items: center; gap: 2cqmin 4cqw }
   .outlook .label { grid-area: label }
-  .outlook .icon { grid-area: icon; font-size: min(22cqh, 18cqw) }
-  .outlook .value { grid-area: value; font-size: min(20cqh, 14cqw) }
+  .outlook .icon { grid-area: icon; justify-self: end; font-size: min(22cqh, 18cqw) }
+  .outlook .value { grid-area: value; justify-self: start; font-size: min(20cqh, 14cqw) }
   .outlook .forecast { grid-area: days; justify-self: stretch; display: flex; width: 90cqw }
   @container (max-aspect-ratio: 1) { .forecast div:nth-child(n+4) { display: none } }
   .good { background: #1f7a4d55; border-color: #35b374 }
@@ -142,18 +142,17 @@ function trim(box) {
 }
 
 function outlook(box, days) {
-  const now = new Date(), midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const today = new Date().toDateString();
   const degrees = value => value == null ? '–' : Math.round(value) + '°';
-  box.replaceChildren(...days.filter(day => new Date(day.datetime) >= midnight).slice(0, 5).map(day => {
+  box.replaceChildren(...days.slice(0, 5).map(day => {
     const column = document.createElement('div'), date = new Date(day.datetime);
     const [name, icon, high, low] = ['span', 'i', 'b', 'span'].map(tag => column.appendChild(document.createElement(tag)));
-    name.textContent = date.toDateString() === now.toDateString() ? 'Today' : date.toLocaleDateString([], { weekday: 'short' });
+    name.textContent = date.toDateString() === today ? 'Today' : date.toLocaleDateString([], { weekday: 'short' });
     icon.textContent = WEATHER[day.condition] ?? '🌡️';
     if (day.condition) icon.title = ha.words(day.condition);
     high.textContent = degrees(day.temperature); low.textContent = degrees(day.templow);
     return column;
   }));
-  return box.childElementCount > 0;
 }
 
 function layout() {
@@ -176,7 +175,8 @@ ha.onUpdate(states => {
     const [icon, value, tone] = item ? describe(item) : ['❔', 'Unavailable', 'none'];
     parts[0].textContent = icon; parts[1].textContent = value; parts[2].textContent = item?.name ?? ref;
     const busy = item?.events?.length && agenda(parts[3], item.events);
-    const ahead = item?.forecast?.daily?.length && outlook(parts[4], item.forecast.daily);
+    const ahead = item?.forecast?.daily?.length;
+    if (ahead) outlook(parts[4], item.forecast.daily);
     tile.className = 'tile ' + (busy ? 'agenda' : ahead ? 'outlook ' + tone : tone);
     if (busy) trim(parts[3]);
   }
