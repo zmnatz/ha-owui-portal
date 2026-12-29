@@ -60,7 +60,10 @@ _LIVE_VALUES = (
     "states[NAME] is {state, text, name, unit, attributes, last_changed} or null. "
     "A calendar also has events: [{start, end, summary, location}], in order, from "
     "this month to the end of the month after next. An all-day event has dates "
-    "without a time, and ends on the day after its last."
+    "without a time, and ends on the day after its last. "
+    "A to-do list (todo) has items: [{uid, summary, status, due}], with status "
+    "needs_action or completed, and can_tick. ha.tick(NAME, uid, true or false) ticks an item "
+    "off or back on, if can_tick. That is all a page can change: no adding, renaming or deleting."
 )
 _CHANGES = ToolAnnotations(destructive=True, idempotent=True, open_world=False)
 

@@ -11,10 +11,11 @@ import aiohttp
 from homeassistant.exceptions import HomeAssistantError
 from yarl import URL
 
-from .const import RESPONSE_SECONDS
+from .const import RESPONSE_SECONDS, STORE_WAIT
 
 TIMEOUT = aiohttp.ClientTimeout(total=15)
 STATE_KEY = "home_assistant"
+TICKS_KEY = "home_assistant_ticks"
 
 
 class PortalError(HomeAssistantError):
@@ -144,6 +145,7 @@ class PortalClient:
         params: dict[str, str] | None = None,
         json: dict[str, Any] | None = None,
         cookies: SimpleCookie | None = None,
+        headers: dict[str, str] | None = None,
     ) -> Any:
         try:
             async with self._session.request(
@@ -158,6 +160,10 @@ class PortalClient:
                 if response.status in (200, 201):
                     if cookies is not None:
                         cookies.update(response.cookies)
+                    if headers is not None:
+                        headers.update(
+                            {name.lower(): value for name, value in response.headers.items()}
+                        )
                     return await response.json()
                 try:
                     detail = (await response.json())["detail"]
@@ -256,14 +262,18 @@ class PortalClient:
         saved = await self._request("GET", path, params={"viewer": page.viewer})
         await self._request("POST", "/portal", json={"viewer": viewer, **saved})
 
-    async def async_show(self, viewer: str, content: str | None, store: str | None = None) -> None:
+    async def async_show(
+        self, viewer: str, content: str | None, store: str | None = None, ticks: str | None = None
+    ) -> None:
         """Replace a viewer's screen, or clear it with None.
 
-        The page can read the store.
+        The page can read the store, and write to the one for ticks.
         """
         body: dict[str, Any] = {"viewer": viewer, "content": content}
         if store:
             body["stores"] = {STATE_KEY: {"id": store, "access": "read"}}
+            if ticks:
+                body["stores"][TICKS_KEY] = {"id": ticks, "access": "write"}
         await self._request("POST", "/portal", json=body)
 
     async def async_create_store(self, name: str, data: dict[str, Any]) -> str:
@@ -277,9 +287,27 @@ class PortalClient:
                 return store["id"]
         return None
 
-    async def async_update_store(self, store: str, data: dict[str, Any]) -> None:
-        """Merge data into a store. Screens that show it change right away."""
-        await self._request("PATCH", f"/stores/{store}", json=data)
+    async def async_update_store(
+        self, store: str, data: dict[str, Any], rev: str | None = None
+    ) -> None:
+        """Merge data into a store. Screens that show it change right away.
+
+        With a rev, this fails with a conflict if the store has changed since.
+        """
+        params = None if rev is None else {"rev": rev}
+        await self._request("PATCH", f"/stores/{store}", params=params, json=data)
+
+    async def async_read_store(
+        self, store: str, since: str | None = None
+    ) -> tuple[dict[str, Any], str]:
+        """Return a store's data and rev.
+
+        With since, this waits a while for the rev to become another one.
+        """
+        params = None if since is None else {"since": since, "timeout": str(STORE_WAIT)}
+        headers: dict[str, str] = {}
+        data = await self._request("GET", f"/stores/{store}", params=params, headers=headers)
+        return data, headers.get("etag", "").strip('"')
 
     async def async_delete_store(self, store: str) -> None:
         """Delete a store. Needs an admin key."""

@@ -16,6 +16,15 @@ EVENTS_INTERVAL = timedelta(minutes=5)
 # For one calendar.
 EVENTS_SECONDS = 10
 EVENTS_LIMIT = 1000
+# For one to-do list: how long reading it may take, and how many items a screen gets.
+ITEMS_SECONDS = 10
+ITEMS_LIMIT = 100
+# Without stores the items go with the values, which Portal limits to 64 KiB.
+ITEMS_IN_VALUES = 30
+# How long one request waits for a screen to tick something. Under the request timeout.
+STORE_WAIT = 10
+# How many ticks are taken from a screen at once.
+TICKS_LIMIT = 50
 # How long a dashboard keeps its viewer after the last card that showed it.
 CARD_UNUSED = timedelta(days=30)
 MESSAGE_SECONDS = 15

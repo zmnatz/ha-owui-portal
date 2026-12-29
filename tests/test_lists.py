@@ -1,0 +1,193 @@
+"""To-do lists, which screens show and tick."""
+
+import asyncio
+from datetime import timedelta
+
+import pytest
+from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
+from homeassistant.components.todo import TodoItem, TodoItemStatus, TodoListEntity, TodoListEntityFeature
+from homeassistant.components.todo.const import DATA_COMPONENT
+from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+from .test_assist import tools  # noqa: F401
+from .test_setup import make
+
+DONE, OPEN = TodoItemStatus.COMPLETED, TodoItemStatus.NEEDS_ACTION
+
+
+class Shopping(TodoListEntity):
+    _attr_name = "Shopping"
+    _attr_supported_features = TodoListEntityFeature.UPDATE_TODO_ITEM
+
+    def __init__(self, name="shopping"):
+        self.entity_id = f"todo.{name}"
+        self._attr_todo_items = [
+            TodoItem(uid="1", summary="Milk", status=OPEN, description="private"),
+            TodoItem(uid="2", summary="Eggs", status=DONE),
+        ]
+        self.updates = []
+
+    async def async_update_todo_item(self, item):
+        self.updates.append((item.uid, item.summary, item.status))
+        self.change([item if old.uid == item.uid else old for old in self.todo_items])
+
+    def change(self, items):
+        self._attr_todo_items = items
+        self.__dict__.pop("todo_items", None)
+        self.async_write_ha_state()
+
+    def statuses(self):
+        return {item.uid: item.status for item in self.todo_items}
+
+
+@pytest.fixture
+async def lists(hass, portal):
+    for store in await portal.call("GET", "/stores") if await has_stores(portal) else []:
+        await portal.call("DELETE", f"/admin/stores/{store['id']}")
+    assert await async_setup_component(hass, "todo", {})
+    entities = [Shopping(), Shopping("other")]
+    await hass.data[DATA_COMPONENT].async_add_entities(entities)
+    return entities
+
+
+async def has_stores(portal):
+    return "data" not in await portal.call("GET", "/portal")
+
+
+@pytest.fixture
+async def stores(portal):
+    if not await has_stores(portal):
+        pytest.skip("Portal 0.4 has no stores")
+
+
+async def store(portal, name="Home Assistant: House"):
+    ids = {item["name"]: item["id"] for item in await portal.call("GET", "/stores")}
+    return await portal.call("GET", f"/stores/{ids[name]}")
+
+
+async def tick(portal, data):
+    """Write to the store for ticks, as a page can."""
+    ids = {item["name"]: item["id"] for item in await portal.call("GET", "/stores")}
+    await portal.call("PATCH", f"/stores/{ids['Home Assistant: House (ticks)']}", data)
+    async with asyncio.timeout(5):
+        while await store(portal, "Home Assistant: House (ticks)"):
+            await asyncio.sleep(0.05)
+    await asyncio.sleep(0.3)
+
+
+async def push(hass):
+    for seconds in (61, 65):
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=seconds))
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+
+def statuses(data):
+    return {c["id"]: {i["uid"]: i["status"] for i in c["items"]} for c in data["lists"]}
+
+
+async def test_changes_go_both_ways(hass, portal, setup, lists, stores):
+    shopping = lists[0]
+    viewer = await portal.connect("Kitchen")
+    await setup()
+    await make(hass, viewer, "House", entities=["todo.shopping"])
+    [shown] = (await store(portal))["lists"]
+    assert shown["tick"] and shown["items"] == [
+        {"uid": "1", "summary": "Milk", "status": "needs_action"},
+        {"uid": "2", "summary": "Eggs", "status": "completed"},
+    ]
+
+    await tick(portal, {"todo.shopping": {"1": "completed"}})
+    assert shopping.statuses() == {"1": DONE, "2": DONE}
+    await push(hass)
+    assert statuses(await store(portal)) == {"todo.shopping": {"1": "completed", "2": "completed"}}
+
+    await tick(portal, {"todo.shopping": {"2": "needs_action"}})
+    assert shopping.statuses() == {"1": DONE, "2": OPEN}
+
+    # A rename does not change the state of the list, and still reaches the screen.
+    shopping.change([TodoItem(uid="1", summary="Oat milk", status=DONE)])
+    await push(hass)
+    assert (await store(portal))["lists"][0]["items"][0]["summary"] == "Oat milk"
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        {"todo.shopping": {"1": "deleted"}},
+        {"todo.shopping": {"1": {"status": "completed", "rename": "Beer"}}},
+        {"todo.shopping": {"1": ["completed"]}},
+        {"todo.shopping": {"3": "completed", "Milk": "completed"}},
+        {"todo.shopping": "completed"},
+        {"todo.other": {"1": "completed"}},  # Not on this dashboard.
+        {"lock.front": {"1": "completed"}},
+        {"rename": "Beer"},
+    ],
+)
+async def test_other_writes_change_nothing(hass, portal, setup, lists, stores, written):
+    viewer = await portal.connect("Kitchen")
+    await setup()
+    await make(hass, viewer, "House", entities=["todo.shopping"])
+    await tick(portal, written)
+    for entity in lists:
+        assert entity.updates == []
+        assert entity.statuses() == {"1": OPEN, "2": DONE}
+        assert [item.summary for item in entity.todo_items] == ["Milk", "Eggs"]
+
+
+async def test_only_lists_the_assistant_may_see(hass, portal, setup, lists, stores, tools):  # noqa: F811
+    await portal.connect("Kitchen")
+    await setup()
+    async_expose_entity(hass, "conversation", "todo.shopping", True)
+    error, result = await tools("make_dashboard", name="House", entities=["todo.shopping"])
+    assert not error, result
+    async_expose_entity(hass, "conversation", "todo.shopping", False)
+    await tick(portal, {"todo.shopping": {"1": "completed"}})
+    assert lists[0].updates == []
+    await push(hass)
+    assert (await store(portal))["lists"] == [{"id": "todo.shopping", "tick": False, "items": []}]
+
+
+async def test_a_list_that_cannot_be_changed(hass, portal, setup, lists, stores):
+    lists[0]._attr_supported_features = TodoListEntityFeature(0)
+    lists[0].async_write_ha_state()
+    viewer = await portal.connect("Kitchen")
+    await setup()
+    await make(hass, viewer, "House", entities=["todo.shopping"])
+    assert not (await store(portal))["lists"][0]["tick"]
+    assert [s["name"] for s in await portal.call("GET", "/stores")] == ["Home Assistant: House"]
+
+
+async def test_old_ticks_are_not_acted_on(hass, portal, setup, lists, stores):
+    viewer = await portal.connect("Kitchen")
+    entry = await setup()
+    await make(hass, viewer, "House", entities=["todo.shopping"])
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    ids = {item["name"]: item["id"] for item in await portal.call("GET", "/stores")}
+    await portal.call(
+        "PATCH", f"/stores/{ids['Home Assistant: House (ticks)']}", {"todo.shopping": {"1": "completed"}}
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    await push(hass)
+    assert await store(portal, "Home Assistant: House (ticks)") == {}
+    assert lists[0].updates == []
+
+
+async def test_stores_go_with_the_dashboard(hass, portal, setup, lists, stores):
+    viewer = await portal.connect("Kitchen")
+    await setup()
+    await make(hass, viewer, "House", entities=["todo.shopping"])
+    assert len(await portal.call("GET", "/stores")) == 2
+    await hass.services.async_call("openwebui_portal", "delete_dashboard", {"name": "House"}, blocking=True)
+    assert await portal.call("GET", "/stores") == []
+
+
+async def test_without_stores_a_list_can_be_read(hass, portal, setup, lists):
+    viewer = await portal.connect("Kitchen")
+    key = await portal.call("POST", "/admin/keys", {"name": "HA", "viewers": [viewer]})
+    await setup(key["key"])
+    await make(hass, viewer, "House", entities=["todo.shopping"])
+    item = (await portal.data(viewer))["states"]["todo.shopping"]
+    assert [entry["summary"] for entry in item["items"]] == ["Milk", "Eggs"]

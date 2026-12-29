@@ -23,6 +23,7 @@ A Home Assistant custom integration that puts live dashboards on [Portal](https:
 - **Values stay live without AI.** Changes arrive within about two seconds. A page that stops getting updates says "Not live" after about three minutes.
 - **Dashboards also fit on a card** in Home Assistant itself, [on any device](#show-a-dashboard-on-a-card).
 - **Calendars show their events,** as an agenda or in a design of your own. This needs Portal 0.5.0.
+- **To-do and shopping lists can be ticked off** on the screen, and stay in step with Home Assistant.
 - **An assistant can only show what it can see:** the entities exposed to Assist.
 - **Screens are shared.** Before each update the integration checks that its own page is still showing. When another agent has put up a page, it stops.
 
@@ -224,6 +225,25 @@ ha.onUpdate(states => {
 
 They have `start`, `end`, `summary` and `location`, and run from this month to the end of the month after next. An all-day event has dates without a time, and ends on the day after its last. See [how they reach the screen](docs/use-cases.md#calendar-events).
 
+For a to-do list, the page gets the items the same way, and can tick them:
+
+```html
+<ul id="list"></ul>
+<script>
+ha.onUpdate(states => {
+  const item = states['todo.shopping_list'];
+  list.replaceChildren(...(item?.items ?? []).map(({ uid, summary, status }) => {
+    const line = document.createElement('li'), done = status === 'completed';
+    line.textContent = (done ? '☑ ' : '☐ ') + summary;
+    line.onclick = () => ha.tick('todo.shopping_list', uid, !done);
+    return line;
+  }));
+});
+</script>
+```
+
+Each item has `uid`, `summary`, `status` (`needs_action` or `completed`) and maybe `due`. `item.can_tick` says whether `ha.tick` does anything. A screen gets up to 100 items of a list, those still to do first.
+
 ## MCP
 
 [Open WebUI](#add-it-to-open-webui-with-oauth), [Claude](#add-it-to-claude), [ChatGPT](#add-it-to-chatgpt), [Gemini](#add-it-to-gemini) and [other AI apps](#other-ai-apps) can use Portal through Home Assistant, over MCP. You sign in with OAuth, so there is no key or token to copy.
@@ -358,7 +378,8 @@ If the app can't sign in with OAuth, create a long-lived access token in your Ho
 
 ## Limits
 
-- Pages only show things; nothing on them can be tapped yet.
+- The only thing a person at a screen can do is [tick off to-do items](docs/use-cases.md#the-shopping-list). Nothing else can be tapped to control your home.
+- Screens have no Home Assistant login, so anyone who can touch one can tick and untick the lists on it. Ticking needs Portal 0.5.0 or later, and with a limited key, a key that can write to all stores. Without these, lists are view only.
 - The weather tile shows current conditions, not the forecast.
 - Portal can list a tablet as connected for a while after it drops off the network, and so can its connection sensor. When an assistant shows something, the integration checks that the screen responds.
 - Tested with Portal 0.5.2, which the app includes, and 0.4.3. On 0.4.3, calendars only show their current or next event.

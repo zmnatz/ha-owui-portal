@@ -8,6 +8,7 @@ import secrets
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
+from functools import partial
 from hashlib import sha256
 from typing import Any, NotRequired, TypedDict
 
@@ -29,8 +30,9 @@ from . import pages
 from .api import PortalError, PortalForbiddenError, PortalNotFoundError, SavedPage
 from .calendars import CalendarStores, calendars
 from .cards import CardViewers
-from .const import DOMAIN, HEARTBEAT, LOGGER, PUSH_COOLDOWN
+from .const import DOMAIN, HEARTBEAT, ITEMS_IN_VALUES, LOGGER, PUSH_COOLDOWN
 from .coordinator import PortalCoordinator
+from .lists import TickStores, async_read_list, can_tick, subscribe, todo_lists
 
 # Attributes that hold credentials, or links that contain them.
 _SECRET = ("token", "password", "secret", "entity_picture", "stream_source")
@@ -70,6 +72,7 @@ class Active(TypedDict):
     dashboard: str
     digest: str
     store: NotRequired[str | None]
+    ticks: NotRequired[str | None]
 
 
 def _digest(content: str) -> str:
@@ -116,7 +119,9 @@ class DashboardManager:
         self._stopped = False
         self.cards = cards
         self.calendars = CalendarStores(hass, self.client)
+        self.ticks = TickStores(hass, self.client, self._may_tick)
         self._stop_states: Callable[[], None] | None = None
+        self._stop_lists: list[Callable[[], None]] = []
         self._stop_heartbeat: Callable[[], None] | None = None
         self._debouncer = Debouncer(
             hass,
@@ -138,6 +143,7 @@ class DashboardManager:
                 if item["dashboard"] in self.dashboards
             }
             self.calendars.ids = data.get("stores", {})
+            self.ticks.ids = data.get("ticks", {})
         await self._async_drop_old_drafts()
         for key, viewer in self.cards.viewers.items():
             if key in self.dashboards:
@@ -153,6 +159,8 @@ class DashboardManager:
     def async_stop(self) -> None:
         """Stop sending values."""
         self._debouncer.async_shutdown()
+        self.ticks.async_stop()
+        self._unsubscribe_lists()
         for stop in (self._stop_states, self._stop_heartbeat):
             if stop:
                 stop()
@@ -213,8 +221,10 @@ class DashboardManager:
                 except PortalError as err:
                     LOGGER.warning("Could not update a viewer: %s", err)
         finally:
-            if not calendars(dashboard.entities):
+            if not calendars(dashboard.entities) and not todo_lists(dashboard.entities):
                 await self.calendars.async_drop(key)
+            if not todo_lists(dashboard.entities):
+                await self.ticks.async_drop(key)
             await self._async_changed()
 
     @callback
@@ -264,6 +274,7 @@ class DashboardManager:
         self.drafts.pop(key, None)
         await self._async_drop_card(key)
         await self.calendars.async_drop(key)
+        await self.ticks.async_drop(key)
 
     async def _async_drop_old_drafts(self) -> None:
         for key in {*self.cards.viewers, *self.calendars.ids}:
@@ -285,6 +296,7 @@ class DashboardManager:
                 self.active.pop(viewer, None)
             del self.dashboards[key]
             await self.calendars.async_drop(key)
+            await self.ticks.async_drop(key)
             await self._async_changed()
         return True
 
@@ -398,19 +410,24 @@ class DashboardManager:
     async def _async_publish(self, viewer: str, key: str) -> None:
         dashboard = self._require(key)
         content = dashboard.render()
-        store = await self._async_events(key)
+        store, ticks = await self._async_stores(key)
         try:
-            await self.client.async_show(viewer, content, store)
+            await self.client.async_show(viewer, content, store, ticks)
         except PortalForbiddenError:
             if store is None:
                 raise
             # A Portal without approval of screens does not let them use stores.
             await self.client.async_show(viewer, content)
-        self.active[viewer] = {"dashboard": key, "digest": _digest(content), "store": store}
-        await self.client.async_set_data(viewer, self._values(dashboard))
+        self.active[viewer] = {
+            "dashboard": key,
+            "digest": _digest(content),
+            "store": store,
+            "ticks": ticks,
+        }
+        await self.client.async_set_data(viewer, await self._async_values(key))
 
-    async def _async_events(self, key: str) -> str | None:
-        """Update the calendar events of a dashboard. Return the store with them."""
+    async def _async_stores(self, key: str) -> tuple[str | None, str | None]:
+        """Update a dashboard's stores. Return the one to read and the one to tick in."""
         dashboard = self._require(key)
         # A store with a dashboard's name would be taken over, and deleted with the draft.
         name = key if key in self.drafts else dashboard.name
@@ -418,12 +435,48 @@ class DashboardManager:
             ref: entity_id if self._may_show(dashboard, entity_id) else None
             for ref, entity_id in calendars(dashboard.entities).items()
         }
+        lists = await self._async_lists(dashboard)
         try:
-            return await self.calendars.async_sync(key, name, entities)
+            store = await self.calendars.async_sync(key, name, entities, lists)
         except PortalError as err:
             # The rest of the dashboard works without. The next heartbeat tries again.
             LOGGER.debug("Could not send the events of %s: %s", dashboard.name, err)
-            return self.calendars.ids.get(key)
+            store = self.calendars.ids.get(key)
+        # A preview must not change anybody's list.
+        if store is None or key in self.drafts or not any(item["tick"] for item in lists):
+            return store, None
+        try:
+            return store, await self.ticks.async_ensure(key, name)
+        except PortalError as err:
+            LOGGER.debug("Screens cannot tick on %s: %s", dashboard.name, err)
+            return store, None
+
+    async def _async_lists(self, dashboard: Dashboard) -> list[dict[str, Any]]:
+        """Return the to-do lists of a dashboard as its page gets them."""
+        result = []
+        for ref, entity_id in todo_lists(dashboard.entities).items():
+            items = None
+            if self._may_show(dashboard, entity_id):
+                items = await async_read_list(self.hass, entity_id)
+            result.append(
+                {
+                    "id": ref,
+                    "tick": items is not None and can_tick(self.hass, entity_id),
+                    "items": items or [],
+                }
+            )
+        return result
+
+    @callback
+    def _may_tick(self, key: str, ref: str) -> str | None:
+        """Return the list a screen may tick in, under the name its page uses."""
+        dashboard = self.dashboards.get(key)
+        if dashboard is None:
+            return None
+        entity_id = todo_lists(dashboard.entities).get(ref)
+        if entity_id is None or not self._may_show(dashboard, entity_id):
+            return None
+        return entity_id if can_tick(self.hass, entity_id) else None
 
     async def _async_recover(self) -> None:
         """Take dashboards that are on a screen but no longer known to be back.
@@ -467,12 +520,15 @@ class DashboardManager:
 
     async def _async_changed(self) -> None:
         self._track()
+        # Only listen for ticks while the dashboard is on a screen.
+        self.ticks.async_keep({item["dashboard"] for item in self.active.values()})
         self.coordinator.async_update_listeners()
         await self._store.async_save(
             {
                 "dashboards": {key: asdict(item) for key, item in self.dashboards.items()},
                 "active": self.active,
                 "stores": self.calendars.ids,
+                "ticks": self.ticks.ids,
             }
         )
 
@@ -482,8 +538,8 @@ class DashboardManager:
             self.hass, dashboard.assistant, entity_id
         )
 
-    @callback
-    def _values(self, dashboard: Dashboard) -> dict[str, Any]:
+    async def _async_values(self, key: str) -> dict[str, Any]:
+        dashboard = self._require(key)
         states: dict[str, Any] = {}
         for name, entity_id in dashboard.entities.items():
             state = self.hass.states.get(entity_id)
@@ -491,6 +547,11 @@ class DashboardManager:
                 states[name] = describe_state(self.hass, state)
             else:
                 states[name] = None
+        # Without a store, lists go with the values and nothing can be ticked.
+        if key not in self.calendars.ids:
+            for item in await self._async_lists(dashboard):
+                if states[item["id"]]:
+                    states[item["id"]]["items"] = item["items"][:ITEMS_IN_VALUES]
         return {"updated": dt_util.utcnow().isoformat(), "states": states}
 
     @callback
@@ -498,6 +559,7 @@ class DashboardManager:
         if self._stop_states:
             self._stop_states()
             self._stop_states = None
+        self._unsubscribe_lists()
         entities = {
             entity_id
             for viewer in self.active
@@ -508,15 +570,34 @@ class DashboardManager:
             self._stop_states = async_track_state_change_event(
                 self.hass, entities, self._state_changed
             )
+        # A list can change without its state, such as when an item is renamed.
+        for entity_id in entities:
+            if entity_id.startswith("todo."):
+                changed = partial(self._list_changed, entity_id)
+                if stop := subscribe(self.hass, entity_id, changed):
+                    self._stop_lists.append(stop)
 
     @callback
-    def _state_changed(self, event: Event[EventStateChangedData]) -> None:
-        entity_id = event.data["entity_id"]
-        viewers = [
+    def _unsubscribe_lists(self) -> None:
+        while self._stop_lists:
+            self._stop_lists.pop()()
+
+    @callback
+    def _list_changed(self, entity_id: str, _items: object = None) -> None:
+        self._mark(self._showing_entity(entity_id))
+
+    @callback
+    def _showing_entity(self, entity_id: str) -> list[str]:
+        return [
             viewer
             for viewer in self.active
             if (dashboard := self.showing(viewer)) and entity_id in dashboard.entities.values()
         ]
+
+    @callback
+    def _state_changed(self, event: Event[EventStateChangedData]) -> None:
+        entity_id = event.data["entity_id"]
+        viewers = self._showing_entity(entity_id)
         if entity_id.startswith("calendar."):
             for viewer in viewers:
                 self.calendars.expire(self.active[viewer]["dashboard"])
@@ -529,6 +610,7 @@ class DashboardManager:
             self._debouncer.async_schedule_call()
 
     async def _async_heartbeat(self, _now: datetime) -> None:
+        self._track()  # A list may only now be there to follow.
         self._mark(self.active)
         async with self._lock:
             if self._stopped:
@@ -566,16 +648,20 @@ class DashboardManager:
                     elif not await self._async_is_ours(viewer):
                         continue
                     active = self.active[viewer]
-                    store = await self._async_events(active["dashboard"])
-                    if active["digest"] != _digest(dashboard.render()) or store != active.get(
-                        "store"
+                    store, ticks = await self._async_stores(active["dashboard"])
+                    if (
+                        active["digest"] != _digest(dashboard.render())
+                        or store != active.get("store")
+                        or ticks != active.get("ticks")
                     ):
                         # An update changed how pages are made, or the store was
                         # deleted. Portal only attaches one along with a page.
                         await self._async_publish(viewer, active["dashboard"])
                         renewed = True
                     else:
-                        await self.client.async_set_data(viewer, self._values(dashboard))
+                        await self.client.async_set_data(
+                            viewer, await self._async_values(active["dashboard"])
+                        )
                 except PortalNotFoundError:
                     # Unpaired, or taken away from this key.
                     if is_card and self.client.is_admin:
