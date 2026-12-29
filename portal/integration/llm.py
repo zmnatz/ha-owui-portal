@@ -184,7 +184,10 @@ class MakePageTool(PortalTool):
         'entities; add data-attribute="temperature" for an attribute. Any element '
         "with data-entity also gets data-state, for CSS such as "
         '[data-state="unlocked"]. For more, call ha.onUpdate(states => ...), where '
-        "states[NAME] is {state, text, name, unit, attributes, last_changed} or null."
+        "states[NAME] is {state, text, name, unit, attributes, last_changed} or null. "
+        "A calendar also has events: [{start, end, summary, location}], in order, from "
+        "this month to the end of the month after next. An all-day event has dates "
+        "without a time, and ends on the day after its last."
     )
     parameters = probatio.Schema(
         {
