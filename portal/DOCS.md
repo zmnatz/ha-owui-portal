@@ -18,7 +18,7 @@ If you already connected the integration to another Portal server, the app leave
 ## Options
 
 - **Install the integration:** adds the integration and keeps it up to date. If you have it from the Marketplace, the app does not touch it.
-- **Admin key:** only needed to open Portal's own page at `/admin`. Set your own and sign in there with it. Home Assistant learns the new key by itself.
+- **Admin key:** what you sign in with on Portal's Admin page, which **Open Web UI** opens. Without one, the app makes a key, which you find in **Settings** > **Devices & services** > **Open WebUI Portal** > **Configure**. Or set your own here. Home Assistant learns the new key by itself.
 - **Trusted proxies:** if screens open Portal through a reverse proxy with HTTPS, enter the proxy's address. Otherwise pairing is blocked.
 
 ## Add it to Open WebUI (MCP with OAuth)
@@ -50,6 +50,7 @@ Use your Home Assistant address, not the app's port 8000. For other AI apps, or 
 
 ## Good to know
 
+- **Open Web UI** opens Admin at your Home Assistant address, and only on your home network.
 - Anyone on your network can open Portal and ask to be added, but sees nothing until you approve the code.
 - The app can write to your Home Assistant configuration, to install the integration, and can send it a notification. Portal itself runs as a separate user without that access.
 - Screens and saved pages are part of the app's backup. So is the key.
