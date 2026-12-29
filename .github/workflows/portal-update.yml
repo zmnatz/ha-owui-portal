@@ -1,0 +1,22 @@
+name: portal update
+# Turns Dependabot's pull request for a new Portal version into an issue for an agent.
+on:
+  pull_request:
+    branches: [develop]
+    paths: [requirements-portal.txt]
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: portal-update
+jobs:
+  issue:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PR: ${{ github.event.pull_request.number }}
+        run: .github/scripts/portal-issue.sh

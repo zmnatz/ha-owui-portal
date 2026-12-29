@@ -1,6 +1,7 @@
 """Run the integration against a real Portal server.
 
-PORTAL_COMMAND is the `oportal` to start, for example `uvx oportal@0.5.2`.
+PORTAL_COMMAND is the `oportal` to start, for example `uvx oportal@0.4.3`. Without
+it, the version in requirements-portal.txt is started.
 """
 
 import asyncio
@@ -13,6 +14,7 @@ import subprocess
 import time
 import urllib.request
 from http.cookies import SimpleCookie
+from pathlib import Path
 
 import aiohttp
 
@@ -28,6 +30,16 @@ ADMIN = "admin-key"
 _addresses = itertools.count()
 
 
+def _portal_command() -> str:
+    pins = Path(__file__).parent.parent / "requirements-portal.txt"
+    version = next(
+        line.removeprefix("oportal==")
+        for line in pins.read_text().splitlines()
+        if line.startswith("oportal==")
+    )
+    return f"uvx oportal@{version}"
+
+
 @pytest.fixture(scope="session")
 def portal_url(tmp_path_factory):
     """Start Portal on a free port, with its own data."""
@@ -38,7 +50,7 @@ def portal_url(tmp_path_factory):
     folder = tmp_path_factory.mktemp("portal")
     process = subprocess.Popen(
         [
-            *shlex.split(os.environ.get("PORTAL_COMMAND", "uvx oportal@0.5.2")),
+            *shlex.split(os.environ.get("PORTAL_COMMAND") or _portal_command()),
             *("--isolated", "--host", "127.0.0.1", "--port", str(port)),
             *("--admin-api-key", ADMIN, "--cwd", str(folder)),
         ],

@@ -232,6 +232,8 @@ If the app can't sign in with OAuth, create a long-lived access token in your Ho
 
 The repository follows gitflow. Branch from `develop`, and open pull requests into it. `main` is the latest release.
 
+Dependabot watches the Portal version in `requirements-portal.txt`. A new one becomes an issue labelled `ready-for-agent`.
+
 To release, run **Actions** > **release** > **Run workflow**. It opens a pull request from `release/<version>` into `main`. Merging it, with a merge commit, tags the version, publishes the GitHub release and merges `main` back into `develop`. This needs the `RELEASE_TOKEN` [secret](https://github.com/zmnatz/github-workflows#the-token).
 
 The app on the [`app`](https://github.com/zmnatz/ha-owui-portal/tree/app) branch has the same version. After a release, run its `sync.sh` and merge into `app`.

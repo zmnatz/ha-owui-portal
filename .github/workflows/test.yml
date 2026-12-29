@@ -11,9 +11,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        portal: ["0.5.2", "0.4.3"]
+        # current is the version in requirements-portal.txt.
+        portal: ["current", "0.4.3"]
     env:
-      PORTAL_COMMAND: uvx oportal@${{ matrix.portal }}
+      PORTAL_COMMAND: ${{ matrix.portal != 'current' && format('uvx oportal@{0}', matrix.portal) || '' }}
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v6
