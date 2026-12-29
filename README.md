@@ -9,8 +9,6 @@
 > - Anyone who can see a screen can see what is on it.
 > - This is a community project. Home Assistant and Open WebUI don't review or support it.
 
-[![Open this repository in your Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=zmnatz&repository=ha-owui-portal&category=integration)
-
 A Home Assistant custom integration that puts live dashboards on [Portal](https://github.com/open-webui/portal) screens. Ask for them through any voice satellite or Assist chat:
 
 > Show the front lock, the garage and the weather on the kitchen tablet.
@@ -49,6 +47,8 @@ There are two ways:
    If you already have the integration from the Marketplace, update it there first. The app leaves that copy alone, and needs version 0.2.0 or later.
 5. [Add your screens](#add-screens), then continue from [step 4](#4-let-your-assistant-use-it).
 6. To use Portal from Open WebUI or another AI app too, [add it over MCP with OAuth](#add-it-to-open-webui-with-oauth).
+
+[![Open this repository in your Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=zmnatz&repository=ha-owui-portal&category=integration)
 
 #### Open Portal's Admin page
 
