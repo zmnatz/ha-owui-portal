@@ -2,7 +2,8 @@
 
 ## 0.1.3
 
-- One browser can be several screens, with `/portal?screen=left` and so on. Restart Home Assistant after this update.
+- Portal 0.5.0. Screens stay approved. Restart Home Assistant after this update, then reload the screens that are open once. Later updates reload them by themselves.
+- One browser can be several screens, with `/portal?screen=left` and so on.
 
 ## 0.1.2
 

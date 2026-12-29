@@ -58,8 +58,22 @@ _SHIM = """<script>(() => {
     && !url.startsWith(base + '/') ? base + url : url;
   const { fetch, EventSource } = window;
   window.fetch = (url, options) => fetch(move(url), options);
+  // A screen stays open for months. Load the new viewer when Portal was updated.
+  let version;
+  const renew = async () => {
+    try {
+      const response = await fetch(base + '/_app/version.json', { cache: 'no-store' });
+      if (!response.ok) return;
+      const now = (await response.json()).version;
+      if (version && now !== version) location.reload();
+      version = now;
+    } catch { /* The next connection tries again. */ }
+  };
   window.EventSource = class extends EventSource {
-    constructor(url, options) { super(move(url), options); }
+    constructor(url, options) {
+      super(move(url), options);
+      this.addEventListener('open', renew);
+    }
   };
   const page = (html) => String(html).replace(/(["'`])\\/(files\\/|proxy\\?)/g, `$1${base}/$2`);
   const { setAttribute } = Element.prototype;

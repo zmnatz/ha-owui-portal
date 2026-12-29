@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json as jsonlib
 from dataclasses import dataclass
 from typing import Any
 
@@ -12,6 +13,7 @@ from yarl import URL
 from .const import RESPONSE_SECONDS
 
 TIMEOUT = aiohttp.ClientTimeout(total=15)
+STATE_KEY = "home_assistant"
 
 
 class PortalError(HomeAssistantError):
@@ -104,6 +106,8 @@ class PortalClient:
         self._url = url
         self._headers = {"X-API-Key": key}
         self._admin = True
+        # Portal 0.5.0 replaced a page's data with state, which it merges.
+        self._has_state = False
 
     async def _request(
         self,
@@ -139,9 +143,15 @@ class PortalClient:
         except (aiohttp.ClientError, TimeoutError, ValueError) as err:
             raise PortalError(f"Cannot reach Portal: {err or type(err).__name__}") from err
 
+    async def _async_state(self, **params: str) -> dict[str, Any]:
+        """Return Portal's state, and note which version's API it has."""
+        state = await self._request("GET", "/portal", params=params)
+        self._has_state = "data" not in state
+        return state
+
     async def async_viewers(self) -> Listing:
         """Return the viewers, and the screens that wait for approval."""
-        state = await self._request("GET", "/portal")
+        state = await self._async_state()
         paired: dict[str, Viewer] = {}
         pending: dict[str, PendingScreen] = {}
         complete = False
@@ -182,7 +192,7 @@ class PortalClient:
 
     async def async_screen(self, viewer: str) -> str | None:
         """Return the HTML a viewer is showing."""
-        return (await self._request("GET", "/portal", params={"viewer": viewer}))["content"]
+        return (await self._async_state(viewer=viewer))["content"]
 
     async def async_library(self, viewer: str) -> list[SavedPage]:
         """Return the pages Portal saved for a viewer, newest first."""
@@ -207,7 +217,12 @@ class PortalClient:
 
     async def async_set_data(self, viewer: str, data: dict[str, Any]) -> None:
         """Send new data to the page on screen without reloading it."""
-        await self._request("POST", "/portal/data", params={"viewer": viewer}, json=data)
+        path = "/portal/data"
+        if self._has_state:
+            # As text, so that Portal replaces it whole. Merging would keep
+            # attributes that an entity no longer has.
+            path, data = "/portal/state", {STATE_KEY: jsonlib.dumps(data)}
+        await self._request("POST", path, params={"viewer": viewer}, json=data)
 
     async def async_overlay(self, viewer: str, content: str, seconds: float) -> None:
         """Show something on top of the screen for a while."""

@@ -118,6 +118,7 @@ class DashboardManager:
                 for viewer, item in data["active"].items()
                 if item["dashboard"] in self.dashboards
             }
+        await self._async_recover()
         self._track()
         self._stop_heartbeat = async_track_time_interval(
             self.hass, self._async_heartbeat, HEARTBEAT, cancel_on_shutdown=True
@@ -254,6 +255,24 @@ class DashboardManager:
         self.active[viewer] = {"dashboard": key, "digest": _digest(content)}
         await self.client.async_set_data(viewer, self._values(dashboard))
 
+    async def _async_recover(self) -> None:
+        """Take dashboards that are on a screen but no longer known to be back.
+
+        Versions before 0.2.2 let go of them once Portal was updated to 0.5.0.
+        """
+        known = {
+            pages.without_helper(dashboard.render()): key
+            for key, dashboard in self.dashboards.items()
+        }
+        for viewer in self.coordinator.data.keys() - self.active.keys() if known else ():
+            try:
+                content = await self.client.async_screen(viewer)
+            except PortalError as err:
+                LOGGER.debug("Could not read what %s shows: %s", viewer, err)
+                continue
+            if content and (key := known.get(pages.without_helper(content))):
+                self.active[viewer] = {"dashboard": key, "digest": _digest(content)}
+
     async def _async_is_ours(self, viewer: str) -> bool:
         """Check that a viewer still shows our page.
 
@@ -328,12 +347,19 @@ class DashboardManager:
         """Send values to the viewers whose entities changed."""
         async with self._lock:
             dirty, self._dirty = self._dirty, set()
-            before = len(self.active)
+            before, renewed = len(self.active), False
             for viewer in dirty:
                 if not (dashboard := self.showing(viewer)):
                     continue
                 try:
-                    if await self._async_is_ours(viewer):
+                    if not await self._async_is_ours(viewer):
+                        continue
+                    active = self.active[viewer]
+                    if active["digest"] != _digest(dashboard.render()):
+                        # An update changed how pages are made.
+                        await self._async_publish(viewer, active["dashboard"])
+                        renewed = True
+                    else:
                         await self.client.async_set_data(viewer, self._values(dashboard))
                 except PortalNotFoundError:
                     # Unpaired, or taken away from this key.
@@ -341,5 +367,5 @@ class DashboardManager:
                 except PortalError as err:
                     # The next heartbeat tries again.
                     LOGGER.debug("Could not send values to %s: %s", viewer, err)
-            if len(self.active) != before:
+            if renewed or len(self.active) != before:
                 await self._async_changed()
