@@ -56,7 +56,7 @@ async def family(hass, portal):
 
 
 async def stores(portal):
-    return {store["name"]: store["id"] for store in await portal.call("GET", "/stores")}
+    return {store["name"].rpartition(" ")[0]: store["id"] for store in await portal.call("GET", "/stores")}
 
 
 async def summaries(portal, name="Home Assistant: Week"):
@@ -66,7 +66,7 @@ async def summaries(portal, name="Home Assistant: Week"):
 
 async def push(hass, manager):
     for key in manager.dashboards:
-        manager.calendars.expire(key)
+        manager.stores.expire(key)
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
     await hass.async_block_till_done(wait_background_tasks=True)
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=65))
@@ -118,7 +118,7 @@ async def test_store_comes_back_and_goes_with_its_dashboard(hass, portal, setup,
     assert await summaries(portal) == {"calendar.family": ["Trash", "Swim"]}
 
     # Home Assistant lost track of it.
-    manager.calendars.ids.clear()
+    manager.stores.ids.clear()
     await push(hass, manager)
     assert await stores(portal) == {"Home Assistant: Week": second}
 

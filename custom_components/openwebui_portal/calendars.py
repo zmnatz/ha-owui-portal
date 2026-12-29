@@ -22,13 +22,15 @@ from .const import EVENTS_INTERVAL, EVENTS_LIMIT, EVENTS_SECONDS, LOGGER
 _FIELDS = ("start", "end", "summary", "location")
 
 
-class CalendarStores:
+class DashboardStores:
     """Keeps the events and to-do items of dashboards in Portal up to date."""
 
     def __init__(self, hass: HomeAssistant, client: PortalClient) -> None:
         """Initialize without stores."""
         self.hass = hass
         self.client = client
+        # Tells this Home Assistant from others that use the same Portal.
+        self.owner = ""
         # Dashboard key to store ID. The manager saves this.
         self.ids: dict[str, str] = {}
         self._sent: dict[str, dict[str, Any]] = {}
@@ -76,7 +78,7 @@ class CalendarStores:
                     del self.ids[key]
             if key not in self.ids:
                 self.ids[key] = await async_create_or_take(
-                    self.client, store_name(key, name), data
+                    self.client, store_name(self.owner, key, name), data
                 )
         except PortalForbiddenError as err:
             if not self._warned:
@@ -152,15 +154,13 @@ class CalendarStores:
         return list(await asyncio.gather(*(read(*item) for item in entities.items())))
 
 
-def store_name(key: str, name: str, suffix: str = "") -> str:
+def store_name(owner: str, key: str, name: str, suffix: str = "") -> str:
     """Return the name of a dashboard's store, of up to the 64 characters Portal takes.
 
-    A store with the name is taken over, so names that are cut must still differ.
+    A store with the name is taken over. So it must differ from that of another
+    dashboard whose name is cut, and of another Home Assistant with the same one.
     """
-    full = f"Home Assistant: {name}{suffix}"
-    if len(full) <= 64:
-        return full
-    suffix = f" {sha256(key.encode()).hexdigest()[:8]}{suffix}"
+    suffix = f" {sha256(f'{owner} {key}'.encode()).hexdigest()[:8]}{suffix}"
     return f"Home Assistant: {name}"[: 64 - len(suffix)] + suffix
 
 

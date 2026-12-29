@@ -9,7 +9,7 @@ Change the names in the prompts to those of your own screens and devices. The ho
 | You type in | You get |
 | --- | --- |
 | Home Assistant's assistant, by voice or in Assist chat | A dashboard with live values: [the examples below](#ask-home-assistants-assistant) |
-| Claude, ChatGPT, Open WebUI or another app that is [connected over MCP](../README.md#mcp) | A page that stays as the app made it, [without live values](#ask-another-ai-app) |
+| Claude, ChatGPT, Open WebUI or another app that is [connected over MCP](../README.md#mcp) | Either: [a dashboard with live values](#with-live-values), or a page that stays as the app made it |
 
 ## Ask Home Assistant's assistant
 
@@ -123,9 +123,19 @@ Type this one in Claude, ChatGPT, Open WebUI or another app, not in Home Assista
 
 **Needs:** the app [connected to Portal over MCP](../README.md#mcp).
 
-This suits things that don't change by themselves, such as a recipe, a plan or a list. **These pages don't get live values from Home Assistant.** If such an app writes that a door is locked, that is what it was when the page was made. For a door, ask Home Assistant's assistant.
+This suits things that don't change by themselves, such as a recipe, a plan or a list.
 
 The page takes the place of a dashboard that was on the screen. To get the dashboard back, ask Home Assistant's assistant: "Show Morning on the kitchen tablet."
+
+### With live values
+
+> Use Portal to make a live Home Assistant dashboard called Doors with my locks and the garage door, and put it on the kitchen tablet.
+
+**Needs:** the app connected at your Home Assistant address, not at Portal's own, and the entities exposed to Assist.
+
+The app finds your entities and makes the page once. After that, Home Assistant keeps the values up to date, as for a dashboard from its own assistant. If you had connected the app before this was added, it may have to reload its list of tools.
+
+Say that it is for Home Assistant, as above. Otherwise the app can use Portal's own tool, which writes values into the page as they are at that moment. If a page says that a door is locked, check that it is one of these: ask Home Assistant's assistant which dashboards it has.
 
 ## How values reach a screen
 

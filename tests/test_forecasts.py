@@ -292,7 +292,7 @@ async def test_forecasts_give_way_when_there_is_too_much(hass, portal, setup, we
     hass.states.async_set("sensor.big", "1", {"list": ["x" * 100] * 540})
     await make(hass, viewer, "Morning", entities=["weather.home", "sensor.big"])
     assert (await shown(portal, viewer))["forecast"]
-    hass.states.async_set("sensor.big", "2", {"list": ["x" * 100] * 575})
+    hass.states.async_set("sensor.big", "2", {"list": ["x" * 100] * 590})
     await push(hass)
     assert (await shown(portal, viewer, "sensor.big"))["state"] == "2"
     assert (await shown(portal, viewer))["forecast"] == {}

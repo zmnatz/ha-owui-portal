@@ -3,3 +3,6 @@ pytest-homeassistant-custom-component
 gazetteer-matcher
 hassil
 home-assistant-intents
+# What Home Assistant's own tts needs.
+mutagen
+ha-ffmpeg

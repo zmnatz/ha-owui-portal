@@ -1,6 +1,7 @@
 """To-do lists, which screens show and tick."""
 
 import asyncio
+import re
 from datetime import timedelta
 
 import aiohttp
@@ -11,6 +12,9 @@ from homeassistant.components.todo.const import DATA_COMPONENT
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+from custom_components.openwebui_portal.api import PortalError
+from custom_components.openwebui_portal.calendars import store_name
 
 from .conftest import serve
 from .test_assist import tools  # noqa: F401
@@ -65,15 +69,22 @@ async def stores(portal):
         pytest.skip("Portal 0.4 has no stores")
 
 
-async def store(portal, name="Home Assistant: House"):
-    ids = {item["name"]: item["id"] for item in await portal.call("GET", "/stores")}
-    return await portal.call("GET", f"/stores/{ids[name]}")
+EVENTS, TICKS = "Home Assistant: House", "Home Assistant: House (ticks)"
+
+
+async def names(portal):
+    """Return the store IDs by name, without what tells Home Assistants apart."""
+    stores = await portal.call("GET", "/stores")
+    return {re.sub(r" [0-9a-f]{8}(?= \(ticks\)$|$)", "", item["name"]): item["id"] for item in stores}
+
+
+async def store(portal, name=EVENTS):
+    return await portal.call("GET", f"/stores/{(await names(portal))[name]}")
 
 
 async def tick(portal, data):
     """Write to the store for ticks, as a page can."""
-    ids = {item["name"]: item["id"] for item in await portal.call("GET", "/stores")}
-    await portal.call("PATCH", f"/stores/{ids['Home Assistant: House (ticks)']}", data)
+    await portal.call("PATCH", f"/stores/{(await names(portal))[TICKS]}", data)
     async with asyncio.timeout(5):
         while await store(portal, "Home Assistant: House (ticks)"):
             await asyncio.sleep(0.05)
@@ -159,7 +170,7 @@ async def test_a_list_that_cannot_be_changed(hass, portal, setup, lists, stores)
     await setup()
     await make(hass, viewer, "House", entities=["todo.shopping"])
     assert not (await store(portal))["lists"][0]["tick"]
-    assert [s["name"] for s in await portal.call("GET", "/stores")] == ["Home Assistant: House"]
+    assert list(await names(portal)) == [EVENTS]
 
 
 async def test_old_ticks_are_not_acted_on(hass, portal, setup, lists, stores):
@@ -167,9 +178,8 @@ async def test_old_ticks_are_not_acted_on(hass, portal, setup, lists, stores):
     entry = await setup()
     await make(hass, viewer, "House", entities=["todo.shopping"])
     assert await hass.config_entries.async_unload(entry.entry_id)
-    ids = {item["name"]: item["id"] for item in await portal.call("GET", "/stores")}
     await portal.call(
-        "PATCH", f"/stores/{ids['Home Assistant: House (ticks)']}", {"todo.shopping": {"1": "completed"}}
+        "PATCH", f"/stores/{(await names(portal))[TICKS]}", {"todo.shopping": {"1": "completed"}}
     )
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
@@ -232,7 +242,7 @@ async def test_a_card_cannot_tick(hass, portal, setup, lists, stores, card):  # 
     await shown()
     await push(hass)
     assert statuses(await store(portal)) == {"todo.shopping": {"1": "needs_action", "2": "completed"}}
-    assert [s["name"] for s in await portal.call("GET", "/stores")] == ["Home Assistant: House"]
+    assert list(await names(portal)) == [EVENTS]
 
 
 async def test_a_list_that_is_gone_for_a_while(hass, portal, setup, lists, stores):
@@ -296,5 +306,52 @@ async def test_long_names_do_not_share_a_store(hass, portal, setup, lists, store
     await setup()
     for viewer, end in zip(viewers, ("up", "down"), strict=True):
         await make(hass, viewer, f"Everything that is on the shopping list {end}", entities=["todo.shopping"])
-    names = [s["name"] for s in await portal.call("GET", "/stores")]
-    assert len([name for name in names if name.endswith("(ticks)")]) == 2
+    stores = [s["name"] for s in await portal.call("GET", "/stores")]
+    assert len([name for name in stores if name.endswith("(ticks)")]) == 2
+
+
+async def test_two_home_assistants_do_not_share_a_store(hass, portal, setup, lists, stores):
+    viewer = await portal.connect("Kitchen")
+    await setup()
+    await make(hass, viewer, "House", entities=["todo.shopping"])
+    other = [store_name("another", "house", "House", suffix) for suffix in ("", " (ticks)")]
+    theirs = [(await portal.call("POST", "/stores", {"name": name, "data": {}}))["id"] for name in other]
+    assert len(set(theirs)) == 2 and len(await portal.call("GET", "/stores")) == 4
+
+
+async def test_a_ticked_item_stays_on_a_long_list(hass, portal, setup, lists, stores):
+    shopping = lists[0]
+    shopping.change([TodoItem(uid=str(i), summary=str(i), status=OPEN) for i in range(105)])
+    viewer = await portal.connect("Kitchen")
+    await setup()
+    await make(hass, viewer, "House", entities=["todo.shopping"])
+    await tick(portal, {"todo.shopping": {"3": "completed"}})
+    await push(hass)
+    shown = statuses(await store(portal))["todo.shopping"]
+    assert len(shown) == 100 and shown["3"] == "completed"
+    await tick(portal, {"todo.shopping": {"3": "needs_action"}})
+    assert shopping.statuses()["3"] == OPEN
+
+
+@pytest.mark.parametrize("applied", [True, False])
+async def test_ticks_survive_an_unclear_answer(hass, portal, setup, lists, stores, applied):
+    """Portal can have emptied the store, or not, when the answer does not arrive."""
+    viewer = await portal.connect("Kitchen")
+    entry = await setup()
+    await make(hass, viewer, "House", entities=["todo.shopping"])
+    client, failures = entry.runtime_data.manager.client, []
+    update = client.async_update_store
+    ticks = (await names(portal))[TICKS]
+
+    async def unclear(store, data, rev=None):
+        if store == ticks and not failures:
+            failures.append(rev)
+            if applied:
+                await update(store, data, rev)
+            raise PortalError("timeout")
+        return await update(store, data, rev)
+
+    client.async_update_store = unclear
+    await tick(portal, {"todo.shopping": {"1": "completed"}})
+    await asyncio.sleep(0.5)
+    assert failures and [item[2] for item in lists[0].updates] == [DONE]

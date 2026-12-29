@@ -9,6 +9,7 @@ new status for an item that is on a list of this dashboard is taken from it.
 from __future__ import annotations
 
 import asyncio
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -19,7 +20,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .api import PortalClient, PortalConflictError, PortalError, PortalNotFoundError
 from .calendars import async_create_or_take, store_name
-from .const import ITEMS_SECONDS, LOGGER, TICKS_LIMIT
+from .const import ITEMS_LIMIT, ITEMS_SECONDS, LOGGER, TICKED_SECONDS, TICKS_LIMIT
 
 _FIELDS = ("uid", "summary", "status", "due")
 _STATUSES = ("needs_action", "completed")
@@ -91,9 +92,13 @@ class TickStores:
         self.hass = hass
         self.client = client
         self.may_tick = may_tick
+        # Tells this Home Assistant from others that use the same Portal.
+        self.owner = ""
         # Dashboard key to store ID. The manager saves this.
         self.ids: dict[str, str] = {}
         self._watching: dict[str, asyncio.Task[None]] = {}
+        # When an item of a list was last ticked on a screen.
+        self._ticked: dict[tuple[str, str], float] = {}
         self._stop_listener = hass.bus.async_listen_once(
             EVENT_HOMEASSISTANT_STOP, self._async_home_assistant_stops
         )
@@ -108,7 +113,8 @@ class TickStores:
             except PortalNotFoundError:
                 del self.ids[key]
         if key not in self.ids:
-            store = await async_create_or_take(self.client, store_name(key, name, " (ticks)"), {})
+            full = store_name(self.owner, key, name, " (ticks)")
+            store = await async_create_or_take(self.client, full, {})
             await self._async_take(store)
             self.ids[key] = store
         # Not a task of Home Assistant's: it only ends when it is cancelled.
@@ -145,27 +151,55 @@ class TickStores:
         self._stop_listener = None
         self.async_keep(set())
 
-    async def _async_take(self, store: str, since: str | None = None) -> tuple[dict, str]:
-        """Read a store and empty it. Return what was in it, and the rev read."""
-        data, rev = await self.client.async_read_store(store, since)
+    @callback
+    def async_shorten(self, entity_id: str, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Return as many items as a screen gets.
+
+        Done ones come last. One that was just ticked on a screen stays for a
+        while all the same, so that a slip can be undone there.
+        """
+        now = time.monotonic()
+        self._ticked = {
+            item: at for item, at in self._ticked.items() if now - at < TICKED_SECONDS
+        }
+        rest = items[ITEMS_LIMIT:]
+        kept = [item for item in rest if (entity_id, item.get("uid")) in self._ticked]
+        return items[: ITEMS_LIMIT - len(kept)] + kept
+
+    async def _async_take(self, store: str) -> None:
+        """Empty a store."""
+        data, rev = await self.client.async_read_store(store)
         if data:
-            # Fails if the screen wrote again, so that nothing is lost or taken twice.
             await self.client.async_update_store(store, dict.fromkeys(data), rev)
-        return data, rev
 
     async def _async_watch(self, key: str, store: str) -> None:
         """Wait for ticks and take them, until cancelled or the store is gone."""
-        rev = None
+        rev = done = None
         while True:
             try:
-                data, rev = await self._async_take(store, rev)
-                if data:
+                data, rev = await self.client.async_read_store(store, rev)
+                if not data:
+                    continue
+                unclear = None
+                try:
+                    # Fails if the screen wrote again, so that nothing is lost.
+                    await self.client.async_update_store(store, dict.fromkeys(data), rev)
+                except (PortalConflictError, PortalNotFoundError):
+                    raise
+                except PortalError as err:
+                    # The store can be empty all the same, so this may be the last of the ticks.
+                    unclear = err
+                if rev != done:
+                    done = rev
                     # They are no longer in the store, so finish them even when the
                     # screen shows something else before that.
                     await asyncio.shield(
                         self.hass.async_create_task(self._async_tick(key, data), "Portal ticks")
                     )
                     await asyncio.sleep(0.5)  # A screen cannot keep Home Assistant busy.
+                if unclear:
+                    rev = None  # Look again now, not once something changes.
+                    raise unclear
             except PortalConflictError:
                 await asyncio.sleep(0.1)
             except PortalNotFoundError:
@@ -195,6 +229,7 @@ class TickStores:
                 if not left:
                     return
                 left -= 1
+                self._ticked[entity_id, uid] = time.monotonic()
                 try:
                     await self.hass.services.async_call(
                         "todo",

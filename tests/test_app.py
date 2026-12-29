@@ -12,6 +12,7 @@ from homeassistant.setup import async_setup_component
 from yarl import URL
 
 from .conftest import ADMIN, DOMAIN, Portal, serve
+from .test_assist import add_state
 from .test_setup import state
 
 
@@ -258,10 +259,54 @@ async def test_mcp(hass, portal, setup, mcp):
     assert (await mcp("tools/list"))[0] == 502
 
 
+def answer(text):
+    """Return the result in an MCP answer, which is JSON or an event."""
+    lines = [line.removeprefix("data:") for line in text.splitlines() if line.startswith(("data:", "{"))]
+    return json.loads(lines[0])["result"]
+
+
+async def test_live_dashboards_over_mcp(hass, portal, setup, mcp):
+    viewer = await portal.connect("Kitchen")
+    await setup()
+    add_state(hass, "lock.front", "locked", "Front Lock")
+    add_state(hass, "lock.back", "locked", "Back Lock", exposed=False)
+
+    listed = {tool["name"]: tool for tool in answer((await mcp("tools/list"))[1])["tools"]}
+    assert "set_portal" in listed
+    tool = listed[f"{DOMAIN}__make_custom_page"]
+    assert tool["inputSchema"]["required"] == ["name", "html", "entities"]
+    assert "screen" in tool["inputSchema"]["properties"]
+    assert listed[f"{DOMAIN}__list_entities"]["annotations"]["readOnlyHint"]
+
+    async def call(tool, **arguments):
+        status, text = await mcp("tools/call", name=f"{DOMAIN}__{tool}", arguments=arguments)
+        result = answer(text)
+        assert status == 200
+        return result["isError"], json.loads(result["content"][0]["text"])
+
+    error, found = await call("list_entities", domain="lock")
+    assert not error and [item["id"] for item in found["entities"]] == ["lock.front"]
+    assert (await call("list_entities", search="nothing"))[1]["entities"] == []
+
+    page = {"name": "Doors", "html": '<b data-entity="lock.front"></b>', "screen": "Kitchen"}
+    error, result = await call("make_custom_page", entities=["lock.front"], **page)
+    assert not error and result["shown"], result
+    assert (await portal.data(viewer))["states"]["lock.front"]["state"] == "locked"
+    hass.states.async_set("lock.front", "unlocked", {"friendly_name": "Front Lock"})
+    await portal.values(viewer, lambda states: states["lock.front"]["state"] == "unlocked")
+
+    error, result = await call("make_custom_page", entities=["lock.back"], **page)
+    assert error and "lock.back" in result["error"]
+    assert (await call("make_custom_page"))[0]
+    for params in ({"name": f"{DOMAIN}__list_entities", "arguments": "x"}, {"name": ["x"]}, {}):
+        assert (await mcp("tools/call", **params))[0] < 500
+
+
 async def test_mcp_is_for_administrators(hass, portal, setup, mcp, hass_admin_user):
     await setup()
     hass_admin_user.groups = []
     assert (await mcp("tools/list"))[0] == 401
+    assert (await mcp("tools/call", name=f"{DOMAIN}__list_entities", arguments={}))[0] == 401
 
 
 async def test_configure_links_to_claude(hass, portal, setup):
