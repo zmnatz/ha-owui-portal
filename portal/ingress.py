@@ -6,6 +6,7 @@ This runs as Portal's user, and always sends the same page.
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+# The default for ingress_port in config.yaml.
 PORT = 8099
 PAGE = b"""<!doctype html>
 <html lang="en">
