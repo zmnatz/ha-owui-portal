@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.2.3.3
+## 0.2.3.4
 
-Test build of develop at 3f9b846. Not released yet:
+Test build of develop at 8052619. Not released yet:
 
+- feat: delete Portals as devices, and edit them in the card's editor (#37)
 - docs: a button to add the develop app (#33)
 - feat: describe a dashboard in the card's editor and let the assistant make it (#34)
 - ci: build the app from develop on the app-develop branch (#32)
