@@ -4,6 +4,7 @@ import asyncio
 
 import pytest
 from homeassistant.components import conversation
+from homeassistant.components.conversation import chat_log
 from homeassistant.components.conversation.const import DATA_COMPONENT
 from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
 from homeassistant.core import Context
@@ -81,8 +82,8 @@ class Editor:
         await self.send(command, **data)
         return await self.receive()
 
-    async def open(self):
-        answer = await self.call("draft")
+    async def open(self, **data):
+        answer = await self.call("draft", **data)
         assert answer["success"], answer
         self.subscription = answer["id"]
         self.draft = (await self.receive())["event"]["draft"]
@@ -168,6 +169,49 @@ async def test_change_it_in_the_same_conversation(hass, portal, agent, editor, c
     [viewer] = (await paired(portal)).values()
     assert "Bigger" in (await portal.screen(viewer))["content"]
     assert manager(hass).find("Doors").note == "Somebody else's"
+
+
+async def test_turns_that_share_a_log(hass, agent, editor, monkeypatch):
+    """Since 2026.12, a conversation keeps its log, with the tools of the last turn."""
+    provide = chat_log.ChatLog.async_provide_llm_data
+
+    async def keep_tools(self, *args):
+        if self.llm_api is None:
+            await provide(self, *args)
+
+    monkeypatch.setattr(chat_log.ChatLog, "async_provide_llm_data", keep_tools)
+    monkeypatch.setattr(chat_log, "replace", lambda log, **_: log, raising=False)
+    agent.script = makes(note="Small")
+    assert "result" in await editor.ask("The front lock")
+    agent.script = makes(note="Bigger")
+    for text in ("Make it bigger", "Even bigger"):
+        answer = await editor.ask(text)
+        assert "result" in answer, answer
+    assert manager(hass).drafts[editor.draft].note == "Bigger"
+
+
+async def test_change_a_saved_dashboard(hass, agent, hass_ws_client, card):  # noqa: F811
+    await save(hass, "Doors", note="Old")
+    editor = await Editor(await hass_ws_client(hass)).open(dashboard="Doors")
+
+    async def change(call):
+        assert (await call("get_dashboard", name="Doors"))["note"] == "Old"
+        await makes(note="New")(call)
+
+    agent.script = change
+    assert (await editor.ask("Another note"))["result"]["name"] == "Doors"
+    assert "Doors" in agent.prompt
+    assert manager(hass).find("Doors").note == "Old"
+    assert (await editor.keep("Doors", replace=True))["success"]
+    assert manager(hass).find("Doors").note == "New"
+
+    # Leaving without saving changes nothing.
+    again = await Editor(editor.client).open(dashboard="Doors")
+    await again.discard()
+    await hass.async_block_till_done()
+    assert manager(hass).find("Doors").note == "New" and not manager(hass).drafts
+    error = (await editor.call("draft", dashboard="Gone"))["error"]
+    assert error["code"] == "gone" and "Gone" in error["message"]
 
 
 async def test_replaces_only_after_a_yes(hass, agent, editor):
