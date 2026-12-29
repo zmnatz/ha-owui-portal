@@ -164,7 +164,7 @@ They have `start`, `end`, `summary` and `location`, and run from this month to t
 
 ## MCP
 
-Other AI apps can use Portal through Home Assistant. Portal needs no hostname or key of its own for this:
+Other AI apps, such as [Open WebUI](#add-it-to-open-webui), can use Portal through Home Assistant. Portal needs no hostname or key of its own for this:
 
 - **Address:** your Home Assistant address, followed by `/api/openwebui_portal/mcp`
 - **Type:** Streamable HTTP
@@ -173,6 +173,34 @@ Other AI apps can use Portal through Home Assistant. Portal needs no hostname or
 If the app can't sign in that way, give it a long-lived access token as the bearer token. Create one in your Home Assistant profile > **Security**.
 
 It offers everything the integration's own Portal key allows. Either way of signing in also gives access to Home Assistant itself, so only connect apps you trust. An app that runs in the cloud can only connect if your Home Assistant is reachable from the internet.
+
+### Add it to Open WebUI
+
+These steps are for Open WebUI 0.14.3. You must be an administrator of both Open WebUI and Home Assistant.
+
+1. In Home Assistant, open your profile > **Security**. Under **Long-lived access tokens**, create a token and copy it.
+2. In Open WebUI, go to **Admin Panel** > **Settings** > **Integrations**. Under **Tools**, add a connection to **Connectors** and choose **MCP**.
+3. Fill in:
+
+   | Field | Value |
+   | --- | --- |
+   | Name | `Portal` |
+   | URL | `https://home.example.com/api/openwebui_portal/mcp`, with your own Home Assistant address. The Open WebUI server must be able to reach it |
+   | Auth | **Bearer**, with the token |
+
+4. Select **Verify Connection**, then save the connection, and save the page.
+5. In a chat, turn on **Portal** in the tools menu below the message box, and ask what is on your screens.
+
+At first only Open WebUI administrators can use the connection. Whoever you give access to it controls all of Portal through your token, so choose them with care.
+
+To have each person sign in to Home Assistant instead, set **Auth** to **OAuth 2.1 (CIMD)**, select **Register Client**, and save. They must be Home Assistant administrators too. This also needs:
+
+- Open WebUI at a public HTTPS address, set as its `WEBUI_URL`;
+- the Home Assistant address in **URL** to be the one in Home Assistant's **Settings** > **System** > **Network**. With any other, Open WebUI says that the server doesn't accept Client ID Metadata Documents.
+
+Pages that Open WebUI puts on a screen this way don't get live values from Home Assistant. For those, ask [Home Assistant's assistant](#ask-for) for the dashboard.
+
+### Good to know
 
 This is not an ingress address. Ingress only accepts a browser session from Home Assistant's own pages, which MCP apps don't have.
 
