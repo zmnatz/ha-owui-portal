@@ -65,7 +65,10 @@ _LIVE_VALUES = (
     "[{datetime, condition, temperature, templow, precipitation, "
     "precipitation_probability, wind_speed, humidity}]. "
     "daily has up to 8 days, with temperature as the high and templow as the low; "
-    "hourly has the next 24 hours. Either list, and any field but datetime, can be missing."
+    "hourly has the next 24 hours. Either list, and any field but datetime, can be missing. "
+    "A to-do list (todo) has items: [{uid, summary, status, due}], with status "
+    "needs_action or completed, and can_tick. ha.tick(NAME, uid, true or false) ticks an item "
+    "off or back on, if can_tick. That is all a page can change: no adding, renaming or deleting."
 )
 _CHANGES = ToolAnnotations(destructive=True, idempotent=True, open_world=False)
 
@@ -407,7 +410,7 @@ class DraftPageTool(DraftTool, MakePageTool):
         "Makes a dashboard for the card from your own HTML, for a design the tiles cannot do. "
         "Write one complete page with inline CSS that fills the card without scrolling. Size "
         "it in vw, vh and vmin, because the card can also be wider, narrower or on a phone. "
-        "Nothing on it can be tapped. " + _LIVE_VALUES
+        "Nothing on a card can be tapped, so can_tick is always false there. " + _LIVE_VALUES
     )
     parameters = probatio.Schema(_PAGE)
 

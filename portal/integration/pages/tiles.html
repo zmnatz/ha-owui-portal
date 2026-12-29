@@ -28,6 +28,17 @@
   .agenda .days { display: block }
   .agenda .icon, .agenda .value { display: none }
   .agenda .label { order: -1; font-weight: 700; color: inherit }
+  .items { display: none; align-self: stretch; flex: 1; min-height: 0; overflow-y: auto; text-align: left; font-size: max(16px, min(7cqh, 6cqw)) }
+  .items button { display: flex; align-items: center; gap: .5em; width: 100%; min-height: 2em; padding: 0; border: 0; background: none;
+    color: inherit; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation }
+  .items button:disabled { cursor: default }
+  .items i { flex: none; font-style: normal; font-size: 1.3em }
+  .items span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .items .done span { color: #8d97aa; text-decoration: line-through }
+  .items small { display: block; color: #8d97aa; font-size: .7em }
+  .checklist .items { display: block }
+  .checklist .icon, .checklist .value { display: none }
+  .checklist .label { font-weight: 700; color: inherit }
   .forecast { display: none; align-self: stretch; gap: 1cqw }
   .forecast div { flex: 1; min-width: 0; font-size: min(10cqh, 6cqw); line-height: 1.3; white-space: nowrap }
   .forecast span { display: block; color: #b9c2d3 }
@@ -95,7 +106,7 @@ function describe(item) {
 const tiles = config.tiles.map(ref => {
   const tile = document.createElement('div'), inner = document.createElement('div');
   tile.className = 'tile'; inner.className = 'in';
-  const parts = ['icon', 'value', 'label', 'days', 'forecast'].map(name => {
+  const parts = ['icon', 'value', 'label', 'days', 'forecast', 'items'].map(name => {
     const part = document.createElement('div');
     part.className = name; inner.append(part);
     return part;
@@ -141,6 +152,30 @@ function trim(box) {
     box.lastChild.remove();
 }
 
+function checklist(box, ref, item) {
+  // Leave it alone while nothing changed, or a tap in the meantime would be lost.
+  const drawn = JSON.stringify([item.items, item.can_tick]);
+  if (box.drawn === drawn) return;
+  box.drawn = drawn;
+  const top = box.scrollTop;
+  box.replaceChildren(...item.items.map(entry => {
+    const line = document.createElement('button'), mark = document.createElement('i'), text = document.createElement('span');
+    const done = entry.status === 'completed';
+    line.className = done ? 'done' : ''; line.disabled = !item.can_tick;
+    line.setAttribute('role', 'checkbox'); line.setAttribute('aria-checked', done);
+    mark.textContent = done ? '☑' : '☐'; text.textContent = entry.summary ?? '';
+    line.append(mark, text);
+    line.onclick = () => ha.tick(ref, entry.uid, !done);
+    return line;
+  }));
+  if (!item.can_tick) {
+    const note = document.createElement('small');
+    note.textContent = 'View only';
+    box.append(note);
+  }
+  box.scrollTop = top;
+}
+
 function outlook(box, days) {
   const today = new Date().toDateString();
   const degrees = value => value == null ? '–' : Math.round(value) + '°';
@@ -177,8 +212,10 @@ ha.onUpdate(states => {
     const busy = item?.events?.length && agenda(parts[3], item.events);
     const ahead = item?.forecast?.daily?.length;
     if (ahead) outlook(parts[4], item.forecast.daily);
-    tile.className = 'tile ' + (busy ? 'agenda' : ahead ? 'outlook ' + tone : tone);
+    const listed = item?.items?.length > 0;
+    tile.className = 'tile ' + (busy ? 'agenda' : ahead ? 'outlook ' + tone : listed ? 'checklist' : tone);
     if (busy) trim(parts[3]);
+    if (listed) checklist(parts[5], ref, item);
   }
 });
 </script>

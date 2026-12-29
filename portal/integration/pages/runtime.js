@@ -1,6 +1,8 @@
 (() => {
   const listeners = [];
-  let states = {}, updated = 0, events = {};
+  let states = {}, updated = 0, events = {}, lists = {};
+  // Ticks shown before Home Assistant has confirmed them.
+  const ticked = new Map();
 
   const words = value => {
     const text = String(value);
@@ -47,7 +49,7 @@
     if (!data?.states) return;
     for (const item of Object.values(data.states)) if (item) item.text = item.text ?? words(item.state);
     states = data.states;
-    addEvents();
+    addStored();
     // The display's own clock may be wrong, so correct by the server's age once.
     updated = first ? Date.parse(data.updated) || Date.now() : Date.now();
     first = false;
@@ -55,13 +57,43 @@
   }
   let first = true;
 
-  function addEvents() {
-    for (const [ref, item] of Object.entries(states)) if (item?.domain === 'calendar') item.events = events[ref] ?? [];
+  const ticks = () => window.portal?.stores?.home_assistant_ticks;
+
+  function addStored() {
+    for (const [ref, item] of Object.entries(states)) {
+      if (item?.domain === 'calendar') item.events = events[ref] ?? [];
+      if (item?.domain !== 'todo') continue;
+      // Without a store the items come with the values.
+      item.sent ??= item.items ?? [];
+      item.can_tick = Boolean(lists[ref]?.tick && ticks()?.access === 'write');
+      item.items = (lists[ref]?.items ?? item.sent).map(entry => {
+        const key = JSON.stringify([ref, entry.uid]), status = ticked.get(key)?.status;
+        if (status === entry.status) ticked.delete(key);
+        return status ? { ...entry, status } : entry;
+      });
+    }
+  }
+
+  function redraw() {
+    addStored();
+    if (updated && document.readyState !== 'loading') render();
+  }
+
+  function tick(ref, uid, done) {
+    if (!states[ref]?.can_tick) return;
+    const key = JSON.stringify([ref, uid]), mark = { status: done ? 'completed' : 'needs_action' };
+    const undo = () => { if (ticked.get(key) === mark) { ticked.delete(key); redraw(); } };
+    ticked.set(key, mark);
+    redraw();
+    ticks().update({ [ref]: { [uid]: mark.status } }).catch(undo);
+    // Home Assistant did not take it.
+    setTimeout(undo, 10000);
   }
 
   window.ha = {
     get states() { return states; },
     words,
+    tick,
     onUpdate(listener) {
       listeners.push(listener);
       if (Object.keys(states).length && document.readyState !== 'loading') listener(states);
@@ -75,11 +107,11 @@
       receive(JSON.parse(last = state.home_assistant));
     };
   } else if (window.portal) portal.ondata = receive;
-  // Calendar events come from a store that Home Assistant writes.
+  // Calendar events and to-do items come from a store that Home Assistant writes.
   if (window.portal?.stores?.home_assistant) portal.stores.home_assistant.onchange = data => {
     events = Object.fromEntries((data.calendars ?? []).map(calendar => [calendar.id, calendar.events]));
-    addEvents();
-    if (updated && document.readyState !== 'loading') render();
+    lists = Object.fromEntries((data.lists ?? []).map(list => [list.id, list]));
+    redraw();
   };
   addEventListener('DOMContentLoaded', () => { if (updated) { render(); age(); } });
   setInterval(age, 10000);
