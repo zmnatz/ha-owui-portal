@@ -27,7 +27,6 @@ from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from playwright.async_api import async_playwright
 
-from .conftest import DOMAIN
 from .test_app import mcp  # noqa: F401
 from .test_assist import add_state, tools  # noqa: F401
 from .test_setup import device
@@ -153,7 +152,9 @@ async def ask(tools, tool, **args):  # noqa: F811
 
 async def test_morning(hass, tablet, tools):  # noqa: F811
     kitchen = await tablet("Kitchen tablet", 7)
-    add_state(hass, "weather.home", "partlycloudy", "Weather", temperature=54, temperature_unit="°F")
+    add_state(
+        hass, "weather.home", "partlycloudy", "Weather", temperature=54, temperature_unit="°F"
+    )
     add_state(
         hass, "sensor.commute", "24", "Commute", unit_of_measurement="min", device_class="duration"
     )
