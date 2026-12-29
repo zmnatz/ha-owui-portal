@@ -65,7 +65,7 @@ The key manages all of Portal, so don't share it. If your Home Assistant address
 
 You need:
 
-- Home Assistant 2026.10 or later. The Marketplace is built in from 2026.11; on 2026.10, [use HACS](#home-assistant-202610-hacs).
+- Home Assistant 2026.11 or later.
 - A running [Portal](https://github.com/open-webui/portal) server that Home Assistant can reach, with at least one paired viewer.
 - A conversation agent that uses an LLM, such as Google Gemini. Home Assistant's built-in agent can't use these tools.
 
@@ -114,17 +114,13 @@ In Assist chat, before you try it by voice: "Show the garage door on the kitchen
 
 If it answers "I am not aware of any area called kitchen tablet", the assistant is still using the built-in agent. Go back to step 4.
 
-### Home Assistant 2026.10 (HACS)
-
-In HACS, open the three-dot menu > **Custom repositories**. Add `https://github.com/zmnatz/ha-owui-portal` with the integration type, download **Open WebUI Portal**, and restart Home Assistant. Then continue from step 2.
-
 ### Without the Marketplace
 
-Copy `custom_components/openwebui_portal` to `/config/custom_components/` and restart Home Assistant. Then continue from step 2. To update, replace the folder and restart.
+Copy `custom_components/openwebui_portal` to `/config/custom_components/` and restart Home Assistant. Then continue from step 2. To update, replace the folder, then restart as [below](#update-or-remove).
 
 ### Update or remove
 
-- **Update:** updates appear in **Settings** > **Updates**. Restart Home Assistant afterwards.
+- **Update:** updates appear in **Settings** > **Updates**. Once the new version is installed, Home Assistant offers a restart there too, within a minute.
 - **Remove:** open the repository in the Marketplace, then select the three-dot menu > **Uninstall**.
 
 ### Add screens

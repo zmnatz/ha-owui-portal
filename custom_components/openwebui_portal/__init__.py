@@ -26,6 +26,7 @@ from .mcp import PortalMcpView
 from .screen import AdminShortUrlView, AdminView, ScreenView, ShortUrlView
 from .services import async_setup_services
 from .timers import ScreenTimers
+from .updates import async_watch_updates
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
@@ -52,7 +53,8 @@ type PortalConfigEntry = ConfigEntry[PortalData]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the actions, the card, and the addresses for MCP and screens."""
+    """Register what does not need Portal, and watch for updates."""
+    await async_watch_updates(hass)
     async_setup_services(hass)
     for view in (
         PortalMcpView(),
