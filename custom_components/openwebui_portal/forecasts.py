@@ -11,7 +11,7 @@ import asyncio
 import time
 from collections import Counter
 from collections.abc import Iterable
-from datetime import datetime
+from datetime import datetime, timedelta
 from itertools import groupby
 from typing import Any
 
@@ -20,7 +20,14 @@ from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.util import dt as dt_util
 
-from .const import FORECAST_DAYS, FORECAST_HOURS, FORECAST_INTERVAL, FORECAST_SECONDS, LOGGER
+from .const import (
+    FORECAST_DAYS,
+    FORECAST_HOURS,
+    FORECAST_INTERVAL,
+    FORECAST_RETRY,
+    FORECAST_SECONDS,
+    LOGGER,
+)
 
 _FIELDS = (
     "condition",
@@ -42,26 +49,28 @@ class Forecasts:
         """Initialize without forecasts."""
         self.hass = hass
         self._kept: dict[str, dict[str, list[_Entry]]] = {}
-        self._read_at: dict[str, float] = {}
+        # What days were made from, for entities without a daily forecast.
+        self._parts: dict[str, list[_Entry]] = {}
+        self._next_read: dict[str, float] = {}
 
     @callback
     def get(self, entity_id: str) -> dict[str, list[_Entry]] | None:
         """Return what is still to come of the last forecast, by type.
 
-        There are always days, if there is anything. They are made from another
-        type for an entity without a daily forecast.
+        The types are daily and hourly. The days are made from another type for
+        an entity without a daily forecast.
         """
-        now = dt_util.now()
-        since = {
-            "daily": dt_util.start_of_local_day(),
-            "hourly": now.replace(minute=0, second=0, microsecond=0),
+        today = dt_util.start_of_local_day()
+        hour = dt_util.now().replace(minute=0, second=0, microsecond=0)
+        periods = {
+            "daily": (today, today + timedelta(days=FORECAST_DAYS)),
+            "hourly": (hour, hour + timedelta(hours=FORECAST_HOURS)),
         }
-        limits = {"daily": FORECAST_DAYS, "hourly": FORECAST_HOURS}
         result = {}
         for kind, entries in self._kept.get(entity_id, {}).items():
-            coming = [e for e in entries if e["datetime"] >= since[kind]][: limits[kind]]
-            if coming:
-                result[kind] = [_plain(entry) for entry in coming]
+            first, end = periods[kind]
+            if coming := [_plain(entry) for entry in entries if first <= entry["datetime"] < end]:
+                result[kind] = coming
         return result or None
 
     async def async_refresh(self, entity_ids: Iterable[str]) -> None:
@@ -72,23 +81,40 @@ class Forecasts:
         state = self.hass.states.get(entity_id)
         if state is None or state.state == STATE_UNAVAILABLE:
             return  # Keeps the last one, and reads again as soon as it is back.
-        read_at = self._read_at.get(entity_id)
-        if read_at is not None and time.monotonic() - read_at < FORECAST_INTERVAL.total_seconds():
+        if time.monotonic() < self._next_read.get(entity_id, 0):
             return
         kinds = _kinds(state)
-        read = await asyncio.gather(*(self._async_read(entity_id, kind) for kind in kinds))
-        kept = dict(self._kept.get(entity_id, {})) if kinds else {}
-        if kinds and read[0]:
-            kept["daily"] = _days(kinds[0], read[0])
-        if "hourly" in kinds and read[-1]:
-            kept["hourly"] = read[-1]
-        self._kept[entity_id] = kept
-        # An integration that is still starting has none yet: ask again the next time.
-        if [] not in read:
-            self._read_at[entity_id] = time.monotonic()
+        answers = await asyncio.gather(*(self._async_read(entity_id, kind) for kind in kinds))
+        read = dict(zip(kinds, answers, strict=True))
+        kept = self._kept.setdefault(entity_id, {})
+        if not kinds:
+            kept.clear()
+        elif entries := read[kinds[0]]:
+            kept["daily"] = self._days(entity_id, kinds[0], entries)
+        if hours := read.get("hourly"):
+            kept["hourly"] = hours
+        wait = FORECAST_RETRY if [] in answers else FORECAST_INTERVAL
+        self._next_read[entity_id] = time.monotonic() + wait.total_seconds()
+
+    def _days(self, entity_id: str, kind: str, entries: list[_Entry]) -> list[_Entry]:
+        if kind != "daily":
+            # A forecast starts now, but the high of today can be behind us.
+            today, start = dt_util.start_of_local_day(), entries[0]["datetime"]
+            passed = [
+                entry
+                for entry in self._parts.get(entity_id, ())
+                if today <= entry["datetime"] < start
+            ]
+            self._parts[entity_id] = entries = passed + entries
+            entries = _make_days(kind, entries)
+        # At noon, a day has the same name on a screen in another time zone.
+        return [entry | {"datetime": entry["datetime"].replace(hour=12)} for entry in entries]
 
     async def _async_read(self, entity_id: str, kind: str) -> list[_Entry] | None:
-        """Return a forecast, or nothing if it cannot be read."""
+        """Return a forecast, which is empty if there is none now.
+
+        Returns None if the answer took too long, as the next one probably will.
+        """
         try:
             async with asyncio.timeout(FORECAST_SECONDS):
                 response = await self.hass.services.async_call(
@@ -105,10 +131,13 @@ class Forecasts:
                 for entry in response[entity_id]["forecast"]
                 if (moment := _moment(entry.get("datetime"), kind))
             ]
+        except TimeoutError:
+            LOGGER.debug("The %s forecast of %s took too long", kind, entity_id)
+            return None
         except Exception as err:  # noqa: BLE001
             # Whatever a weather integration raises, the values must still be sent.
             LOGGER.debug("Could not read the %s forecast of %s: %r", kind, entity_id, err)
-            return None
+            return []
 
 
 def _kinds(state: State) -> list[str]:
@@ -124,19 +153,18 @@ def _kinds(state: State) -> list[str]:
     return kinds
 
 
-def _moment(text: str, kind: str) -> datetime | None:
+def _moment(value: str | datetime, kind: str) -> datetime | None:
     """Return the local time of an entry."""
-    moment = dt_util.parse_datetime(text)
+    # Some integrations do not make it text.
+    moment = value if isinstance(value, datetime) else dt_util.parse_datetime(value)
     if moment and kind == "daily" and moment.isoformat().endswith("T00:00:00+00:00"):
         # This is a date. West of UTC, that time is still on the day before.
         moment = moment.replace(tzinfo=None)
     return dt_util.as_local(moment) if moment else None
 
 
-def _days(kind: str, entries: list[_Entry]) -> list[_Entry]:
-    """Make one entry per day of the entries of any type."""
-    if kind == "daily":
-        return entries
+def _make_days(kind: str, entries: list[_Entry]) -> list[_Entry]:
+    """Make one entry per day of a forecast by day and night, or by hour."""
     days = []
     for _, group in groupby(entries, lambda entry: entry["datetime"].date()):
         parts = list(group)
@@ -151,7 +179,9 @@ def _days(kind: str, entries: list[_Entry]) -> list[_Entry]:
         conditions = Counter(e["condition"] for e in light or parts if "condition" in e)
         made = {
             "condition": next(iter(conditions.most_common(1)), (None,))[0],
-            "temperature": max((e["temperature"] for e in warm if "temperature" in e), default=None),
+            "temperature": max(
+                (e["temperature"] for e in warm if "temperature" in e), default=None
+            ),
             "templow": min(lows, default=None),
             "precipitation_probability": max(
                 (e["precipitation_probability"] for e in parts if "precipitation_probability" in e),

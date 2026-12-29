@@ -235,7 +235,7 @@ ha.onUpdate(states => {
 </script>
 ```
 
-`daily` has up to eight days from today. `temperature` is the high and `templow` the low. If the entity has an hourly forecast, `hourly` has up to 24 hours. Both can also have `precipitation_probability`, `precipitation`, `wind_speed` and `humidity`. Everything but `datetime` can be missing. See [how it reaches the screen](docs/use-cases.md#weather-forecasts).
+`daily` has up to eight days from today. `temperature` is the high and `templow` the low. If the entity has an hourly forecast, `hourly` has the next 24 hours. Both can also have `precipitation_probability`, `precipitation`, `wind_speed` and `humidity`. Everything but `datetime` can be missing. See [how it reaches the screen](docs/use-cases.md#weather-forecasts).
 
 ## MCP
 

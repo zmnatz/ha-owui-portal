@@ -595,7 +595,9 @@ class DashboardManager:
                         await self._async_publish(viewer, active["dashboard"])
                         renewed = True
                     else:
-                        await self.client.async_set_data(viewer, await self._async_values(dashboard))
+                        await self.client.async_set_data(
+                            viewer, await self._async_values(dashboard)
+                        )
                 except PortalNotFoundError:
                     # Unpaired, or taken away from this key.
                     if is_card and self.client.is_admin:

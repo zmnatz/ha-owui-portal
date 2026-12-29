@@ -19,6 +19,8 @@ EVENTS_INTERVAL = timedelta(minutes=5)
 EVENTS_SECONDS = 10
 EVENTS_LIMIT = 1000
 FORECAST_INTERVAL = timedelta(minutes=15)
+# While an integration has none yet.
+FORECAST_RETRY = timedelta(minutes=1)
 # For one forecast.
 FORECAST_SECONDS = 10
 FORECAST_DAYS = 8

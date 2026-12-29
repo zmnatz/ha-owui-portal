@@ -62,9 +62,10 @@ _LIVE_VALUES = (
     "this month to the end of the month after next. An all-day event has dates "
     "without a time, and ends on the day after its last. "
     "Weather may have forecast: {daily, hourly}, from today or this hour on, each "
-    "[{datetime, condition, temperature, templow, precipitation_probability}]. "
+    "[{datetime, condition, temperature, templow, precipitation, "
+    "precipitation_probability, wind_speed, humidity}]. "
     "daily has up to 8 days, with temperature as the high and templow as the low; "
-    "hourly has up to 24 hours. Either list, and any field but datetime, can be missing."
+    "hourly has the next 24 hours. Either list, and any field but datetime, can be missing."
 )
 _CHANGES = ToolAnnotations(destructive=True, idempotent=True, open_world=False)
 

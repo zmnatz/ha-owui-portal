@@ -1,6 +1,6 @@
 """Weather forecasts, which travel with the values of a dashboard."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
@@ -119,18 +119,27 @@ async def test_daily(hass, portal, setup, weather, always):
     assert (await shown(portal, viewer))["forecast"]["daily"][0]["temperature"] == 20
 
 
-@pytest.mark.parametrize("text", ["{}", "{}T00:00:00+00:00"])
-async def test_dates_without_a_time_keep_their_day(hass, portal, setup, weather, text):
+@pytest.mark.parametrize(
+    "give",
+    [
+        str,
+        "{}T00:00:00+00:00".format,
+        "{}T00:00:00-05:00".format,
+        lambda day: datetime.fromisoformat(f"{day}T00:00:00+00:00"),
+    ],
+)
+async def test_days_are_at_noon(hass, portal, setup, weather, give):
+    """So that a screen in another time zone gives them the same name."""
     viewer = await portal.connect("Kitchen")
     await setup()
     home = await weather()
     home.daily = [
-        {"datetime": text.format(date(day)), "condition": "sunny", "native_temperature": 9}
+        {"datetime": give(date(day)), "condition": "sunny", "native_temperature": 9}
         for day in range(2)
     ]
     await make(hass, viewer, "Morning", entities=["weather.home"])
     daily = (await shown(portal, viewer))["forecast"]["daily"]
-    assert [day["datetime"][:16] for day in daily] == [f"{date(0)}T00:00", f"{date(1)}T00:00"]
+    assert [day["datetime"][:16] for day in daily] == [f"{date(0)}T12:00", f"{date(1)}T12:00"]
 
 
 async def test_unsupported(hass, portal, setup, weather):
@@ -201,14 +210,14 @@ async def test_day_and_night_become_days(hass, portal, setup, weather):
     assert tomorrow["precipitation_probability"] == 40
 
 
-async def test_hours_become_days_too(hass, portal, setup, weather):
+async def test_hours_become_days_too(hass, portal, setup, weather, always):
     viewer = await portal.connect("Kitchen")
     await setup()
     home = await weather(HOURLY)
-    # Two whole days, and a third that ends in the morning.
+    # Today, tomorrow, and a third day that ends in the morning.
     home.hourly = [
         {
-            "datetime": at(1 + hour // 24, hour % 24),
+            "datetime": at(hour // 24, hour % 24),
             "condition": "sunny" if 6 <= hour % 24 < 18 else "clear-night",
             "native_temperature": hour % 24,
         }
@@ -217,11 +226,48 @@ async def test_hours_become_days_too(hass, portal, setup, weather):
     await make(hass, viewer, "Morning", entities=["weather.home"])
     forecast = (await shown(portal, viewer))["forecast"]
     assert len(forecast["hourly"]) == 24
-    assert forecast["hourly"][5]["temperature"] == 5
-    assert [
+    assert forecast["hourly"][0]["temperature"] == dt_util.now().hour
+    expected = [(date(0), "sunny", 23, 0), (date(1), "sunny", 23, 0)]
+    assert summary(forecast) == expected
+
+    # Later in the day, the hours that passed still count.
+    home.hourly = home.hourly[23:]
+    await push(hass)
+    assert summary((await shown(portal, viewer))["forecast"]) == expected
+
+
+async def test_hours_can_be_further_apart(hass, portal, setup, weather):
+    viewer = await portal.connect("Kitchen")
+    await setup()
+    home = await weather(HOURLY)
+    home.hourly = [
+        {"datetime": at(hour // 24, hour % 24), "native_temperature": 1} for hour in range(0, 96, 3)
+    ]
+    await make(hass, viewer, "Morning", entities=["weather.home"])
+    assert len((await shown(portal, viewer))["forecast"]["hourly"]) in (7, 8)
+
+
+@pytest.mark.parametrize(("retry", "arrives"), [(0, True), (60, False)])
+async def test_asks_again_soon_when_there_is_none_yet(
+    hass, portal, setup, weather, monkeypatch, retry, arrives
+):
+    monkeypatch.setattr(forecasts, "FORECAST_RETRY", timedelta(seconds=retry))
+    viewer = await portal.connect("Kitchen")
+    await setup()
+    home = await weather()
+    days, home.daily = home.daily, None
+    await make(hass, viewer, "Morning", entities=["weather.home"])
+    assert "forecast" not in await shown(portal, viewer)
+    home.daily = days
+    await push(hass)
+    assert ("forecast" in await shown(portal, viewer)) == arrives
+
+
+def summary(forecast):
+    return [
         (day["datetime"][:10], day["condition"], day["temperature"], day["templow"])
         for day in forecast["daily"]
-    ] == [(date(1), "sunny", 23, 0), (date(2), "sunny", 23, 0)]
+    ]
 
 
 async def test_only_weather_the_assistant_may_see(hass, portal, setup, weather, tools):  # noqa: F811
