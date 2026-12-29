@@ -1,7 +1,7 @@
 name: test
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
 permissions:
   contents: read
@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        portal: ["0.5.0", "0.4.3"]
+        portal: ["0.5.2", "0.4.3"]
     env:
       PORTAL_COMMAND: uvx oportal@${{ matrix.portal }}
     steps:
@@ -30,3 +30,7 @@ jobs:
         with:
           category: integration
           comment: false
+  release-check:
+    uses: zmnatz/github-workflows/.github/workflows/gitflow-release-check.yml@v1
+    with:
+      version-command: jq -r .version custom_components/openwebui_portal/manifest.json
