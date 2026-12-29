@@ -375,7 +375,7 @@ async def test_says_which_assistants_can_do_it(hass, agent, editor):
     # This one is not part of Home Assistant, so it may ignore the limit.
     assert listed[AGENT]["limited"] is False
     assert "Control Home Assistant" in listed["conversation.lame"]["problem"]
-    assert "built-in" in listed["conversation.home_assistant"]["problem"]
+    assert "does not use AI" in listed["conversation.home_assistant"]["problem"]
 
     for agent_id in ("conversation.lame", "conversation.home_assistant", "conversation.gone"):
         error = (await editor.ask("Unlock the front door", agent_id))["error"]

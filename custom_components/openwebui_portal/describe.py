@@ -115,6 +115,7 @@ def _describe_agent(hass: HomeAssistant, agent: ConversationEntity) -> dict[str,
     )
 
     state = hass.states.get(agent.entity_id)
+    name = state.name if state else agent.entity_id
     platform = agent.platform_data.platform_name
     try:
         integration = async_get_loaded_integration(hass, platform)
@@ -124,18 +125,18 @@ def _describe_agent(hass: HomeAssistant, agent: ConversationEntity) -> dict[str,
     # Wyoming agents say that they can control the home, but get no tools for it.
     if agent.entity_id == HOME_ASSISTANT_AGENT or platform == "wyoming":
         problem = (
-            "Home Assistant's built-in assistant and Wyoming agents cannot make dashboards. Pick "
-            "an assistant that uses AI. To add one, such as Google Gemini or Ollama, go to "
-            "Settings > Devices & services > Add integration."
+            f"{name} does not use AI, so it cannot make dashboards. Pick another assistant. To "
+            "add one, such as Google Gemini or Ollama, go to Settings > Devices & services > "
+            "Add integration."
         )
     elif not (agent.supported_features or 0) & ConversationEntityFeature.CONTROL:
         problem = (
-            "This assistant may not use Home Assistant's tools. In Settings > Voice assistants, "
+            f"{name} may not use Home Assistant's tools. In Settings > Voice assistants, "
             'open its settings and select Assist under "Control Home Assistant".'
         )
     return {
         "id": agent.entity_id,
-        "name": state.name if state else agent.entity_id,
+        "name": name,
         "problem": problem,
         "cloud": bool(integration and (integration.iot_class or "").startswith("cloud")),
         # Home Assistant's own integrations take their tools from the chat log.
