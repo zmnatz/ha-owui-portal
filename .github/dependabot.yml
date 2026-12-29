@@ -1,0 +1,11 @@
+version: 2
+updates:
+  # Only Portal. A new version becomes an issue: see workflows/portal-update.yml.
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: daily
+    allow:
+      - dependency-name: oportal
+    commit-message:
+      prefix: "chore(deps)"
