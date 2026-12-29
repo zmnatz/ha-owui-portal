@@ -1,6 +1,6 @@
 (() => {
   const listeners = [];
-  let states = {}, updated = 0;
+  let states = {}, updated = 0, events = {};
 
   const words = value => {
     const text = String(value);
@@ -47,12 +47,17 @@
     if (!data?.states) return;
     for (const item of Object.values(data.states)) if (item) item.text = item.text ?? words(item.state);
     states = data.states;
+    addEvents();
     // The display's own clock may be wrong, so correct by the server's age once.
     updated = first ? Date.parse(data.updated) || Date.now() : Date.now();
     first = false;
     if (document.readyState !== 'loading') { render(); age(); }
   }
   let first = true;
+
+  function addEvents() {
+    for (const [ref, item] of Object.entries(states)) if (item?.domain === 'calendar') item.events = events[ref] ?? [];
+  }
 
   window.ha = {
     get states() { return states; },
@@ -62,7 +67,20 @@
       if (Object.keys(states).length && document.readyState !== 'loading') listener(states);
     }
   };
-  if (window.portal) portal.ondata = receive;
+  if (window.portal && 'onstate' in portal) {
+    let last;
+    portal.onstate = state => {
+      // It also runs when the page changes something else.
+      if (typeof state.home_assistant !== 'string' || state.home_assistant === last) return;
+      receive(JSON.parse(last = state.home_assistant));
+    };
+  } else if (window.portal) portal.ondata = receive;
+  // Calendar events come from a store that Home Assistant writes.
+  if (window.portal?.stores?.home_assistant) portal.stores.home_assistant.onchange = data => {
+    events = Object.fromEntries((data.calendars ?? []).map(calendar => [calendar.id, calendar.events]));
+    addEvents();
+    if (updated && document.readyState !== 'loading') render();
+  };
   addEventListener('DOMContentLoaded', () => { if (updated) { render(); age(); } });
   setInterval(age, 10000);
 })();

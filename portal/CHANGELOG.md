@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3
+
+- Portal 0.5.0. Screens stay approved. Restart Home Assistant after this update, then reload the screens that are open once. Later updates reload them by themselves.
+- Calendars show their events, as an agenda or in a page of your own.
+- One browser can be several screens, with `/portal?screen=left` and so on.
+
 ## 0.1.2
 
 - Each screen has a **Show** list, to pick a dashboard or a page that Portal saved. Restart Home Assistant after this update.

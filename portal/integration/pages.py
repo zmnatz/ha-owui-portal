@@ -1,4 +1,4 @@
-"""HTML sent to Portal. Live values arrive separately, as portal.data."""
+"""HTML sent to Portal. Live values arrive separately, as portal.state, or portal.data before Portal 0.5.0."""
 
 from __future__ import annotations
 
@@ -32,6 +32,15 @@ def custom_page(html: str) -> str:
 def is_ours(preview: str) -> bool:
     """Tell from the start of a page whether it has the live value helper."""
     return f"<script>{_cache['runtime.js'][:24]}" in preview
+
+
+def without_helper(content: str) -> str:
+    """Return a page of ours as it was before the live value helper was added.
+
+    The helper changes between versions, and the rest shows which page it is.
+    """
+    before, start, rest = content.partition(f"<script>{_cache['runtime.js'][:24]}")
+    return before + rest.partition("</script>")[2] if start else content
 
 
 def tile_page(title: str, tiles: list[str], note: str | None, clock: bool) -> str:
