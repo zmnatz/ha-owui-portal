@@ -1,13 +1,17 @@
 """The Portal app, adding screens from Home Assistant, and MCP."""
 
+import json
+
+import aiohttp
 import pytest
 from homeassistant.config_entries import SOURCE_HASSIO, SOURCE_USER
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 from homeassistant.setup import async_setup_component
+from yarl import URL
 
-from .conftest import ADMIN, DOMAIN
+from .conftest import ADMIN, DOMAIN, Portal, serve
 from .test_setup import state
 
 
@@ -52,6 +56,89 @@ async def test_app_needs_no_key(hass, portal):
     await hass.async_block_till_done()
     assert entry.data["api_key"] == ADMIN and entry.state.value == "loaded"
     await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_new_key_keeps_the_connection_and_the_screens(hass, tmp_path, socket_enabled):
+    async with aiohttp.ClientSession(cookie_jar=aiohttp.DummyCookieJar()) as session:
+        with serve(tmp_path) as url:
+            viewer, headers = await Portal(url, session).pair("Kitchen")
+            entry = (await discover(hass, app(url)))["result"]
+            await hass.async_block_till_done()
+        # The app restarts Portal with the key from its options, and announces it.
+        with serve(tmp_path, "my-own-key", URL(url).port) as url:
+            await discover(hass, app(url, "my-own-key"))
+            await hass.async_block_till_done()
+            assert entry.state.value == "loaded" and entry.data["api_key"] == "my-own-key"
+            assert viewer in entry.runtime_data.coordinator.data
+            stream = await session.get(f"{url}/events?viewer=true&register=true", headers=headers)
+            assert stream.status == 200
+            stream.close()
+            await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.fixture
+async def configure_dialog(hass, hass_client):
+    """Open an entry's Configure dialog, as the frontend does."""
+    assert await async_setup_component(hass, "config", {})
+
+    async def open_dialog(entry, token=None):
+        client = await (hass_client(token) if token else hass_client())
+        response = await client.post(
+            "/api/config/config_entries/options/flow", json={"handler": entry.entry_id}
+        )
+        if response.status == 200:
+            flow = (await response.json())["flow_id"]
+            response = await client.post(
+                f"/api/config/config_entries/options/flow/{flow}", json={"next_step_id": "admin"}
+            )
+        return client, response.status, await response.text()
+
+    return open_dialog
+
+
+async def test_administrator_sees_the_way_into_admin(hass, portal, configure_dialog, caplog):
+    entry = (await discover(hass, app(portal.url)))["result"]
+    await hass.async_block_till_done()
+    client, status, text = await configure_dialog(entry)
+    form = json.loads(text)
+    assert status == 200 and form["step_id"] == "admin"
+    shown = form["description_placeholders"]
+    assert shown["key"] == ADMIN and shown["path"] == "/portal/admin"
+    assert 'href="/portal/admin"' in shown["link"] and ADMIN not in shown["link"]
+
+    before = dict(entry.data)
+    response = await client.post(
+        f"/api/config/config_entries/options/flow/{form['flow_id']}", json={}
+    )
+    result = await response.json()
+    assert result["type"] == "create_entry" and ADMIN not in json.dumps(result)
+    assert dict(entry.data) == before and not entry.options
+    assert ADMIN not in caplog.text
+    assert not any(ADMIN in str(item.as_dict()) for item in hass.states.async_all())
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_others_do_not_see_the_key(
+    hass, portal, configure_dialog, hass_client, hass_read_only_access_token
+):
+    entry = (await discover(hass, app(portal.url)))["result"]
+    await hass.async_block_till_done()
+    _, status, text = await configure_dialog(entry, hass_read_only_access_token)
+    assert status == 401 and ADMIN not in text
+
+    # Nor in a dialog that an administrator has open.
+    form = json.loads((await configure_dialog(entry))[2])
+    client = await hass_client(hass_read_only_access_token)
+    path = f"/api/config/config_entries/options/flow/{form['flow_id']}"
+    for response in (await client.get(path), await client.post(path, json={})):
+        assert response.status == 401 and ADMIN not in await response.text()
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_key_that_the_user_entered_is_not_shown(hass, setup):
+    entry = await setup()
+    form = await hass.config_entries.options.async_init(entry.entry_id)
+    assert form["type"] == "form" and ADMIN not in str(form)
 
 
 async def test_deleted_app_is_only_offered(hass, portal):
@@ -182,7 +269,7 @@ async def test_configure_links_to_claude(hass, portal, setup):
     hass.config.internal_url = "https://inside.example.com"
     hass.config.external_url = "https://home.example.com"
     form = await hass.config_entries.options.async_init(entry.entry_id)
-    assert form["step_id"] == "init"
+    assert form["step_id"] == "ai_apps"
     shown = form["description_placeholders"]
     assert shown["server_url"] == "https://home.example.com/api/openwebui_portal/mcp"
     assert shown["claude_url"] == (

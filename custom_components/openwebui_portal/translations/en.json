@@ -88,6 +88,18 @@
   "options": {
     "step": {
       "init": {
+        "title": "Open WebUI Portal",
+        "menu_options": {
+          "admin": "Open Portal's Admin page",
+          "ai_apps": "Add Portal to an AI app"
+        }
+      },
+      "admin": {
+        "title": "Portal's Admin page",
+        "description": "Open {link} and sign in with this admin key:\n\n```\n{key}\n```\n\nThe key manages all of Portal, so don't share it. The page only opens on your home network, at your Home Assistant address followed by `{path}`.\n\nTo choose your own key, set **Admin key** in the app's configuration and restart the app.",
+        "submit": "Close"
+      },
+      "ai_apps": {
         "title": "Add Portal to an AI app",
         "description": "AI apps can use Portal over MCP. You need Home Assistant 2026.12 or later, reachable from the internet. Sign in as an administrator. This also gives the app access to Home Assistant itself, so only connect apps you trust.\n\n**Server URL**\n\n`{server_url}`\n\n**Claude:** [Add to Claude]({claude_url}). It fills in the name and address, and you confirm.\n\n**ChatGPT and Gemini:** copy the server URL, then add it in [ChatGPT]({chatgpt_url}) or [Gemini]({gemini_url}).\n\n[Steps for each app]({guide_url})",
         "submit": "Close"
