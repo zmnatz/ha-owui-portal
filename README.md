@@ -41,6 +41,7 @@ There are two ways:
 
    If you already have the integration from the Marketplace, update it there first. The app leaves that copy alone, and needs version 0.2.0 or later.
 5. [Add your screens](#add-screens), then continue from [step 4](#4-let-your-assistant-use-it).
+6. To use Portal from Open WebUI or another AI app too, [add it over MCP with OAuth](#add-it-to-open-webui-with-oauth).
 
 ### Install the integration only
 
@@ -164,17 +165,55 @@ They have `start`, `end`, `summary` and `location`, and run from this month to t
 
 ## MCP
 
-Other AI apps can use Portal through Home Assistant. Portal needs no hostname or key of its own for this:
+Open WebUI and other AI apps can use Portal through Home Assistant, over MCP. You sign in with OAuth, so there is no key or token to copy.
+
+You need:
+
+- Home Assistant 2026.12 or later, and an administrator's login for it;
+- the integration connected to Portal, which the app does for you.
+
+### Add it to Open WebUI with OAuth
+
+These steps are for Open WebUI 0.14.3. You also need:
+
+- to be an Open WebUI administrator;
+- Open WebUI at a public HTTPS address, set as its `WEBUI_URL`. If it only has a local or `http://` address, [use a token](#use-a-token-instead).
+
+1. In Home Assistant, go to **Settings** > **System** > **Network** and note your Home Assistant address. Use this exact address in step 3.
+2. In Open WebUI, go to **Admin Panel** > **Settings** > **Integrations**. Under **Tools**, add a connection to **Connectors** and choose **MCP**.
+3. Fill in:
+
+   | Field | Value |
+   | --- | --- |
+   | Name | `Portal` |
+   | URL | Your Home Assistant address followed by `/api/openwebui_portal/mcp`, such as `https://home.example.com/api/openwebui_portal/mcp` |
+   | Auth | **OAuth 2.1 (CIMD)** |
+
+4. Select **Register Client**. The badge changes from **Not Registered** to **Registered**.
+5. Save the connection, then save the page.
+6. In a chat, open the tools menu below the message box and select **Portal**. Sign in to Home Assistant when it asks.
+7. Turn on **Portal** in the same menu, and ask what is on your screens.
+
+At first only Open WebUI administrators can use the connection. Each person signs in for themselves, and must be a Home Assistant administrator.
+
+If **Register Client** says that the server doesn't accept Client ID Metadata Documents, the address in **URL** is not the one from step 1, or Home Assistant is older than 2026.12.
+
+### Other AI apps
 
 - **Address:** your Home Assistant address, followed by `/api/openwebui_portal/mcp`
 - **Type:** Streamable HTTP
-- **Sign-in:** OAuth, with a Home Assistant administrator's login. This needs Home Assistant 2026.12 and an app that supports OAuth with client ID metadata documents.
+- **Sign-in:** OAuth. The app must support OAuth with client ID metadata documents.
 
-If the app can't sign in that way, give it a long-lived access token as the bearer token. Create one in your Home Assistant profile > **Security**.
+### Use a token instead
 
-It offers everything the integration's own Portal key allows. Either way of signing in also gives access to Home Assistant itself, so only connect apps you trust. An app that runs in the cloud can only connect if your Home Assistant is reachable from the internet.
+If the app can't sign in with OAuth, create a long-lived access token in your Home Assistant profile > **Security**, and give it to the app as the bearer token. In Open WebUI, set **Auth** to **Bearer**, paste the token, and skip **Register Client** and signing in. Everyone you give the connection to then uses your token, and controls all of Portal through it, so choose them with care.
 
-This is not an ingress address. Ingress only accepts a browser session from Home Assistant's own pages, which MCP apps don't have.
+### Good to know
+
+- It offers everything the integration's own Portal key allows. Either way of signing in also gives access to Home Assistant itself, so only connect apps you trust.
+- An app that runs in the cloud can only connect if your Home Assistant is reachable from the internet.
+- Pages that another app puts on a screen don't get live values from Home Assistant. For those, ask [Home Assistant's assistant](#ask-for) for the dashboard.
+- This is not an ingress address. Ingress only accepts a browser session from Home Assistant's own pages, which MCP apps don't have.
 
 ## Limits
 
