@@ -73,6 +73,8 @@ class Active(TypedDict):
     digest: str
     store: NotRequired[str | None]
     ticks: NotRequired[str | None]
+    # Portal refused to attach the stores to this viewer.
+    detached: NotRequired[bool]
 
 
 def _digest(content: str) -> str:
@@ -417,7 +419,8 @@ class DashboardManager:
     async def _async_publish(self, viewer: str, key: str) -> None:
         dashboard = self._require(key)
         content = dashboard.render()
-        store, ticks = await self._async_stores(key)
+        store, ticks = await self._async_stores(viewer, key)
+        detached = False
         try:
             await self.client.async_show(viewer, content, store, ticks)
         except PortalForbiddenError:
@@ -425,16 +428,18 @@ class DashboardManager:
                 raise
             # A Portal without approval of screens does not let them use stores.
             await self.client.async_show(viewer, content)
+            detached = True
         self.active[viewer] = {
             "dashboard": key,
             "digest": _digest(content),
             "store": store,
             "ticks": ticks,
+            "detached": detached,
         }
-        await self.client.async_set_data(viewer, await self._async_values(key))
+        await self.client.async_set_data(viewer, await self._async_values(viewer, key))
 
-    async def _async_stores(self, key: str) -> tuple[str | None, str | None]:
-        """Update a dashboard's stores. Return the one to read and the one to tick in."""
+    async def _async_stores(self, viewer: str, key: str) -> tuple[str | None, str | None]:
+        """Update a dashboard's stores. Return those a viewer reads and ticks in."""
         dashboard = self._require(key)
         # A store with a dashboard's name would be taken over, and deleted with the draft.
         name = key if key in self.drafts else dashboard.name
@@ -449,8 +454,12 @@ class DashboardManager:
             # The rest of the dashboard works without. The next heartbeat tries again.
             LOGGER.debug("Could not send the events of %s: %s", dashboard.name, err)
             store = self.calendars.ids.get(key)
-        # A preview must not change anybody's list.
-        if store is None or key in self.drafts or not any(item["tick"] for item in lists):
+        # Cards cannot be tapped, so whoever opens one gets nothing to write to.
+        if store is None or self.cards.owns(viewer):
+            return store, None
+        # Keep a store that is there while a list is unavailable. Without it, the
+        # page would have to be sent again, now and once the list is back.
+        if not any(item["tick"] for item in lists) and key not in self.ticks.ids:
             return store, None
         try:
             return store, await self.ticks.async_ensure(key, name)
@@ -533,8 +542,10 @@ class DashboardManager:
 
     async def _async_changed(self) -> None:
         self._track()
-        # Only listen for ticks while the dashboard is on a screen.
-        self.ticks.async_keep({item["dashboard"] for item in self.active.values()})
+        # Only listen for ticks while a screen can make them.
+        self.ticks.async_keep(
+            {item["dashboard"] for item in self.active.values() if item.get("ticks")}
+        )
         self._sync_devices()
         self.coordinator.async_update_listeners()
         await self._store.async_save(
@@ -552,7 +563,7 @@ class DashboardManager:
             self.hass, dashboard.assistant, entity_id
         )
 
-    async def _async_values(self, key: str) -> dict[str, Any]:
+    async def _async_values(self, viewer: str, key: str) -> dict[str, Any]:
         dashboard = self._require(key)
         states: dict[str, Any] = {}
         for name, entity_id in dashboard.entities.items():
@@ -562,7 +573,7 @@ class DashboardManager:
             else:
                 states[name] = None
         # Without a store, lists go with the values and nothing can be ticked.
-        if key not in self.calendars.ids:
+        if key not in self.calendars.ids or self.active[viewer].get("detached"):
             for item in await self._async_lists(dashboard):
                 if states[item["id"]]:
                     states[item["id"]]["items"] = item["items"][:ITEMS_IN_VALUES]
@@ -662,7 +673,7 @@ class DashboardManager:
                     elif not await self._async_is_ours(viewer):
                         continue
                     active = self.active[viewer]
-                    store, ticks = await self._async_stores(active["dashboard"])
+                    store, ticks = await self._async_stores(viewer, active["dashboard"])
                     if (
                         active["digest"] != _digest(dashboard.render())
                         or store != active.get("store")
@@ -674,7 +685,7 @@ class DashboardManager:
                         renewed = True
                     else:
                         await self.client.async_set_data(
-                            viewer, await self._async_values(active["dashboard"])
+                            viewer, await self._async_values(viewer, active["dashboard"])
                         )
                 except PortalNotFoundError:
                     # Unpaired, or taken away from this key.

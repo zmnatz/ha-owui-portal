@@ -326,6 +326,43 @@ async def test_shopping_list(hass, tablet, tools):  # noqa: F811
     await kitchen.shoot("shopping-list")
 
 
+CHECKLIST = """<!doctype html><html><body><ul id="list"></ul><script>
+ha.onUpdate(states => {
+  const item = states['todo.shopping_list'];
+  list.replaceChildren(...(item?.items ?? []).map(({ uid, summary, status }) => {
+    const line = document.createElement('li'), done = status === 'completed';
+    line.textContent = (done ? '\u2611 ' : '\u2610 ') + summary;
+    line.onclick = () => ha.tick('todo.shopping_list', uid, !done);
+    return line;
+  }));
+});
+</script></body></html>"""
+
+
+async def test_a_custom_checklist(hass, tablet, tools):  # noqa: F811
+    """The example in the README. Takes no screenshot."""
+    kitchen = await tablet("Kitchen tablet", 12)
+    assert await async_setup_component(hass, "todo", {})
+    shopping = ShoppingList()
+    await hass.data[TODO].async_add_entities([shopping])
+    async_expose_entity(hass, "conversation", shopping.entity_id, True)
+    await ask(
+        tools,
+        "make_custom_page",
+        name="Shopping",
+        html=CHECKLIST,
+        entities=[shopping.entity_id],
+        screen="Kitchen tablet",
+    )
+    for before, after, status in (("☐", "☑", "completed"), ("☑", "☐", "needs_action")):
+        await kitchen.shows(f"{before} Eggs")
+        await kitchen.tap(f"{before} Eggs")
+        await kitchen.shows(f"{after} Eggs")
+        async with asyncio.timeout(10):
+            while {item.uid: item.status for item in shopping.todo_items}["Eggs"] != status:
+                await asyncio.sleep(0.1)
+
+
 async def test_message(hass, tablet, tools):  # noqa: F811
     kitchen = await tablet("Kitchen tablet", 18)
     await add_family_calendar(hass)

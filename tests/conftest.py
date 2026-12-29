@@ -42,7 +42,7 @@ def _portal_command() -> str:
 
 
 @contextlib.contextmanager
-def serve(folder, key=ADMIN, port=None):
+def serve(folder, key=ADMIN, port=None, approval=True):
     """Run Portal with its data in a folder, on a free port unless one is given."""
     pytest_socket.enable_socket()
     if port is None:
@@ -56,7 +56,11 @@ def serve(folder, key=ADMIN, port=None):
             *("--admin-api-key", key, "--cwd", str(folder)),
         ],
         # Portal limits how often one address may ask for approval.
-        env={**os.environ, "PORTAL_FORWARDED_ALLOW_IPS": "127.0.0.1"},
+        env={
+            **os.environ,
+            "PORTAL_FORWARDED_ALLOW_IPS": "127.0.0.1",
+            "PORTAL_REQUIRE_APPROVAL": str(approval).lower(),
+        },
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )

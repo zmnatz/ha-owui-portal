@@ -45,7 +45,7 @@ It lists what is coming up, for as many days as fit.
 
 **Needs:** a to-do list in Home Assistant. To tick from the screen, Portal 0.5.0 or later that asks for approval of new screens, and with a limited Portal key, one that can write to all stores. Without these the list is view only, and shows up to 30 items.
 
-Tap an item to tick it off, and tap it again to bring it back. Nothing can be added, renamed or deleted from a screen. Anyone who can touch the screen can do this, without signing in.
+Tap an item to tick it off, and tap it again to bring it back. Nothing can be added, renamed or deleted from a screen. Anyone who can touch the screen can do this, without signing in. On a [card](../README.md#show-a-dashboard-on-a-card) the list is view only.
 
 ### The doors and locks, by the front door
 

@@ -405,7 +405,7 @@ class DraftPageTool(DraftTool, MakePageTool):
         "Makes a dashboard for the card from your own HTML, for a design the tiles cannot do. "
         "Write one complete page with inline CSS that fills the card without scrolling. Size "
         "it in vw, vh and vmin, because the card can also be wider, narrower or on a phone. "
-        "Nothing on it can be tapped. " + _LIVE_VALUES
+        "Nothing on a card can be tapped, so can_tick is always false there. " + _LIVE_VALUES
     )
     parameters = probatio.Schema(_PAGE)
 

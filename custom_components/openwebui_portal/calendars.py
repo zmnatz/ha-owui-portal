@@ -81,8 +81,8 @@ class CalendarStores:
             if not self._warned:
                 self._warned = True
                 LOGGER.warning(
-                    "Dashboards get no calendar events or ticking of to-do lists, because the Portal key may not write to "
-                    "stores. Allow it to write to all stores in Portal's Admin. %s",
+                    "Dashboards get no calendar events, and to-do lists cannot be ticked, because "
+                    "the Portal key may not write to stores. Allow it to write to all stores in Portal's Admin. %s",
                     err,
                 )
             self.ids.pop(key, None)

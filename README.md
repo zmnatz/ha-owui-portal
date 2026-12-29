@@ -174,7 +174,7 @@ Good to know:
 - **Change it like any other.** "Add the garage to Morning" changes the cards too. To put a dashboard that is on a card on a screen as well, name the screen.
 - It has no screen to add. Behind the scenes, Home Assistant makes a viewer in Portal for each dashboard that a card uses. In Portal's Admin, and to AI apps that you connected [over MCP](#mcp), it is called "Card: Morning". If another app shows something else on it, the dashboard is back within about a minute.
 - That viewer is deleted along with the dashboard, and after 30 days in which no card showed it. An administrator then has to open the card once more.
-- Pages can't be tapped or scrolled. Pages that other AI apps made can't be picked, because they have no live values.
+- Pages can't be tapped or scrolled, so to-do lists on a card are view only. Pages that other AI apps made can't be picked, because they have no live values.
 - Each card keeps a connection open. At an address that starts with `http://`, browsers allow about six at a time, so use at most four of these cards on one view.
 
 ### Describe a dashboard in the card's editor

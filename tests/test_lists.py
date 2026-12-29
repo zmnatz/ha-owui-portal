@@ -3,6 +3,7 @@
 import asyncio
 from datetime import timedelta
 
+import aiohttp
 import pytest
 from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
 from homeassistant.components.todo import TodoItem, TodoItemStatus, TodoListEntity, TodoListEntityFeature
@@ -11,7 +12,9 @@ from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
+from .conftest import serve
 from .test_assist import tools  # noqa: F401
+from .test_cards import card, own_address  # noqa: F401
 from .test_setup import make
 
 DONE, OPEN = TodoItemStatus.COMPLETED, TodoItemStatus.NEEDS_ACTION
@@ -191,3 +194,57 @@ async def test_without_stores_a_list_can_be_read(hass, portal, setup, lists):
     await make(hass, viewer, "House", entities=["todo.shopping"])
     item = (await portal.data(viewer))["states"]["todo.shopping"]
     assert [entry["summary"] for entry in item["items"]] == ["Milk", "Eggs"]
+
+
+async def test_a_portal_without_approval_of_screens(hass, lists, stores, setup, portal, tmp_path):
+    with serve(tmp_path, approval=False) as url:
+        async with aiohttp.ClientSession(cookie_jar=aiohttp.DummyCookieJar()) as session:
+            portal.url, home = url, portal.url
+            try:
+                async with session.get(f"{url}/events?viewer=true&register=true") as stream:
+                    assert stream.status == 200
+                    client = None
+                    while not client:
+                        line = (await stream.content.readline()).decode()
+                        client = line[3:].strip() if line.startswith("id:") else None
+                    size = {"width": 960, "height": 600, "theme": "dark", "name": "Kitchen"}
+                    async with session.post(f"{url}/viewers/{client}", json=size) as response:
+                        assert response.status < 300, await response.text()
+                    entry = await setup()
+                    [viewer] = [item["id"] for item in (await portal.call("GET", "/portal"))["viewers"]]
+                    await make(hass, viewer, "House", entities=["todo.shopping"])
+                    for _ in range(2):
+                        item = (await portal.data(viewer))["states"]["todo.shopping"]
+                        assert [entry["summary"] for entry in item["items"]] == ["Milk", "Eggs"]
+                        await push(hass)
+                    # Portal does not stop while a request waits for ticks.
+                    assert await hass.config_entries.async_unload(entry.entry_id)
+            finally:
+                portal.url = home
+
+
+async def test_a_card_cannot_tick(hass, portal, setup, lists, stores, card):  # noqa: F811
+    await setup()
+    await hass.services.async_call(
+        "openwebui_portal", "make_dashboard", {"name": "House", "entities": ["todo.shopping"]}, blocking=True
+    )
+    shown = await card("House")
+    await shown()
+    await push(hass)
+    assert statuses(await store(portal)) == {"todo.shopping": {"1": "needs_action", "2": "completed"}}
+    assert [s["name"] for s in await portal.call("GET", "/stores")] == ["Home Assistant: House"]
+
+
+async def test_a_list_that_is_gone_for_a_while(hass, portal, setup, lists, stores):
+    viewer = await portal.connect("Kitchen")
+    await setup()
+    await make(hass, viewer, "House", entities=["todo.shopping"])
+    pages = len(await portal.call("GET", "/portal/history", viewer=viewer))
+    for available in (False, True):
+        lists[0]._attr_available = available
+        lists[0].async_write_ha_state()
+        await push(hass)
+        assert (await store(portal))["lists"][0]["tick"] is available
+    assert len(await portal.call("GET", "/portal/history", viewer=viewer)) == pages
+    await tick(portal, {"todo.shopping": {"1": "completed"}})
+    assert lists[0].statuses() == {"1": DONE, "2": DONE}
