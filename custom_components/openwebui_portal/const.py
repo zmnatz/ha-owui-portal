@@ -16,6 +16,10 @@ EVENTS_INTERVAL = timedelta(minutes=5)
 # For one calendar.
 EVENTS_SECONDS = 10
 EVENTS_LIMIT = 1000
+# The option to show voice timers on the screen in the same room.
+CONF_TIMERS = "timers"
+# How long a finished timer stays on a screen.
+TIMER_FINISHED_SECONDS = 20
 # How long a dashboard keeps its viewer after the last card that showed it.
 CARD_UNUSED = timedelta(days=30)
 MESSAGE_SECONDS = 15

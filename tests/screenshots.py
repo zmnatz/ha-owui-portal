@@ -28,9 +28,11 @@ from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from playwright.async_api import Error, async_playwright
 
+from .conftest import DOMAIN
 from .test_app import mcp  # noqa: F401
 from .test_assist import add_state, tools  # noqa: F401
 from .test_setup import device
+from .test_timers import place, running, satellite
 
 IMAGES = Path(__file__).parent.parent / "docs" / "images"
 
@@ -274,6 +276,26 @@ async def test_house(hass, tablet, tools):  # noqa: F811
     add_state(hass, "lock.front_door", "locked", "Front Door")
     await kitchen.shows("Locked")
     await kitchen.shoot("house")
+
+
+async def test_timer(hass, tablet, tools):  # noqa: F811
+    kitchen = await tablet("Kitchen tablet", 18)
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    place(hass, entry, kitchen.viewer, "Kitchen")
+    add_state(hass, "lock.front_door", "locked", "Front Door")
+    add_state(hass, "light.kitchen", "on", "Kitchen Light")
+    await ask(
+        tools,
+        "make_dashboard",
+        name="Kitchen",
+        entities=["Front Door", "Kitchen Light"],
+        screen="Kitchen tablet",
+    )
+    await kitchen.shows("Locked")
+    # A stand-in: the test harness has no timer lists yet.
+    satellite(hass, entry, "Kitchen").change(running("Pasta", 9))
+    await kitchen.shows("Pasta")
+    await kitchen.shoot("timer")
 
 
 async def test_message(hass, tablet, tools):  # noqa: F811
