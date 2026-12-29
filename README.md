@@ -48,8 +48,6 @@ There are two ways:
 5. [Add your screens](#add-screens), then continue from [step 4](#4-let-your-assistant-use-it).
 6. To use Portal from Open WebUI or another AI app too, [add it over MCP with OAuth](#add-it-to-open-webui-with-oauth).
 
-[![Open this repository in your Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=zmnatz&repository=ha-owui-portal&category=integration)
-
 #### Open Portal's Admin page
 
 You don't need it for daily use. It manages Portal itself, such as its screens and API keys, and asks for an admin key. The app makes one on its first start.
