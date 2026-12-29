@@ -16,17 +16,17 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import system_state
 from homeassistant.helpers.event import async_track_time_interval
 
-from .const import DOMAIN, LOGGER, UPDATE_INTERVAL
+from .const import CODE_CHECK_INTERVAL, DOMAIN, LOGGER
 
 FOLDER = Path(__file__).parent
-# What the app adds to the copy it installed.
+# What the app adds to a copy it installed: see portal/run.py on the app branch.
 _MARKER = ".portal_app"
 
 
-def _code(folder: Path) -> str | None:
+def _code_hash(folder: Path) -> str | None:
     """Return a hash of the integration without its version, which may change alone.
 
-    None while the files are being replaced.
+    None if it cannot be read, such as while the files are being replaced.
     """
     result = hashlib.sha256()
     try:
@@ -48,22 +48,28 @@ def _code(folder: Path) -> str | None:
 
 
 async def async_watch_updates(hass: HomeAssistant) -> None:
-    """Compare the installed code with the code that runs, until they differ."""
-    running = await hass.async_add_executor_job(_code, FOLDER)
+    """Ask for a restart once the installed code is not the code that runs."""
+    running = await hass.async_add_executor_job(_code_hash, FOLDER)
+    last = running
     pending = False
 
     async def check(_now: datetime) -> None:
-        nonlocal pending
+        nonlocal last, pending
         if not pending:
-            installed = await hass.async_add_executor_job(_code, FOLDER)
-            if running is None or installed is None or installed == running:
+            before, last = last, await hass.async_add_executor_job(_code_hash, FOLDER)
+            # Twice the same, so not in the middle of an update: Home Assistant
+            # does not let anyone take the request back.
+            if last is None or last == running or last != before:
                 return
             pending = True
-            LOGGER.info("A new version is installed. Restart Home Assistant to load it")
+            LOGGER.info("New code is installed. Restart Home Assistant to load it")
             system_state.async_set_home_assistant_restart_required(hass, DOMAIN)
-        # The app asks for the same in a notification, once Portal has started.
-        persistent_notification.async_dismiss(hass, DOMAIN)
+        # The app asks for the same in a notification with this ID, once Portal has
+        # started. For a copy that it did not install, the ID is of a warning that
+        # the integration is too old, which stays.
+        if await hass.async_add_executor_job((FOLDER / _MARKER).is_file):
+            persistent_notification.async_dismiss(hass, DOMAIN)
 
     async_track_time_interval(
-        hass, check, UPDATE_INTERVAL, name="Portal updates", cancel_on_shutdown=True
+        hass, check, CODE_CHECK_INTERVAL, name="Portal updates", cancel_on_shutdown=True
     )
