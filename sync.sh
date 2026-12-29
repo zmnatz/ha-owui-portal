@@ -6,4 +6,8 @@ ref="${1:-origin/main}"
 rm -rf portal/integration
 mkdir portal/integration
 git archive "$ref:custom_components/openwebui_portal" | tar x -C portal/integration
-echo "Copied the integration from $(git rev-parse --short "$ref"). Raise the version in portal/config.yaml."
+# The app and the integration share one version.
+version="$(sed -n 's/.*"version": "\(.*\)".*/\1/p' portal/integration/manifest.json)"
+sed -i.bak "s/^version: .*/version: \"$version\"/" portal/config.yaml
+rm portal/config.yaml.bak
+echo "Copied the integration $version from $(git rev-parse --short "$ref"). Add it to portal/CHANGELOG.md."

@@ -19,6 +19,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - name: The app and the integration share one version
+        run: |
+          app="$(sed -n 's/^version: "\(.*\)"$/\1/p' portal/config.yaml)"
+          integration="$(jq -r .version portal/integration/manifest.json)"
+          test "$app" = "$integration" || { echo "app $app, integration $integration"; exit 1; }
       - uses: frenck/action-addon-linter@v2
         with:
           path: ./portal

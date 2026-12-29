@@ -1,7 +1,8 @@
 # Changelog
 
-## 0.1.4
+## 0.3.0
 
+- The app and the integration now share one version number.
 - Portal 0.5.2.
 - A screen that stops waiting to be approved drops off the list after about 20 seconds, instead of five minutes.
 - Shared stores hold up to 10 MiB.
