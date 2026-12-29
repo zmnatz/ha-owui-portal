@@ -67,6 +67,20 @@ Their tiles are green when closed or locked, and orange when open or unlocked. O
 
 Describe what should change, and when, as above. To adjust it, ask for the change: "Make the windows on House bigger."
 
+### A storybook home view
+
+> Design a hand-painted storybook cottage dashboard called Storybook Home for the hall tablet. Match the sky, clouds, rain, and moon to the sun and weather. Light up the windows and porch lantern when those lights are on, open the garage when it's open, add chimney smoke when the heat is on, and show a doorstep cat that curls up asleep when the kids are asleep. Add plaques for the front lock, front door, and garage, plus cards along the bottom for who's home, the family calendar, and house notes.
+
+A custom page can draw its own scene and update everything in place as Home Assistant changes — day, rainy dusk, and bedtime on the same page:
+
+![Storybook cottage dashboard in sunny afternoon daylight, showing an open garage with a car inside, locked front door, Robin away, and upcoming calendar events](images/storybook-day.png)
+
+![Storybook cottage dashboard at rainy dusk, showing falling rain, glowing windows, chimney smoke, an unlocked front door warning, and a reminder to take an umbrella](images/storybook-dusk.png)
+
+![Storybook cottage dashboard on a clear starry night, showing fireflies, the cat asleep on the doorstep, lit windows, and a note that the kids are asleep](images/storybook-night.png)
+
+**Needs:** the entities you want reflected in the scene exposed to Assist (such as `sun.sun`, weather, locks, doors, garage cover, lights, climate, people, and a calendar). Pages this detailed are best typed in Assist chat or built from Claude or Open WebUI [connected over MCP](../README.md#mcp) using the live dashboard tools.
+
 ### A message over the screen
 
 > Put "Dinner is ready" on the kitchen tablet.
