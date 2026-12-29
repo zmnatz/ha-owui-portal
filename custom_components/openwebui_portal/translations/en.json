@@ -85,6 +85,25 @@
       }
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Add Portal to an AI app",
+        "description": "AI apps can use Portal over MCP. You need Home Assistant 2026.12 or later, reachable from the internet. Sign in as an administrator. This also gives the app access to Home Assistant itself, so only connect apps you trust.\n\n**Server URL**\n\n`{server_url}`\n\n**Claude:** [Add to Claude]({claude_url}). It fills in the name and address, and you confirm.\n\n**ChatGPT and Gemini:** copy the server URL, then add it in [ChatGPT]({chatgpt_url}) or [Gemini]({gemini_url}).\n\n[Steps for each app]({guide_url})",
+        "submit": "Close"
+      },
+      "other_port": {
+        "title": "Add Portal to an AI app",
+        "description": "AI apps can use Portal over MCP. You need Home Assistant 2026.12 or later, reachable from the internet. Sign in as an administrator. This also gives the app access to Home Assistant itself, so only connect apps you trust.\n\n**Server URL**\n\n`{server_url}`\n\n**Claude:** there is no link, because Claude needs the standard port, 443, and your external address uses another one.\n\n**ChatGPT and Gemini:** copy the server URL, then add it in [ChatGPT]({chatgpt_url}) or [Gemini]({gemini_url}).\n\n[Steps for each app]({guide_url})",
+        "submit": "Close"
+      },
+      "no_address": {
+        "title": "Add Portal to an AI app",
+        "description": "AI apps such as Claude, ChatGPT and Gemini connect from the internet, but Home Assistant has no external address for them. It must start with https:// and have a domain name, not an IP address.\n\nSet one in **Settings** > **System** > **Network**, then open this again.\n\n[What each app needs]({guide_url})",
+        "submit": "Close"
+      }
+    }
+  },
   "services": {
     "delete_dashboard": {
       "name": "Delete dashboard",
