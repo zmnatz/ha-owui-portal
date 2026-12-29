@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import secrets
 from collections.abc import Callable, Iterable
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from hashlib import sha256
 from typing import Any, NotRequired, TypedDict
 
 from homeassistant.components.homeassistant.exposed_entities import async_should_expose
 from homeassistant.core import Event, HomeAssistant, State, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.event import (
     EventStateChangedData,
@@ -32,6 +34,12 @@ from .coordinator import PortalCoordinator
 
 # Attributes that hold credentials, or links that contain them.
 _SECRET = ("token", "password", "secret", "entity_picture", "stream_source")
+# No name of a dashboard gives a key that starts like this.
+_DRAFT = "_draft_"
+
+
+class DashboardExistsError(HomeAssistantError):
+    """Another dashboard has this name."""
 
 
 @dataclass(slots=True)
@@ -99,6 +107,8 @@ class DashboardManager:
         self.coordinator = coordinator
         self.client = coordinator.client
         self.dashboards: dict[str, Dashboard] = {}
+        # What the card's editor is making, by key. Never saved. Empty until something is made.
+        self.drafts: dict[str, Dashboard | None] = {}
         self.active: dict[str, Active] = {}
         self._store: Store[dict[str, Any]] = Store(hass, 1, DOMAIN)
         self._lock = asyncio.Lock()
@@ -128,6 +138,7 @@ class DashboardManager:
                 if item["dashboard"] in self.dashboards
             }
             self.calendars.ids = data.get("stores", {})
+        await self._async_drop_old_drafts()
         for key, viewer in self.cards.viewers.items():
             if key in self.dashboards:
                 self._show_later(viewer.id, key)
@@ -156,7 +167,16 @@ class DashboardManager:
     def showing(self, viewer: str) -> Dashboard | None:
         """Return the dashboard on a viewer."""
         active = self.active.get(viewer)
-        return self.dashboards.get(active["dashboard"]) if active else None
+        return self._get(active["dashboard"]) if active else None
+
+    @callback
+    def _get(self, key: str) -> Dashboard | None:
+        return self.dashboards.get(key) or self.drafts.get(key)
+
+    @callback
+    def key(self, name: str) -> str:
+        """Return the key of a dashboard, or of a draft, which has no other name."""
+        return name if name in self.drafts else slugify(name)
 
     @callback
     def find(self, name: str) -> Dashboard | None:
@@ -172,23 +192,82 @@ class DashboardManager:
         async with self._lock:
             replaced = key in self.dashboards
             self.dashboards[key] = dashboard
-            self.calendars.expire(key)
-            try:
-                for viewer in viewers:
-                    await self._async_publish(viewer, key)
-                for viewer, active in list(self.active.items()):
-                    if viewer in viewers or active["dashboard"] != key:
-                        continue
-                    try:
-                        if self.cards.owns(viewer) or await self._async_is_ours(viewer):
-                            await self._async_publish(viewer, key)
-                    except PortalError as err:
-                        LOGGER.warning("Could not update a viewer: %s", err)
-            finally:
-                if not calendars(dashboard.entities):
-                    await self.calendars.async_drop(key)
-                await self._async_changed()
+            await self._async_update(key, dashboard, viewers)
         return replaced
+
+    async def _async_update(
+        self, key: str, dashboard: Dashboard, viewers: Iterable[str] = ()
+    ) -> None:
+        """Show a dashboard that changed on viewers, and on those already showing it."""
+        self.calendars.expire(key)
+        try:
+            for viewer in viewers:
+                await self._async_publish(viewer, key)
+            for viewer, active in list(self.active.items()):
+                if viewer in viewers or active["dashboard"] != key:
+                    continue
+                try:
+                    if self.cards.owns(viewer) or await self._async_is_ours(viewer):
+                        await self._async_publish(viewer, key)
+                except PortalError as err:
+                    LOGGER.warning("Could not update a viewer: %s", err)
+        finally:
+            if not calendars(dashboard.entities):
+                await self.calendars.async_drop(key)
+            await self._async_changed()
+
+    @callback
+    def async_open_draft(self) -> str:
+        """Return the key of a new draft. Always drop it afterwards."""
+        key = f"{_DRAFT}{secrets.token_hex(8)}"
+        self.drafts[key] = None
+        return key
+
+    async def async_save_draft(self, key: str, dashboard: Dashboard) -> None:
+        """Change a draft. Only a card that previews it shows it."""
+        async with self._lock:
+            self._check_draft(key)
+            self.drafts[key] = dashboard
+            await self._async_update(key, dashboard)
+
+    async def async_keep_draft(self, key: str, name: str, replace_existing: bool) -> None:
+        """Make a draft a saved dashboard."""
+        async with self._lock:
+            self._check_draft(key)
+            if (draft := self.drafts[key]) is None:
+                raise PortalNotFoundError("There is no dashboard to save yet")
+            saved = slugify(name)
+            if (existing := self.dashboards.get(saved)) and not replace_existing:
+                raise DashboardExistsError(
+                    f'There is already a dashboard named "{existing.name}". Replacing it '
+                    "changes it on every card and screen that shows it."
+                )
+            await self._async_drop_draft(key)
+            self.dashboards[saved] = dashboard = replace(draft, name=name)
+            await self._async_update(saved, dashboard)
+
+    async def async_drop_draft(self, key: str) -> None:
+        """Forget a draft, with everything that was made for its preview."""
+        async with self._lock:
+            # After a stop, the next start does this.
+            if key in self.drafts and not self._stopped:
+                await self._async_drop_draft(key)
+                await self._async_changed()
+
+    @callback
+    def _check_draft(self, key: str) -> None:
+        if self._stopped or key not in self.drafts:
+            raise PortalNotFoundError("This draft is gone")
+
+    async def _async_drop_draft(self, key: str) -> None:
+        self.drafts.pop(key, None)
+        await self._async_drop_card(key)
+        await self.calendars.async_drop(key)
+
+    async def _async_drop_old_drafts(self) -> None:
+        for key in {*self.cards.viewers, *self.calendars.ids}:
+            if key.startswith(_DRAFT):
+                await self._async_drop_draft(key)
 
     async def async_delete(self, name: str) -> bool:
         """Delete a dashboard, clearing the viewers that show it."""
@@ -224,11 +303,11 @@ class DashboardManager:
 
         This approves a viewer, so only do it for an administrator.
         """
-        key = slugify(name)
         async with self._lock:
+            key = self.key(name)
             if self._stopped:
                 raise PortalError("Portal is not connected")
-            if key not in self.dashboards:
+            if self._get(key) is None:
                 raise PortalNotFoundError(f"No dashboard named {name}")
             if key not in self.cards.viewers:
                 await self._async_make_card(key)
@@ -244,7 +323,8 @@ class DashboardManager:
         self.active.setdefault(viewer, {"dashboard": key, "digest": ""})
 
     async def _async_make_card(self, key: str) -> None:
-        viewer = await self.cards.async_make(key, self.dashboards[key].name)
+        name = self._require(key).name
+        viewer = await self.cards.async_make(key, f"{name} (draft)" if key in self.drafts else name)
         self._show_later(viewer, key)
         try:
             await self._async_publish(viewer, key)
@@ -308,8 +388,14 @@ class DashboardManager:
             raise PortalNotFoundError(f"{name} is no longer saved")
         await self.coordinator.async_refresh()
 
+    @callback
+    def _require(self, key: str) -> Dashboard:
+        if (dashboard := self._get(key)) is None:
+            raise PortalNotFoundError("This dashboard is no longer saved")
+        return dashboard
+
     async def _async_publish(self, viewer: str, key: str) -> None:
-        dashboard = self.dashboards[key]
+        dashboard = self._require(key)
         content = dashboard.render()
         store = await self._async_events(key)
         try:
@@ -324,13 +410,15 @@ class DashboardManager:
 
     async def _async_events(self, key: str) -> str | None:
         """Update the calendar events of a dashboard. Return the store with them."""
-        dashboard = self.dashboards[key]
+        dashboard = self._require(key)
+        # A store with a dashboard's name would be taken over, and deleted with the draft.
+        name = key if key in self.drafts else dashboard.name
         entities = {
-            name: entity_id if self._may_show(dashboard, entity_id) else None
-            for name, entity_id in calendars(dashboard.entities).items()
+            ref: entity_id if self._may_show(dashboard, entity_id) else None
+            for ref, entity_id in calendars(dashboard.entities).items()
         }
         try:
-            return await self.calendars.async_sync(key, dashboard.name, entities)
+            return await self.calendars.async_sync(key, name, entities)
         except PortalError as err:
             # The rest of the dashboard works without. The next heartbeat tries again.
             LOGGER.debug("Could not send the events of %s: %s", dashboard.name, err)

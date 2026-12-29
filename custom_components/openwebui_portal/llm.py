@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
 
 import probatio
 from homeassistant.components.llm import LLMTools
@@ -17,18 +18,49 @@ from homeassistant.helpers.llm import (
     ToolInput,
     ToolResult,
 )
+from homeassistant.util import slugify
+from homeassistant.util.hass_dict import HassKey
 
-from . import PortalConfigEntry, PortalData, pages
+from . import pages
 from .api import Viewer
 from .const import DOMAIN, MESSAGE_SECONDS
 from .dashboards import Dashboard
 from .screens import area_name, find_entities, find_viewer, viewer_place
+
+if TYPE_CHECKING:
+    from . import PortalConfigEntry, PortalData
 
 _SCREEN = probatio.Optional(
     "screen",
     description="Screen name or area. Leave out to use the one in the same room.",
 )
 _NAME = probatio.Required("name", description="Dashboard name")
+_TILES = {
+    _NAME: cv.string,
+    probatio.Required(
+        "entities", description="Names or IDs of the entities to show, in order"
+    ): probatio.All([cv.string], probatio.Length(min=1, max=24)),
+    probatio.Optional("note", description="Text above the tiles"): cv.string,
+    probatio.Optional("clock", description="Show the time"): cv.boolean,
+}
+_PAGE = {
+    _NAME: cv.string,
+    probatio.Required("html"): cv.string,
+    probatio.Required("entities", description="Names or IDs of the entities the page uses"): [
+        cv.string
+    ],
+}
+_LIVE_VALUES = (
+    "Never write entity values into the HTML. Put "
+    '<span data-entity="NAME"></span> where a value belongs, with a NAME from '
+    'entities; add data-attribute="temperature" for an attribute. Any element '
+    "with data-entity also gets data-state, for CSS such as "
+    '[data-state="unlocked"]. For more, call ha.onUpdate(states => ...), where '
+    "states[NAME] is {state, text, name, unit, attributes, last_changed} or null. "
+    "A calendar also has events: [{start, end, summary, location}], in order, from "
+    "this month to the end of the month after next. An all-day event has dates "
+    "without a time, and ends on the day after its last."
+)
 _CHANGES = ToolAnnotations(destructive=True, idempotent=True, open_world=False)
 
 
@@ -156,17 +188,7 @@ class MakeDashboardTool(PortalTool):
         "it on a screen. Use this unless the user wants a particular design. The same "
         "name replaces a dashboard, so to change one, send all of its entities again."
     )
-    parameters = probatio.Schema(
-        {
-            _NAME: cv.string,
-            probatio.Required(
-                "entities", description="Names or IDs of the entities to show, in order"
-            ): probatio.All([cv.string], probatio.Length(min=1, max=24)),
-            probatio.Optional("note", description="Text above the tiles"): cv.string,
-            probatio.Optional("clock", description="Show the time"): cv.boolean,
-            _SCREEN: cv.string,
-        }
-    )
+    parameters = probatio.Schema({**_TILES, _SCREEN: cv.string})
 
     async def _async_run(
         self, hass: HomeAssistant, args: dict[str, Any], context: LLMContext
@@ -191,26 +213,9 @@ class MakePageTool(PortalTool):
         "Write one complete page with inline CSS, sized in vw, vh and vmin to fill the "
         "screen without scrolling, with text readable from across a room. The same page can "
         "also be on a phone or a small card, so make the layout fit any size and shape. "
-        "Never write entity values into the HTML. Put "
-        '<span data-entity="NAME"></span> where a value belongs, with a NAME from '
-        'entities; add data-attribute="temperature" for an attribute. Any element '
-        "with data-entity also gets data-state, for CSS such as "
-        '[data-state="unlocked"]. For more, call ha.onUpdate(states => ...), where '
-        "states[NAME] is {state, text, name, unit, attributes, last_changed} or null. "
-        "A calendar also has events: [{start, end, summary, location}], in order, from "
-        "this month to the end of the month after next. An all-day event has dates "
-        "without a time, and ends on the day after its last."
+        + _LIVE_VALUES
     )
-    parameters = probatio.Schema(
-        {
-            _NAME: cv.string,
-            probatio.Required("html"): cv.string,
-            probatio.Required(
-                "entities", description="Names or IDs of the entities the page uses"
-            ): [cv.string],
-            _SCREEN: cv.string,
-        }
-    )
+    parameters = probatio.Schema({**_PAGE, _SCREEN: cv.string})
 
     async def _async_run(
         self, hass: HomeAssistant, args: dict[str, Any], context: LLMContext
@@ -326,6 +331,96 @@ TOOLS: tuple[type[PortalTool], ...] = (
 CARD_TOOLS = (ListScreensTool, MakeDashboardTool, MakePageTool, GetDashboardTool)
 
 
+@dataclass(slots=True)
+class Turn:
+    """One description from the card's editor, while the assistant works on it."""
+
+    draft: str
+    width: int
+    height: int
+    made: str | None = None
+    over: bool = False
+
+
+# By the ID of the request's context, which every agent hands on to its tools.
+TURNS: HassKey[dict[str, Turn]] = HassKey(f"{DOMAIN}_turns")
+
+
+class DraftTool(PortalTool):
+    """A tool for the card's editor. It changes the editor's draft and nothing else."""
+
+    def __init__(self, data: PortalData, turn: Turn) -> None:
+        """Initialize the tool."""
+        super().__init__(data)
+        self.turn = turn
+
+    def _dashboard(self, name: str) -> Dashboard:
+        draft = self.manager.drafts.get(self.turn.draft)
+        if draft and slugify(draft.name) == slugify(name):
+            return draft
+        return super()._dashboard(name)
+
+    async def _async_save_and_show(
+        self,
+        hass: HomeAssistant,
+        dashboard: Dashboard,
+        args: dict[str, Any],
+        context: LLMContext,
+    ) -> dict[str, Any]:
+        if self.turn.over:
+            raise HomeAssistantError("The user no longer waits for this")
+        await self.manager.async_save_draft(self.turn.draft, dashboard)
+        self.turn.made = dashboard.name
+        return {
+            "dashboard": dashboard.name,
+            "note": "Made. The user sees a preview, and decides whether to use it.",
+        }
+
+
+class DraftDashboardTool(DraftTool, MakeDashboardTool):
+    """Make a dashboard for a card in the built-in layout."""
+
+    description = (
+        "Makes a dashboard for the card, with a live tile for each entity. Use this unless "
+        "the user wants a particular design. To change it, send all of its entities again."
+    )
+    parameters = probatio.Schema(_TILES)
+
+
+class DraftPageTool(DraftTool, MakePageTool):
+    """Make a dashboard for a card from HTML."""
+
+    description = (
+        "Makes a dashboard for the card from your own HTML, for a design the tiles cannot do. "
+        "Write one complete page with inline CSS that fills the card without scrolling. Size "
+        "it in vw, vh and vmin, because the card can also be wider, narrower or on a phone. "
+        "Nothing on it can be tapped. " + _LIVE_VALUES
+    )
+    parameters = probatio.Schema(_PAGE)
+
+
+class GetDraftTool(DraftTool, GetDashboardTool):
+    """Read the draft, or a saved dashboard."""
+
+
+def _draft_tools(data: PortalData, turn: Turn) -> LLMTools:
+    prompt = (
+        "The user is in the editor of a card on a Home Assistant dashboard, and describes what "
+        f"the card should show. Make it with the {DOMAIN} tools now, without asking first. You "
+        "can do nothing else here, such as control devices. The card is about "
+        f"{turn.width} by {turn.height} pixels, and is read from close by, on a phone, a "
+        "tablet or a computer. Use a compact layout with text of a normal size. Give it a "
+        "short name. Then say in one sentence what you made, and what you had to leave out."
+    )
+    if draft := data.manager.drafts.get(turn.draft):
+        prompt += (
+            f' You already made "{draft.name}" for this card. If the user wants to change it, '
+            "read it first, then make it again with everything that stays."
+        )
+    tools = (DraftDashboardTool, DraftPageTool, GetDraftTool)
+    return LLMTools(tools=[tool(data, turn) for tool in tools], prompt=prompt)
+
+
 @callback
 def async_get_tools(hass: HomeAssistant, llm_context: LLMContext, api_id: str) -> LLMTools | None:
     """Return the tools that can be used now. Cards need no screen."""
@@ -335,6 +430,9 @@ def async_get_tools(hass: HomeAssistant, llm_context: LLMContext, api_id: str) -
     if not entries:
         return None
     data = entries[0].runtime_data
+    turns = hass.data.get(TURNS, {})
+    if llm_context.context and (turn := turns.get(llm_context.context.id)):
+        return _draft_tools(data, turn)
     coordinator = data.coordinator
     if not coordinator.data:
         if not data.manager.client.is_admin:
