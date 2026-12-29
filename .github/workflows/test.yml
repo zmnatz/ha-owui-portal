@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        portal: ["0.5.0", "0.4.3"]
+        portal: ["0.5.2", "0.4.3"]
     env:
       PORTAL_COMMAND: uvx oportal@${{ matrix.portal }}
     steps:

@@ -220,7 +220,7 @@ If the app can't sign in with OAuth, create a long-lived access token in your Ho
 - Pages only show things; nothing on them can be tapped yet.
 - The weather tile shows current conditions, not the forecast.
 - Portal can list a tablet as connected for a while after it drops off the network, and so can its connection sensor. When an assistant shows something, the integration checks that the screen responds.
-- Tested with Portal 0.5.0, which the app includes, and 0.4.3. On 0.4.3, calendars only show their current or next event.
+- Tested with Portal 0.5.2, which the app includes, and 0.4.3. On 0.4.3, calendars only show their current or next event.
 - With a limited key, calendar events need a key that can write to all stores.
 - Portal is an alpha project, so an update there can break this.
 
