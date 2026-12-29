@@ -85,6 +85,20 @@
       }
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Add Portal to an AI app",
+        "description": "AI apps can use Portal over MCP. You need Home Assistant 2026.12 or later, reachable from the internet. Sign in as an administrator. This also gives the app access to Home Assistant itself, so only connect apps you trust.\n\n**Server URL**\n\n`{server_url}`\n\n**Claude:** [Add to Claude]({claude_url}). It fills in the name and address, and you confirm.\n\n**ChatGPT and Gemini:** copy the server URL, then add it in [ChatGPT]({chatgpt_url}) or [Gemini]({gemini_url}).\n\n[Steps for each app]({guide_url})",
+        "submit": "Close"
+      },
+      "no_address": {
+        "title": "Add Portal to an AI app",
+        "description": "There is no \"Add to Claude\" link, because Home Assistant has no external address that Claude can use. Claude connects from the internet, so the address must start with https://, have a domain name and use the standard port, 443.\n\nSet one in **Settings** > **System** > **Network**, then open this again.\n\n[What each app needs]({guide_url})",
+        "submit": "Close"
+      }
+    }
+  },
   "services": {
     "delete_dashboard": {
       "name": "Delete dashboard",

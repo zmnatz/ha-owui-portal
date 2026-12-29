@@ -4,11 +4,14 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any
+from urllib.parse import urlencode
 
 import probatio
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_API_KEY, CONF_HOST, CONF_NAME, CONF_PORT, CONF_URL
+from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.selector import (
     AreaSelector,
     TextSelector,
@@ -29,8 +32,10 @@ from .api import (
     normalize_url,
 )
 from .const import CONF_APP, DOMAIN
+from .mcp import PortalMcpView
 
 _URL = TextSelector(TextSelectorConfig(type=TextSelectorType.URL))
+_GUIDE = "https://github.com/zmnatz/ha-owui-portal#mcp"
 _KEY = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
 
@@ -39,6 +44,12 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
 
     _app: dict[str, Any]
     _screen: PendingScreen
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> PortalOptionsFlow:
+        """Offer Portal to AI apps."""
+        return PortalOptionsFlow()
 
     async def _async_check(self, data: dict[str, Any]) -> dict[str, str]:
         """Normalize the address, try the key, and return any errors."""
@@ -197,4 +208,52 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
                 "code": f"{code[:3]} {code[3:]}",
                 "browser": self._screen.browser,
             },
+        )
+
+
+class PortalOptionsFlow(OptionsFlow):
+    """Show how to add Portal to AI apps. There is nothing to set."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Show the MCP address, and a link that fills it in for Claude."""
+        if user_input is not None:
+            return self.async_create_entry(data=dict(self.config_entry.options))
+        try:
+            # Claude only connects from the internet, on port 443.
+            address = get_url(
+                self.hass,
+                allow_internal=False,
+                allow_ip=False,
+                require_ssl=True,
+                require_standard_port=True,
+            )
+        except NoURLAvailableError:
+            return await self.async_step_no_address()
+        server_url = f"{address}{PortalMcpView.url}"
+        query = urlencode(
+            {
+                "modal": "add-custom-connector",
+                "connectorName": "Portal",
+                "connectorUrl": server_url,
+            }
+        )
+        return self.async_show_form(
+            step_id="init",
+            description_placeholders={
+                "server_url": server_url,
+                "claude_url": f"https://claude.ai/customize/connectors?{query}",
+                "chatgpt_url": "https://chatgpt.com/plugins",
+                "gemini_url": "https://gemini.google.com/apps",
+                "guide_url": _GUIDE,
+            },
+        )
+
+    async def async_step_no_address(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Say why there is no link."""
+        if user_input is not None:
+            return self.async_create_entry(data=dict(self.config_entry.options))
+        return self.async_show_form(
+            step_id="no_address", description_placeholders={"guide_url": _GUIDE}
         )

@@ -175,3 +175,33 @@ async def test_mcp_is_for_administrators(hass, portal, setup, mcp, hass_admin_us
     await setup()
     hass_admin_user.groups = []
     assert (await mcp("tools/list"))[0] == 401
+
+
+async def test_configure_links_to_claude(hass, portal, setup):
+    entry = await setup()
+    hass.config.internal_url = "https://inside.example.com"
+    hass.config.external_url = "https://home.example.com"
+    form = await hass.config_entries.options.async_init(entry.entry_id)
+    assert form["step_id"] == "init"
+    shown = form["description_placeholders"]
+    assert shown["server_url"] == "https://home.example.com/api/openwebui_portal/mcp"
+    assert shown["claude_url"] == (
+        "https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Portal"
+        "&connectorUrl=https%3A%2F%2Fhome.example.com%2Fapi%2Fopenwebui_portal%2Fmcp"
+    )
+    result = await hass.config_entries.options.async_configure(form["flow_id"], {})
+    assert result["type"] == "create_entry"
+
+
+@pytest.mark.parametrize(
+    "address",
+    [None, "http://home.example.com", "https://home.example.com:8123", "https://203.0.113.5"],
+)
+async def test_configure_needs_an_address_apps_can_reach(hass, portal, setup, address):
+    entry = await setup()
+    hass.config.internal_url = "https://inside.example.com"
+    hass.config.external_url = address
+    form = await hass.config_entries.options.async_init(entry.entry_id)
+    assert form["step_id"] == "no_address"
+    result = await hass.config_entries.options.async_configure(form["flow_id"], {})
+    assert result["type"] == "create_entry"
