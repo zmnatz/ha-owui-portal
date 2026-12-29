@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.2.3.6
+## 0.2.3.7
 
-Test build of develop at 6daa3ad. Not released yet:
+Test build of develop at 8065100. Not released yet:
 
+- feat: show voice timers on the screen in the same room (#40)
 - feat: show the weather forecast on tiles and give it to custom pages (#35)
 - docs: Open Web UI opens Admin (#39)
 - feat: delete Portals as devices, and edit them in the card's editor (#37)

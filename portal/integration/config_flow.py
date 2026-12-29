@@ -7,7 +7,12 @@ from typing import Any
 from urllib.parse import urlencode
 
 import probatio
-from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlowWithReload,
+)
 from homeassistant.const import CONF_API_KEY, CONF_HOST, CONF_NAME, CONF_PORT, CONF_URL
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -31,7 +36,7 @@ from .api import (
     PortalNotFoundError,
     normalize_url,
 )
-from .const import CONF_APP, DOMAIN
+from .const import CONF_APP, CONF_TIMERS, DOMAIN
 from .mcp import PortalMcpView
 from .screen import ADMIN_SHORT_URL
 
@@ -53,7 +58,7 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> PortalOptionsFlow:
-        """Show the way into Admin, and how to add Portal to AI apps."""
+        """Show the way into Admin, how to add Portal to AI apps, and the voice timers' switch."""
         return PortalOptionsFlow()
 
     async def _async_check(self, data: dict[str, Any]) -> dict[str, str]:
@@ -216,11 +221,11 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
 
-class PortalOptionsFlow(OptionsFlow):
-    """Show the way into Admin, and how to add Portal to AI apps.
+class PortalOptionsFlow(OptionsFlowWithReload):
+    """Show the way into Admin, how to add Portal to AI apps, and the voice timers' switch.
 
-    There is nothing to set. Home Assistant only opens this for administrators,
-    and does not log or keep what it shows, such as the key.
+    Home Assistant only opens this for administrators, and does not log or keep
+    what it shows, such as the key.
     """
 
     def _external_address(self, *, standard_port: bool) -> str | None:
@@ -237,9 +242,24 @@ class PortalOptionsFlow(OptionsFlow):
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Choose what to show. Only the app makes a key that the user has not seen."""
-        if CONF_APP in self.config_entry.data:
-            return self.async_show_menu(step_id="init", menu_options=["admin", "ai_apps"])
+        options = ["admin"] if CONF_APP in self.config_entry.data else []
+        options.append("ai_apps")
+        # Home Assistant only has voice timers to show since 2026.12.
+        if "timer_list" in self.hass.config.components:
+            options.append("timers")
+        if len(options) > 1:
+            return self.async_show_menu(step_id="init", menu_options=options)
         return await self.async_step_ai_apps()
+
+    async def async_step_timers(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Choose whether screens show voice timers."""
+        if user_input is not None:
+            return self.async_create_entry(data={**self.config_entry.options, **user_input})
+        shown = self.config_entry.options.get(CONF_TIMERS, True)
+        return self.async_show_form(
+            step_id="timers",
+            data_schema=probatio.Schema({probatio.Required(CONF_TIMERS, default=shown): bool}),
+        )
 
     def _async_close(self) -> ConfigFlowResult:
         return self.async_create_entry(data=dict(self.config_entry.options))

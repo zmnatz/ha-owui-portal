@@ -25,6 +25,10 @@ FORECAST_RETRY = timedelta(minutes=1)
 FORECAST_SECONDS = 10
 FORECAST_DAYS = 8
 FORECAST_HOURS = 24
+# The option to show voice timers on the screen in the same room.
+CONF_TIMERS = "timers"
+# How long a finished timer stays on a screen.
+TIMER_FINISHED_SECONDS = 20
 # How long a dashboard keeps its viewer after the last card that showed it.
 CARD_UNUSED = timedelta(days=30)
 MESSAGE_SECONDS = 15
