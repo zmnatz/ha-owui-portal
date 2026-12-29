@@ -68,14 +68,37 @@ def version(folder: Path) -> tuple[int, ...]:
         return ()
 
 
+def same_code(one: Path, other: Path) -> bool:
+    """Tell whether two copies differ in nothing but their version.
+
+    The integration has the app's version, so it changes with every update.
+    """
+
+    def files(folder: Path) -> dict[str, object]:
+        found: dict[str, object] = {}
+        for path in folder.rglob("*"):
+            if path.is_file() and path.name != MARKER and "__pycache__" not in path.parts:
+                content: object = path.read_bytes()
+                if path == folder / "manifest.json":
+                    with contextlib.suppress(ValueError, TypeError, AttributeError):
+                        content = json.loads(content)
+                        content.pop("version", None)
+                found[str(path.relative_to(folder))] = content
+        return found
+
+    return files(one) == files(other)
+
+
 def outdated() -> bool:
     """Tell whether Home Assistant has an older integration than the app needs."""
     target = CONFIG / "custom_components" / DOMAIN
-    return target.exists() and version(target) < version(SOURCE)
+    return (
+        target.exists() and version(target) < version(SOURCE) and not same_code(target, SOURCE)
+    )
 
 
 def install_integration() -> bool:
-    """Copy the integration to Home Assistant. Return whether it changed.
+    """Copy the integration to Home Assistant. Return whether it needs a restart.
 
     The marker holds the hash of what the app installed. Without it, or when the
     files differ from it, the copy belongs to the Marketplace or the user.
@@ -89,6 +112,7 @@ def install_integration() -> bool:
             return False
         if digest(target) == digest(SOURCE):
             return False
+    restart = not (target.exists() and same_code(target, SOURCE))
     parent.mkdir(exist_ok=True)
     new, old = parent / f".{DOMAIN}.new", parent / f".{DOMAIN}.old"
     for path in (new, old):
@@ -99,8 +123,11 @@ def install_integration() -> bool:
         target.rename(old)
     new.rename(target)
     shutil.rmtree(old, ignore_errors=True)
-    log("Installed the integration. Restart Home Assistant to load it.")
-    return True
+    if restart:
+        log("Installed the integration. Restart Home Assistant to load it.")
+    else:
+        log("Updated the integration's version. No restart is needed.")
+    return restart
 
 
 def supervisor(path: str, body: dict) -> None:
