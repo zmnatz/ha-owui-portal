@@ -66,3 +66,18 @@ def message_overlay(message: str, title: str | None = None) -> str:
         'box-shadow:0 12px 48px #0009">'
         f"{heading}{escape(message)}</div>"
     )
+
+
+def sound(url: str) -> str:
+    """Return an invisible page that plays a sound, then answers with what went wrong, if anything."""
+    return (
+        "<script>const sound = new Audio(" + json.dumps(url).replace("<", "\\u003c") + ");"
+        "sound.onended = () => portal.resolve('');"
+        "sound.play().catch(error => portal.resolve(error.name || 'Error'))</script>"
+    )
+
+
+def timer_overlay(timers: list[dict[str, Any]]) -> str:
+    """Return the countdowns to show over a screen, which count by themselves."""
+    encoded = json.dumps(timers).replace("<", "\\u003c")
+    return _cache["timers.html"].replace("__TIMERS__", encoded)

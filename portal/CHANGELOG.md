@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
+- Integration 0.3.0:
+  - A **Portal** card to show dashboards in Home Assistant, and to describe or change them in the card's editor. Each dashboard is also a device you can delete.
+  - Weather forecasts on tiles, interactive to-do and shopping lists, and voice timers in the same room (Home Assistant 2026.12+).
+  - A **Frozen** sensor and **Speaker** for announcements on each screen, Portal's Admin at `/portal/admin`, and live dashboards over MCP.
 - **Open Web UI** opens Portal's Admin page at your Home Assistant address, instead of the viewer on port 8000. It also has links to open Admin in a new tab, and to use the browser as a screen.
 - Fix: the app no longer asks for a restart when an update only changes the integration's version.
 

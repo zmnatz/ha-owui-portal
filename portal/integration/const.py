@@ -12,10 +12,45 @@ POLL_INTERVAL = timedelta(seconds=15)
 # Pages warn that they are not live after three missed heartbeats.
 HEARTBEAT = timedelta(seconds=60)
 PUSH_COOLDOWN = 1.0
+# Portal refuses more than 64 KiB for a screen, which other agents may use some of.
+STATE_LIMIT = 60 * 1024
 EVENTS_INTERVAL = timedelta(minutes=5)
 # For one calendar.
 EVENTS_SECONDS = 10
 EVENTS_LIMIT = 1000
+# For one to-do list: how long reading it may take, and how many items a screen gets.
+ITEMS_SECONDS = 10
+ITEMS_LIMIT = 100
+# How long an item that was ticked on a screen stays there, also on a longer list.
+TICKED_SECONDS = 600
+# Without stores the items go with the values, which Portal limits to 64 KiB.
+ITEMS_IN_VALUES = 30
+# How long one request waits for a screen to tick something. Under the request timeout.
+STORE_WAIT = 10
+# How many ticks are taken from a screen at once.
+TICKS_LIMIT = 50
+FORECAST_INTERVAL = timedelta(minutes=15)
+# While an integration has none yet.
+FORECAST_RETRY = timedelta(minutes=1)
+# For one forecast.
+FORECAST_SECONDS = 10
+FORECAST_DAYS = 8
+FORECAST_HOURS = 24
+# The option to show voice timers on the screen in the same room.
+CONF_TIMERS = "timers"
+# How long a finished timer stays on a screen.
+TIMER_FINISHED_SECONDS = 20
+# How long a dashboard keeps its viewer after the last card that showed it.
+CARD_UNUSED = timedelta(days=30)
 MESSAGE_SECONDS = 15
 # How long a screen gets to prove that it shows what it was sent.
 RESPONSE_SECONDS = 5
+# How often a connected screen is asked to prove that it is not frozen.
+CHECK_INTERVAL = timedelta(minutes=2)
+# How many times in a row it may fail to.
+CHECK_FAILURES = 2
+# Portal waits up to two minutes for a page. Sounds travel in it, and Portal takes up to 2 MB.
+SOUND_SECONDS = 120
+SOUND_LIMIT = 1_000_000
+# How many entities another AI app gets to see at once.
+ENTITIES_LIMIT = 200
