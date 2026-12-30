@@ -4,4 +4,4 @@
 
 By hand, add the repository `https://github.com/zmnatz/ha-owui-portal#app-develop`, including `#app-develop`, in the app store. Stop the released app first: see [how to test develop](https://github.com/zmnatz/ha-owui-portal/tree/develop#test-develop-in-home-assistant).
 
-Generated from [`develop`](https://github.com/zmnatz/ha-owui-portal/tree/develop) and [`app-next`](https://github.com/zmnatz/ha-owui-portal/tree/app-next). Don't edit this branch: every push to `develop` replaces what is here.
+Generated from [`develop`](https://github.com/zmnatz/ha-owui-portal/tree/develop). Don't edit this branch: every push to `develop` replaces what is here.

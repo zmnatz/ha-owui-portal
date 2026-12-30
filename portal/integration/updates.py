@@ -19,7 +19,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from .const import CODE_CHECK_INTERVAL, DOMAIN, LOGGER
 
 FOLDER = Path(__file__).parent
-# What the app adds to a copy it installed: see portal/run.py on the app branch.
+# What the app adds to a copy it installed: see portal/run.py.
 _MARKER = ".portal_app"
 
 
