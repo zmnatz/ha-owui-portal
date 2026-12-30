@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.3.0.23
+## 0.3.0.24
 
-Test build of develop at 36f09fc. Not released yet:
+Test build of develop at cecfef9. Not released yet:
 
+- feat: one changelog for the app and the integration (#70)
 - feat: require a Home Assistant login for Portal's Admin (#66)
 - docs: the app's next changelog, and no more port 8000 (#65)
 - chore(deps): bump astral-sh/setup-uv from 6.8.0 to 10.4.2 (#64)
