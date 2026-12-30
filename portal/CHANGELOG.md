@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.3.0.32
+## 0.3.0.33
 
-Test build of develop at 0b0c48d. Not released yet:
+Test build of develop at 3d54a3e. Not released yet:
 
+- feat: draw screens for devices without a browser, in the app (issue #80) (#88)
 - fix: open the viewer from Portal's Admin, instead of Home Assistant (#87)
 - feat: move to Portal 0.8.0, with a skill for the next upgrade (#85)
 - fix: set git identity in the prerelease job (#78)

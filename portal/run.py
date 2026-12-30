@@ -149,7 +149,9 @@ def start_portal(options: dict, key: str) -> subprocess.Popen:
     folder = DATA / "portal"
     folder.mkdir(mode=0o700, exist_ok=True)
     os.chown(folder, PORTAL_USER, PORTAL_USER)
-    env = {name: os.environ[name] for name in ("PATH", "TZ") if name in os.environ}
+    # The image says how to start Chromium, as a user of its own.
+    passed = ("PATH", "TZ", "PORTAL_CHROMIUM", "PORTAL_CHROMIUM_ISOLATED")
+    env = {name: os.environ[name] for name in passed if name in os.environ}
     env |= {
         "HOME": str(folder),
         "PYTHONDONTWRITEBYTECODE": "1",
