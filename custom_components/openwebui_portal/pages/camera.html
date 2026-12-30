@@ -1,0 +1,14 @@
+<!doctype html>
+<style>
+  body { margin: 0; height: 100vh; display: grid; place-items: center; background: #000000b3; font-family: system-ui, sans-serif }
+  figure { margin: 0; width: 88vw; height: 88vh; display: flex; flex-direction: column; overflow: hidden; border-radius: 3vmin;
+    background: #000; color: #fff; box-shadow: 0 12px 48px #000c }
+  figcaption { padding: 2vmin 4vmin; background: #1c1f26; font-size: 5vmin; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  #video { flex: 1; min-height: 0 }
+</style>
+<figure><figcaption></figcaption><div id="video"></div></figure>
+<script>__SCRIPT__
+const camera = __CAMERA__;
+document.querySelector('figcaption').textContent = camera.name;
+haCamera(document.getElementById('video'), camera.source);
+</script>

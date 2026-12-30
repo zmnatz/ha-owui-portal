@@ -30,7 +30,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
 from homeassistant.util.json import json_loads
 
-from . import pages
+from . import cameras, pages
 from .api import PortalError, PortalForbiddenError, PortalNotFoundError, SavedPage
 from .calendars import DashboardStores, calendars
 from .cards import CardViewers
@@ -604,6 +604,8 @@ class DashboardManager:
                 states[name] = describe_state(self.hass, state)
                 if forecast := self.forecasts.get(entity_id):
                     states[name]["forecast"] = forecast
+                if source := cameras.source(self.hass, entity_id):
+                    states[name]["camera"] = source
             else:
                 states[name] = None
         # Without a store, lists go with the values and nothing can be ticked.

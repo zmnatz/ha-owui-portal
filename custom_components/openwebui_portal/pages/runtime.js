@@ -28,6 +28,27 @@
       }
     }
     for (const listener of listeners) listener(states);
+    cameras();
+  }
+
+  // Elements that can be seen, and how to stop the video in them. Only those play.
+  const seen = new Map();
+  const watcher = new IntersectionObserver(entries => {
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting) {
+        seen.get(target)?.();
+        seen.delete(target);
+      } else if (!seen.has(target)) seen.set(target, null);
+    }
+    cameras();
+  });
+
+  function cameras() {
+    for (const element of document.querySelectorAll('[data-camera]')) {
+      watcher.observe(element);
+      const source = states[element.dataset.camera]?.camera;
+      if (source && seen.get(element) === null) seen.set(element, haCamera(element, source));
+    }
   }
 
   function age() {
