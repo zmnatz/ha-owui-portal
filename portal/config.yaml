@@ -11,7 +11,6 @@ homeassistant: 2026.11.0
 startup: services
 # Open Web UI goes to Admin at Home Assistant's own address. See ingress.py.
 ingress: true
-ingress_port: 8099
 panel_icon: mdi:monitor-dashboard
 discovery:
   - openwebui_portal

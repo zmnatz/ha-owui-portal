@@ -151,20 +151,32 @@ def lan_ip() -> str | None:
     """Return the LAN IP address, if we can find one."""
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.settimeout(1)
             s.connect(("8.8.8.8", 80))
             return s.getsockname()[0]
+    except OSError:
+        pass
+    # Fallback: try to get IP from hostname
+    try:
+        return socket.gethostbyname(socket.gethostname())
     except OSError:
         return None
 
 
 def write_lan_ip(options: dict) -> None:
-    """Write the LAN IP for the ingress page to use."""
+    """Write the LAN IP for the ingress page to use. Non-blocking."""
     if not options.get("expose_portal_port", True):
         return
-    ip = lan_ip()
+    try:
+        ip = lan_ip()
+    except OSError:
+        return
     if ip:
         path = DATA / "portal_lan_ip"
-        path.write_text(ip)
+        try:
+            path.write_text(ip)
+        except OSError:
+            pass
 
 
 def start_portal(options: dict, key: str) -> subprocess.Popen:
