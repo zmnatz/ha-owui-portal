@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.3.0.18
+## 0.3.0.19
 
-Test build of develop at 58d9e55. Not released yet:
+Test build of develop at 0cf3c5d. Not released yet:
 
+- ci: pin actions to commits (#62)
 - refactor: keep the app and the integration on one branch (#59)
 - docs: how to branch and label app and integration work (#58)
 - ci: build app-develop from app-next (#57)
