@@ -72,6 +72,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: PortalConfigEntry) -> bo
     )
     coordinator = PortalCoordinator(hass, entry, client)
     entry.async_on_unload(coordinator.async_withdraw_all)
+    entry.async_on_unload(coordinator.async_shutdown)
     cards = CardViewers(hass, coordinator)
     await cards.async_load()
     await coordinator.async_config_entry_first_refresh()

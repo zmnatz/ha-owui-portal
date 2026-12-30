@@ -12,7 +12,14 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import discovery_flow
+from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+
+# Prefix for tags that come from Home Assistant areas, so we can distinguish them.
+_AREA_TAG_PREFIX = "ha:area:"
+
+# Event type for device registry updates.
+EVENT_DEVICE_REGISTRY_UPDATED = "device_registry_updated"
 
 from .api import (
     PendingScreen,
@@ -72,6 +79,19 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
         self._offers_paused = False
         # Screens that Home Assistant offers to add.
         self._offered: set[str] = set()
+        # Track the device registry listener so we can clean it up.
+        self._device_registry_unsub: callable | None = None
+        # Register listener for device registry updates (area changes).
+        self._device_registry_unsub = hass.bus.async_listen(
+            EVENT_DEVICE_REGISTRY_UPDATED, self._async_handle_device_registry_update
+        )
+
+    async def async_shutdown(self) -> None:
+        """Clean up listeners."""
+        if self._device_registry_unsub:
+            self._device_registry_unsub()
+            self._device_registry_unsub = None
+        await super().async_shutdown()
 
     @callback
     def device(self, viewer_id: str) -> dr.DeviceEntry | None:
@@ -162,6 +182,12 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
                 registry.async_update_device(
                     device.id, name=viewer.name, model=model_of(viewer)
                 )
+        # Sync area tags to Portal for all viewers with an area.
+        if self.client._admin:
+            for viewer_id, viewer in viewers.items():
+                device = self.device(viewer_id)
+                if device and device.area_id:
+                    self.hass.async_create_task(self._async_sync_area_tag(viewer_id, device.area_id))
         pages = await asyncio.gather(*(self._async_library(viewer_id) for viewer_id in viewers))
         self.library = dict(zip(viewers, pages, strict=True))
         return viewers
@@ -203,6 +229,57 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
         for viewer_id in list(self._offered):
             self._withdraw(viewer_id)
 
+    @callback
+    def _async_handle_device_registry_update(self, event) -> None:
+        """Handle device registry updates, specifically area changes."""
+        # Only care about update actions for our devices.
+        if event.data.get("action") != "update":
+            return
+        device_id = event.data.get("device_id")
+        if not device_id:
+            return
+        registry = dr.async_get(self.hass)
+        device = registry.async_get(device_id)
+        if not device or device.config_entry_id != self.config_entry.entry_id:
+            return
+        # Check if area_id changed.
+        changes = event.data.get("changes", {})
+        if "area_id" not in changes:
+            return
+        # Get the viewer ID from the device.
+        viewer_id = viewer_of(device)
+        if not viewer_id:
+            return
+        # Schedule a sync of tags to Portal.
+        self.hass.async_create_task(self._async_sync_area_tag(viewer_id, device.area_id))
+
+    async def _async_sync_area_tag(self, viewer_id: str, area_id: str | None) -> None:
+        """Sync the device's area as a tag to Portal, preserving admin-set tags."""
+        if not self.client._admin:
+            LOGGER.debug("No admin key, skipping area tag sync for %s", viewer_id)
+            return
+        try:
+            # Get current devices from Portal to see existing tags.
+            devices = await self.client.async_devices()
+            device = devices.get(viewer_id)
+            if not device:
+                LOGGER.debug("Device %s not found in Portal", viewer_id)
+                return
+            # Get current tags from Portal.
+            current_tags = set(device.get("tags", []))
+            # Remove any old HA area tags.
+            ha_area_tags = {t for t in current_tags if t.startswith(_AREA_TAG_PREFIX)}
+            current_tags -= ha_area_tags
+            # Add the new area tag if there is one.
+            if area_id:
+                area_tag = f"{_AREA_TAG_PREFIX}{area_id}"
+                current_tags.add(area_tag)
+            # Update Portal with the merged tags.
+            await self.client.async_update_device(viewer_id, sorted(current_tags))
+            LOGGER.debug("Synced area tag for %s: %s", viewer_id, sorted(current_tags))
+        except PortalError as err:
+            LOGGER.warning("Failed to sync area tag for %s: %s", viewer_id, err)
+
     async def async_add_screen(self, screen: PendingScreen, name: str, area: str | None) -> None:
         """Approve a screen and make its device."""
         # A poll that finds it approved must not close the dialog that did it.
@@ -220,4 +297,6 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
         )
         if area:
             registry.async_update_device(device.id, area_id=area)
+            # Sync the area tag immediately since the poll might not see it yet.
+            await self._async_sync_area_tag(screen.id, area)
         await self.async_refresh()
