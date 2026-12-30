@@ -13,7 +13,6 @@ from http import HTTPStatus
 from urllib.parse import urlencode
 
 from aiohttp import web
-from homeassistant.auth import InvalidAuthError, InvalidProvider
 from homeassistant.components.http import KEY_HASS, HomeAssistantView
 from homeassistant.components.http.const import KEY_HASS_REFRESH_TOKEN_ID
 from homeassistant.const import CONF_API_KEY, CONF_URL
@@ -24,11 +23,12 @@ from .const import DOMAIN
 from .logins import Logins
 from .screen import (
     NAME,
+    PAGE_FILE,
     PAGE_FILES,
     RESPONSE_HEADERS,
     PortalPageView,
     goes_up,
-    not_at_home,
+    refuse_away,
     not_connected,
     same_origin,
 )
@@ -53,13 +53,11 @@ _ROUTES = {
         rf"/admin/(?:pairings|viewers|keys|stores)/{NAME}|/portal/history(?:/{NAME})?"
     ),
 }
-# The files of the pages that Admin previews. See Login.page.
-_PAGE_FILE = re.compile(rf"/page-([\w-]+)({PAGE_FILES})")
 
-_KEY = "X-API-Key"
+_KEY_HEADER = "X-API-Key"
 # What the page sends as its key, for Home Assistant's. A site elsewhere cannot
 # send this header, and the browser never gets the key itself.
-OWN_KEY = "home-assistant"
+_OWN_KEY = "home-assistant"
 # On answers that did not come from Portal, because there is no login.
 _NO_LOGIN = {"X-Login-Needed": "true", "Cache-Control": "no-store"}
 
@@ -73,20 +71,29 @@ _RENEW = """<script>(() => {
   };
 })();</script>"""
 
-# Fills in Portal's form. An event from a script does not send a form by itself,
-# so this repeats until Portal's code is there to take it. If that never happens,
-# the form still takes a key.
+# Fills in Portal's form, also when it comes back because Portal restarted. An
+# event from a script does not send a form by itself, so this repeats until
+# Portal's code is there to take it. Who signs out or types a key is left alone.
 _FILL_IN = """<script>(() => {
-  let tries = 100;
-  const timer = setInterval(() => {
+  // Signing out loads the page again, once.
+  const signedOut = 'openwebui_portal_signed_out';
+  let done = sessionStorage.getItem(signedOut) !== null, next = 0;
+  sessionStorage.removeItem(signedOut);
+  addEventListener('click', (event) => {
+    if (event.target.closest?.('[aria-label="Sign out"]')) sessionStorage.setItem(signedOut, '');
+  }, true);
+  for (const type of ['keydown', 'paste']) {
+    addEventListener(type, (event) => { if (event.target.id === 'key') done = true; }, true);
+  }
+  setInterval(() => {
     const input = document.querySelector('form #key');
-    if (!--tries || input && ![input.defaultValue, %(key)s].includes(input.value)) return clearInterval(timer);
-    if (!input) return;
-    input.value = %(key)s;
+    if (done || !input || input.disabled || Date.now() < next) return;
+    input.value = %s;
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    if (!input.form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))) clearInterval(timer);
+    const taken = !input.form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    if (taken) next = Date.now() + 5000;
   }, 100);
-})();</script>""" % {"key": json.dumps(OWN_KEY)}
+})();</script>""" % json.dumps(_OWN_KEY)
 
 _SIGN_IN = """<!doctype html>
 <html lang="en">
@@ -128,7 +135,11 @@ _SIGN_IN = """<!doctype html>
     const response = await fetch('/auth/token', {
       method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', code, client_id: client }),
     });
-    if (response.ok) return send((await response.json()).refresh_token);
+    if (!response.ok) return;
+    const token = (await response.json()).refresh_token, answer = await send(token);
+    // Don't leave a login behind that is of no use here.
+    if (!answer.ok) await fetch('/auth/revoke', { method: 'POST', body: new URLSearchParams({ token }) });
+    return answer;
   }
 
   // Framed by the app's page, in Home Assistant.
@@ -203,18 +214,18 @@ class AdminLoginView(HomeAssistantView):
 
     async def post(self, request: web.Request) -> web.Response:
         """Set the cookie, for an access token in the header or a refresh token in the body."""
-        if (refused := not_at_home(request)) is not None:
+        if (refused := refuse_away(request)) is not None:
             return refused
         if not same_origin(request):
             raise web.HTTPForbidden
-        token = request.get(KEY_HASS_REFRESH_TOKEN_ID) or await self._sent_token(request)
-        if token is None:
+        token_id = request.get(KEY_HASS_REFRESH_TOKEN_ID) or await self._sent_token_id(request)
+        if token_id is None:
             return web.Response(
                 status=HTTPStatus.UNAUTHORIZED,
                 text="Your Home Assistant login has ended. Sign in as an administrator.",
                 headers=_NO_LOGIN,
             )
-        if not self._logins.valid(token, request):
+        if not self._logins.valid(token_id, request):
             return web.Response(
                 status=HTTPStatus.FORBIDDEN,
                 text="Portal's Admin is for administrators of Home Assistant, and this "
@@ -224,23 +235,19 @@ class AdminLoginView(HomeAssistantView):
         response = web.Response(
             status=HTTPStatus.NO_CONTENT, headers={"Cache-Control": "no-store"}
         )
-        self._logins.set_cookie(request, response, token)
+        self._logins.set_cookie(request, response, token_id)
         return response
 
-    async def _sent_token(self, request: web.Request) -> str | None:
-        """Return the id of the refresh token in the body, if Home Assistant accepts it."""
+    async def _sent_token_id(self, request: web.Request) -> str | None:
+        """Return the id of the refresh token in the body, if there is one."""
         try:
             sent = (await request.json())["refresh_token"]
         except (ValueError, KeyError, TypeError):
             return None
-        auth = request.app[KEY_HASS].auth
-        if not isinstance(sent, str) or not (token := auth.async_get_refresh_token_by_token(sent)):
+        if not isinstance(sent, str):
             return None
-        try:
-            auth.async_validate_refresh_token(token, request.remote)
-        except (InvalidAuthError, InvalidProvider):
-            return None
-        return token.id
+        token = request.app[KEY_HASS].auth.async_get_refresh_token_by_token(sent)
+        return token.id if token else None
 
 
 class AdminView(PortalPageView):
@@ -271,10 +278,10 @@ class AdminView(PortalPageView):
         """Pass on the page, or a request that it makes."""
         hass = request.app[KEY_HASS]
         path = request.rel_url.raw_path.removeprefix(BASE)
-        file = _PAGE_FILE.fullmatch(path) if request.method == "GET" else None
+        file = PAGE_FILE.fullmatch(path) if request.method == "GET" else None
         if goes_up(path) or not (file or _ROUTES[request.method].fullmatch(path)):
             raise web.HTTPNotFound
-        if (refused := not_at_home(request)) is not None:
+        if (refused := refuse_away(request)) is not None:
             return refused
         # Not an exception, which would count as a failed login.
         if (login := self._logins.find(request, page=file and file[1])) is None:
@@ -292,8 +299,8 @@ class AdminView(PortalPageView):
             return not_connected()
         has_key = entries[0].runtime_data.manager.client.is_admin
         # A page in a preview must not get further than its own files.
-        key = None if file else request.headers.get(_KEY)
-        if key == OWN_KEY and has_key:
+        key = None if file else request.headers.get(_KEY_HEADER)
+        if key == _OWN_KEY and has_key:
             key = entries[0].data[CONF_API_KEY]
         return await self._fetch(
             request,
@@ -303,7 +310,7 @@ class AdminView(PortalPageView):
             page_base=f"{BASE}/page-{login.page}",
             api_key=key,
             extra_head=_RENEW + (_FILL_IN if has_key else ""),
-            may_go_on=lambda: self._logins.valid(login.refresh_token, request),
+            may_go_on=lambda: self._logins.valid(login.token_id, request),
         )
 
     post = patch = delete = get

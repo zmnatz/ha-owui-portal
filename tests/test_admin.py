@@ -4,6 +4,7 @@ import asyncio
 from unittest.mock import patch
 
 import pytest
+from homeassistant.auth import InvalidAuthError
 from homeassistant.auth.const import GROUP_ID_ADMIN, GROUP_ID_READ_ONLY
 from homeassistant.setup import async_setup_component
 from yarl import URL
@@ -243,7 +244,7 @@ async def test_the_end_of_a_login(hass, portal, browser, no_ban, hass_access_tok
     admin = await browser(hass_access_token)
     token = hass.auth.async_validate_access_token(hass_access_token)
     await hass.auth.async_create_user("Owner", group_ids=[GROUP_ID_ADMIN])
-    stream = await admin.get("/events", OWN)
+    stream = await admin.get("/portal/history/events?admin=true", OWN)
     async with asyncio.timeout(5):
         assert stream.status == 200 and await stream.content.readline()
     if end == "revoked":
@@ -260,6 +261,14 @@ async def test_the_end_of_a_login(hass, portal, browser, no_ban, hass_access_tok
     viewer, _ = await portal.pair("After signing out")
     async with asyncio.timeout(20):
         assert b"After signing out" not in await stream.content.read()
+
+
+async def test_a_login_that_cannot_be_renewed(hass, browser, no_ban, hass_access_token):
+    """As one from a trusted network, on another network."""
+    admin = await browser(hass_access_token)
+    with patch.object(hass.auth, "async_validate_refresh_token", side_effect=InvalidAuthError):
+        assert (await admin.get("/admin/viewers", OWN)).status == 401
+    assert (await admin.get("/admin/viewers", OWN)).status == 200
 
 
 async def test_not_connected(hass, hass_client_no_auth, hass_access_token):

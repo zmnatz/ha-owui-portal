@@ -6,6 +6,8 @@ import secrets
 from dataclasses import dataclass, field
 
 from aiohttp import web
+from homeassistant.auth import InvalidAuthError, InvalidProvider
+from homeassistant.auth.models import RefreshToken
 from homeassistant.components.http.auth_util import async_user_not_allowed_do_auth
 from homeassistant.core import HomeAssistant, callback
 
@@ -14,7 +16,8 @@ from homeassistant.core import HomeAssistant, callback
 class Login:
     """What lets the frames and tabs of one Home Assistant login in."""
 
-    refresh_token: str
+    # The id of its refresh token, not the token itself.
+    token_id: str
     cookie: str = field(default_factory=secrets.token_urlsafe)
     # Browsers send no cookies from the sandbox that pages run in. So the address of
     # their files has a secret of its own, which opens nothing else.
@@ -35,14 +38,14 @@ class Logins:
         self._by_token: dict[str, Login] = {}
 
     @callback
-    def get(self, refresh_token: str) -> Login:
+    def get(self, token_id: str) -> Login:
         """Return the login of a refresh token, which may be a new one."""
-        if refresh_token not in self._by_token:
-            self._by_token[refresh_token] = Login(refresh_token)
+        if token_id not in self._by_token:
+            self._by_token[token_id] = Login(token_id)
             self._hass.auth.async_register_revoke_token_callback(
-                refresh_token, lambda: self._by_token.pop(refresh_token, None)
+                token_id, lambda: self._by_token.pop(token_id, None)
             )
-        return self._by_token[refresh_token]
+        return self._by_token[token_id]
 
     @callback
     def find(self, request: web.Request, *, page: str | None = None) -> Login | None:
@@ -51,27 +54,36 @@ class Logins:
         for login in self._by_token.values():
             secret = login.cookie if page is None else login.page
             if secrets.compare_digest(secret.encode(), given.encode()):
-                return login if self.valid(login.refresh_token, request) else None
+                return login if self.valid(login.token_id, request) else None
         return None
 
     @callback
-    def valid(self, refresh_token: str, request: web.Request) -> bool:
+    def valid(self, token_id: str, request: web.Request) -> bool:
         """Tell whether Home Assistant still accepts a login, from this address and for this."""
-        token = self._hass.auth.async_get_refresh_token(refresh_token)
+        token = self._hass.auth.async_get_refresh_token(token_id)
         return (
             token is not None
             and not async_user_not_allowed_do_auth(self._hass, token.user, request)
-            and (token.user.is_admin or not self._only_admins)
+            and (not self._only_admins or self._valid_admin(token, request))
         )
 
     @callback
+    def _valid_admin(self, token: RefreshToken, request: web.Request) -> bool:
+        """Tell whether a login is an administrator's, and could still be renewed from here."""
+        try:
+            self._hass.auth.async_validate_refresh_token(token, request.remote)
+        except (InvalidAuthError, InvalidProvider):
+            return False
+        return token.user.is_admin
+
+    @callback
     def set_cookie(
-        self, request: web.Request, response: web.StreamResponse, refresh_token: str
+        self, request: web.Request, response: web.StreamResponse, token_id: str
     ) -> None:
         """Give a browser the cookie of its login. It is the same one every time."""
         response.set_cookie(
             self._cookie,
-            self.get(refresh_token).cookie,
+            self.get(token_id).cookie,
             path=self._path,
             httponly=True,
             secure=request.scheme == "https",

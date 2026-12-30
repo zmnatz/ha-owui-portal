@@ -56,7 +56,7 @@ You don't need it for daily use. It manages Portal itself, such as its screens a
 - Your Home Assistant address followed by `/portal/admin`, such as `https://home.example.com/portal/admin`.
 - **Settings** > **Devices & services** > **Open WebUI Portal** > **Configure** (the gear) > **Open Portal's Admin page**, if you use the app.
 
-Your Home Assistant login lets you in. If the browser doesn't have one, for example because you did not select **Keep me logged in**, the page has a button to sign in. Once that login ends, or is no longer an administrator's, Admin closes too.
+Your Home Assistant login lets you in. If the browser doesn't have one, for example because you did not select **Keep me logged in**, the page has a button to sign in. That adds a login to your Home Assistant profile, where you can also end it. Once that login ends, or is no longer an administrator's, Admin closes too.
 
 Portal also wants its admin key. Home Assistant adds the one it has, so you don't type it. If you gave the integration a [limited key](#2-create-a-portal-key), Admin asks you for the admin key. It also asks after **Sign out** there: reload the page to get back in without it. That button does not sign you out of Home Assistant.
 

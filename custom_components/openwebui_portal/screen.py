@@ -35,6 +35,8 @@ NAME = r"[\w%.~-]+"
 VIEWER = rf"/|/_app/(?:{NAME}/)*{NAME}|/pwa/{NAME}|/events"
 VIEWER_EVENTS = "viewer=true&register=true"
 PAGE_FILES = rf"/files/{NAME}|/proxy"
+# The same, at the address that a login has for them. See Login.page.
+PAGE_FILE = re.compile(rf"/page-([\w-]+)({PAGE_FILES})")
 _ROUTES = {
     "GET": re.compile(rf"{VIEWER}|{PAGE_FILES}|/pairings/{NAME}"),
     "POST": re.compile(rf"/pairings|/viewers/{NAME}(?:/media)?"),
@@ -93,7 +95,7 @@ _SHIM = """<script>(() => {
 })();</script>"""
 
 
-def not_at_home(request: web.Request) -> web.Response | None:
+def refuse_away(request: web.Request) -> web.Response | None:
     """Refuse a request that does not come from the home network."""
     try:
         if is_local(ip_address(request.remote or "")) and not is_cloud_connection(
@@ -292,7 +294,7 @@ class ScreenView(PortalPageView):
         path = request.rel_url.raw_path.removeprefix(base)
         if goes_up(path) or not _ROUTES[request.method].fullmatch(path):
             raise web.HTTPNotFound
-        if (refused := not_at_home(request)) is not None:
+        if (refused := refuse_away(request)) is not None:
             return refused
         if request.method != "GET" and not same_origin(request):
             raise web.HTTPForbidden

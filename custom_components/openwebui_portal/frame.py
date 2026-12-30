@@ -28,7 +28,7 @@ from .const import DOMAIN
 from .logins import Logins
 from .screen import (
     NAME,
-    PAGE_FILES,
+    PAGE_FILE,
     VIEWER,
     VIEWER_EVENTS,
     PortalPageView,
@@ -47,8 +47,6 @@ _ROUTES = {
     "GET": re.compile(VIEWER),
     "POST": re.compile(rf"/pairings|/viewers/{NAME}"),
 }
-# The files of the page on show. See Login.page.
-_PAGE = re.compile(rf"/page-([\w-]+)({PAGE_FILES})")
 # Cards take no clicks, and this button covers the page until the viewer is idle.
 _HIDE_SETTINGS = '<style>button[aria-label="Viewer settings"] { display: none }</style>'
 
@@ -103,7 +101,7 @@ class CardView(PortalPageView):
         hass = request.app[KEY_HASS]
         base = f"{BASE}/{key}"
         path = request.rel_url.raw_path.removeprefix(base)
-        page = _PAGE.fullmatch(path) if request.method == "GET" else None
+        page = PAGE_FILE.fullmatch(path) if request.method == "GET" else None
         if goes_up(path) or not (page or _ROUTES[request.method].fullmatch(path)):
             raise web.HTTPNotFound
         # Not an exception, which would count as a failed login and get a wall
@@ -128,7 +126,7 @@ class CardView(PortalPageView):
 
         def may_go_on() -> bool:
             cards.touch(key)
-            return self._logins.valid(login.refresh_token, request)
+            return self._logins.valid(login.token_id, request)
 
         return await self._fetch(
             request,
