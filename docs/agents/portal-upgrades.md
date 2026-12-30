@@ -40,4 +40,4 @@ Viewers are now called devices.
 ### Found on the way
 
 - Creating a store in Admin never worked through our proxy, since Portal 0.5.0: `POST /stores` was not on its list. Fixed, with `test_admin_adds_a_store`.
-- **Open Portal** in Admin is a plain link to `/`, which at our address is Home Assistant and not the viewer. This was so on 0.5.2 too. Not fixed.
+- **Open Portal** in Admin is a plain link to `/`, which at our address is Home Assistant and not the viewer. This was so on 0.5.2 too, and also for **Open Portal to connect a device** in the list of devices. Fixed: a script of ours in Admin has links to `/` open `/portal`, with `test_the_logo_opens_the_viewer` and `test_the_list_of_devices_opens_the_viewer` in the browser.

@@ -5,6 +5,7 @@
 - Portal 0.8.0, in which Portal's Admin calls screens devices. Restart Home Assistant after this update. Install the integration's update before the app's: with an older integration, Admin cannot manage screens, and a device without a screen stops the integration.
 - Portal's Admin page has **Add device**, with a QR code to open Portal on a tablet. You can give screens tags, so that AI apps can send a page to several at once.
 - Integration: fix: you can create stores in Portal's Admin page.
+- Integration: fix: **Open Portal** in Portal's Admin page opens Portal, instead of Home Assistant.
 - Integration: dev builds are now GitHub pre-releases. Testers can turn on **Include pre-releases** in the Marketplace to install and update them, instead of running an update action.
 - Integration: cameras play live on screens. The new `show_camera` action shows one over whatever is on a screen for a while, such as when someone rings the doorbell. A page of your own can show one with `data-camera`. Restart Home Assistant after this update.
 - App: security: an AppArmor profile limits what the app can do.
