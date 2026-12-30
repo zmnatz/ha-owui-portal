@@ -191,13 +191,15 @@ class PortalPageView(HomeAssistantView):
         api_key: str | None = None,
         extra_head: str = "",
         page_base: str | None = None,
+        rewrite: Callable[[bytes], bytes] | None = None,
         may_go_on: Callable[[], bool] = lambda: True,
     ) -> web.StreamResponse:
         """Answer with what Portal has at a path, for the viewer or the key given.
 
         The browser finds Portal at `base`, and the files of the pages it shows
-        at `page_base`. `extra_head` is added to the page itself. The answer ends
-        once `may_go_on` says no.
+        at `page_base`. `extra_head` is added to the page itself. `rewrite` changes
+        any other answer that is not an error. The answer ends once `may_go_on`
+        says no.
         """
         query = request.rel_url.raw_query_string
         if path == "/events":
@@ -230,10 +232,13 @@ class PortalPageView(HomeAssistantView):
                     for name in self.response_headers
                     if name in upstream.headers
                 }
-                if path == self.page and upstream.status == HTTPStatus.OK:
-                    kept.pop("Content-Length", None)
-                    kept.pop("ETag", None)
-                    kept.pop("Last-Modified", None)
+                is_page = path == self.page
+                if upstream.status == HTTPStatus.OK and (is_page or rewrite):
+                    # These are about what Portal sent.
+                    for name in ("Content-Length", "ETag", "Last-Modified"):
+                        kept.pop(name, None)
+                    if rewrite:
+                        return web.Response(body=rewrite(await upstream.read()), headers=kept)
                     shim = _SHIM % (json.dumps(base), json.dumps(page_base or base))
                     page = (await upstream.text()).replace(
                         "<head>", "<head>" + shim + extra_head, 1

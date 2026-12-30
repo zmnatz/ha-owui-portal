@@ -207,6 +207,13 @@ async def portal(portal_url, socket_enabled):
             await server.call("DELETE", f"/admin/pairings/{request['id']}")
 
 
+@pytest.fixture
+async def has_devices(portal):
+    """Skip on a Portal that calls devices viewers, and only has ones with a browser."""
+    if "devices" not in await portal.call("GET", "/portal"):
+        pytest.skip("Portal before 0.7 has no devices without a screen")
+
+
 @pytest.fixture(autouse=True)
 def custom_integrations(enable_custom_integrations):
     """Load this repository's integration."""

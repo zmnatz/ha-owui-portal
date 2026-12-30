@@ -180,7 +180,7 @@ Only if you don't use the app. You need a running [Portal](https://github.com/op
 Choose one:
 
 - **Portal's admin key.** New screens are discovered in Home Assistant, and you add them there. It can manage all of Portal.
-- **A limited key.** In Portal's Admin (`/admin`) > **API Keys**, create a key named `Home Assistant` and select the viewers it may use. You then approve new screens in Portal, and add them to the key.
+- **A limited key.** In Portal's Admin (`/admin`) > **API Keys**, create a key named `Home Assistant` and select the devices it may use. Portal calls screens devices. You then approve new screens in Portal, and add them to the key.
 
 ### Set up the integration
 
@@ -188,7 +188,7 @@ Choose one:
 
 Or go to **Settings** > **Devices & services** > **Add integration** > **Open WebUI Portal**.
 
-Enter Portal's address and the key. Each viewer, as Portal calls a paired screen, becomes a device. Give it an area, so that "show it here" works from a voice satellite in the same room. Then continue from [step 2](#2-set-up-a-screen).
+Enter Portal's address and the key. Each screen becomes a device in Home Assistant. Give it an area, so that "show it here" works from a voice satellite in the same room. Then continue from [step 2](#2-set-up-a-screen).
 
 ### Without the Marketplace
 
@@ -204,7 +204,8 @@ Copy `custom_components/openwebui_portal` to `/config/custom_components/` and re
 - The only thing a person at a screen can do is [tick off to-do items](docs/use-cases.md#the-shopping-list). Nothing else can be tapped to control your home.
 - Screens have no Home Assistant login, so anyone who can touch one can tick and untick the lists on it. Ticking needs Portal 0.5.0 or later, with approval of new screens. Without these, lists are view only.
 - Portal can list a tablet as connected for a while after it drops off the network, and so can its connection sensor. When an assistant shows something, the integration checks that the screen responds, and [every two minutes](docs/screens.md#notice-a-frozen-screen) besides.
-- Tested with Portal 0.5.2, which the app includes, and 0.4.3. On 0.4.3, calendars only show their current or next event.
+- Tested with Portal 0.8.0, which the app includes, and 0.4.3. On 0.4.3, calendars only show their current or next event.
+- Portal can also have devices without a screen, such as buttons, and show screens as pictures on devices without a browser. The integration leaves the first out, and the app cannot draw the second.
 - With a limited key, calendar events and ticking need one that can write to all stores.
 - AI can only show what it can see: the entities exposed to Assist.
 - Screens are shared. When another AI app puts up a page, the integration leaves it alone.

@@ -11,7 +11,7 @@ if [ "${1:-}" = --browser ]; then
   browser=1
   requirements+=(-r requirements-browser.txt)
   # Two at a time. Add -n 0 to debug.
-  set -- -n 2 tests/browser_admin.py "$@"
+  set -- -n 2 tests/browser_admin.py tests/browser_cards.py "$@"
 fi
 
 venv="${XDG_CACHE_HOME:-$HOME/.cache}/portal-ha-integration"
