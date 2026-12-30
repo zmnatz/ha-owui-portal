@@ -238,8 +238,9 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
     async def async_cast(self, name: str) -> str:
         """Have Portal show its screen on a Google Cast display. Return the screen's ID.
 
-        Portal stops once the display is used for something else, and nothing here
-        starts it again.
+        Portal stops once another app is on the display, and nothing here starts it
+        again. It cannot tell when something else uses the same app, Google's default
+        media receiver.
         """
         if CONF_APP in self.config_entry.data:
             # Portal would report success, with an address that the display cannot load.

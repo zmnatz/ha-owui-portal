@@ -13,7 +13,7 @@ async def cast(hass, name="Kitchen display", **data):
 
 
 @pytest.fixture
-def display(portal, has_devices, tmp_path, monkeypatch):
+def display(portal, tmp_path, monkeypatch):
     """Use a Portal that finds a display, but cannot draw anything for it."""
     with serve(tmp_path, cast=True) as url, monkeypatch.context() as patch:
         patch.setattr(portal, "url", url)
@@ -27,7 +27,7 @@ async def test_a_display_that_is_not_there(hass, portal, display, setup):
     assert not (await portal.call("GET", "/admin/devices"))["paired"]
 
 
-async def test_a_portal_that_finds_no_displays(hass, portal, has_devices, setup):
+async def test_a_portal_that_finds_no_displays(hass, portal, setup):
     await setup()
     with pytest.raises(ServiceValidationError, match="same network"):
         await cast(hass)

@@ -60,9 +60,11 @@ data:
 
 `name` is the display's name in Google Home. The first time, this adds the display as a screen in Home Assistant, on which you can then [pick what it shows](#pick-what-a-screen-shows). Leave out `dashboard` to show what the screen had last.
 
-Portal stops when someone uses the display for something else, or stops it in Google Home. Nothing brings it back by itself, also not a new dashboard or a restart of Portal: use the action again. **Connected** tells whether Portal is showing on the display.
+Portal stops when another app opens on the display, or someone stops casting in Google Home. Nothing brings it back by itself, also not a new dashboard or a restart of Portal: use the action again. **Connected** tells whether Portal is casting.
 
-Portal remembers the display's network address. If it gets another one and casting fails, delete the screen in [Portal's Admin page](#open-portals-admin-page) and use the action again.
+**Media that Home Assistant plays on the display is an exception.** It often uses the same app on the display as Portal, Google's default media receiver. Portal then can't tell, and puts its picture back at the next change, or after four minutes. Use `media_player.turn_off` on the display's own media player first. That also stops Portal from an automation, but `media_player.media_stop` does not.
+
+Portal remembers the display's network address. If it gets another one and casting fails, delete the screen in [Portal's Admin page](#open-portals-admin-page) and use the action again. If the action says that the name is in use, rename the other screen there.
 
 ## Pick what a screen shows
 

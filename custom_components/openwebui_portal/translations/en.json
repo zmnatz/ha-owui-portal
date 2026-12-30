@@ -161,7 +161,7 @@
   "services": {
     "cast": {
       "name": "Cast to a display",
-      "description": "Shows a Portal screen as a picture on a Google Cast display, such as a Nest Hub or Chromecast, until the display is used for something else. This needs a Portal of your own on your home network, not the app.",
+      "description": "Shows a Portal screen as a picture on a Google Cast display, such as a Nest Hub or Chromecast, until another app opens on the display. This needs a Portal of your own on your home network, not the app.",
       "fields": {
         "name": {
           "name": "Display",

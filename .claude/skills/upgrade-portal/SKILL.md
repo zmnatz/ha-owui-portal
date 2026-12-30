@@ -28,6 +28,7 @@ Compare the diff with each **contract**, which is everything here that relies on
 | Every path that the viewer asks for | `_ROUTES` in `screen.py`, `frame.py` | the same in `src/routes/+page.svelte`, `src/lib/` |
 | Labels, ids and page text that our scripts and styles look for | `_FILL_IN` in `admin.py`, `_HIDE_SETTINGS` in `frame.py`, `_SHIM` in `screen.py` | `src/` |
 | Addresses that Portal builds from its own host, which screens may not reach | `_with_address` in `admin.py` | `base_url` in `oportal/` |
+| How Portal calls `pychromecast` and `zeroconf`, which `tests/fake_cast` stands in for, and when it stops casting | `tests/fake_cast/`, `async_cast` in `coordinator.py` | `oportal/cast.py`, `oportal/images.py` |
 | `window.portal` in pages | `pages/` | `src/lib/portal.html` |
 | MCP tools and headers | `mcp.py` | `oportal/mcp_server.py` |
 | The image: user, paths, programs it starts, settings | `portal/Dockerfile`, `portal/run.py`, `portal/apparmor.txt` | `Dockerfile`, `docker/chromium.c`, `oportal/env.py`, `oportal/renderer.py` |

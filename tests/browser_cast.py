@@ -17,7 +17,7 @@ from .test_setup import device, make, state
 
 
 @pytest.fixture
-async def display(portal, has_devices, tmp_path, monkeypatch):
+async def display(portal, tmp_path, monkeypatch):
     """Have Portal draw, and find a display. Return the display's folder."""
     async with async_playwright() as playwright:
         with serve(tmp_path, chromium=chromium(playwright, tmp_path), cast=True) as url:
