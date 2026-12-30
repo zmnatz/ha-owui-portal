@@ -1,45 +1,31 @@
 from __future__ import annotations
 
-Portal 0.8.0, in which Portal's Admin calls screens devices. Restart Home Assistant after this update. Install the integration's update before the app's: with an older integration, Admin cannot manage screens, and a device without a screen stops the integration.
-
-Portal's Admin page has **Add device**, with a QR code to open Portal on a tablet. You can give screens tags, so that AI apps can send a page to several at once.
-
-- Integration: screens for devices without a browser, such as an e-ink frame or an ESP32, work at your Home Assistant address. Make an [image link](https://github.com/zmnatz/ha-owui-portal/blob/main/docs/screens.md#devices-without-a-browser) in Portal's Admin page. This needs a Portal of your own with Chromium: the app cannot draw these yet. They show a camera as a picture, and no longer have a **Speaker**. Restart Home Assistant after this update.
-
+- Portal 0.8.0, in which Portal's Admin calls screens devices. Restart Home Assistant after this update. Install the integration's update before the app's: with an older integration, Admin cannot manage screens, and a device without a screen stops the integration.
+- Portal's Admin page has __Add device__, with a QR code to open Portal on a tablet. You can give screens tags, so that AI apps can send a page to several at once.
+- Integration: screens for devices without a browser, such as an e-ink frame or an ESP32, work at your Home Assistant address. Make an [image link](https://github.com/zmnatz/ha-owui-portal/blob/main/docs/screens.md#devices-without-a-browser) in Portal's Admin page. This needs a Portal of your own with Chromium: the app cannot draw these yet. They show a camera as a picture, and no longer have a __Speaker__. Restart Home Assistant after this update.
 - Integration: fix: you can create stores in Portal's Admin page.
-
-- Integration: fix: **Open Portal** in Portal's Admin page opens Portal, instead of Home Assistant.
-
-- Integration: dev builds are now GitHub pre-releases. Testers can turn on **Include pre-releases** in the Marketplace to install and update them, instead of running an update action.
-
+- Integration: fix: __Open Portal__ in Portal's Admin page opens Portal, instead of Home Assistant.
+- Integration: dev builds are now GitHub pre-releases. Testers can turn on __Include pre-releases__ in the Marketplace to install and update them, instead of running an update action.
 - Integration: cameras play live on screens. The new `show_camera` action shows one over whatever is on a screen for a while, such as when someone rings the doorbell. A page of your own can show one with `data-camera`. Restart Home Assistant after this update.
 
-- App: Portal can draw a screen as a picture, for devices without a browser such as ESP32 and e-ink displays: **Add device** > **Image link** in Portal's Admin page. This is a first step: a device cannot load the picture yet, because the app is not reachable on your network. The app now includes Chromium for this, so it is a download of about 375 MB, instead of 47 MB, and takes about 1 GB of disk space.
+- App: Portal can draw a screen as a picture, for devices without a browser such as ESP32 and e-ink displays: __Add device__ > __Image link__ in Portal's Admin page. This is a first step: a device cannot load the picture yet, because the app is not reachable on your network. The app now includes Chromium for this, so it is a download of about 375 MB, instead of 47 MB, and takes about 1 GB of disk space.
 - App: security: an AppArmor profile limits what the app can do.
-
 - App: security: port 8000 is gone, also from the app's network settings. Screens open `/portal` at your Home Assistant address. A screen that opens port 8000 directly has to move there and be added again.
-
-- Security: Portal's Admin page needs a Home Assistant administrator's login, in **Open Web UI** and at `/portal/admin`. You no longer type the admin key there, because Home Assistant adds it. Restart Home Assistant after this update.
-
-- **The integration now comes from the Marketplace,** and the app no longer installs or updates it. If the app installed yours, install it from the Marketplace once, over the one you have: a notification has the link. Your screens and dashboards stay. Home Assistant then asks for restarts by itself.
-
+- Security: Portal's Admin page needs a Home Assistant administrator's login, in __Open Web UI__ and at `/portal/admin`. You no longer type the admin key there, because Home Assistant adds it. Restart Home Assistant after this update.
+- __The integration now comes from the Marketplace,__ and the app no longer installs or updates it. If the app installed yours, install it from the Marketplace once, over the one you have: a notification has the link. Your screens and dashboards stay. Home Assistant then asks for restarts by itself.
 - Integration: it finds the app by itself, and asks you to confirm the connection.
-
 - App: it can no longer write to your Home Assistant configuration.
-
 - A shorter guide, in three steps: install the app, set up a screen, and connect Claude, ChatGPT, Gemini or Open WebUI.
-
 - A setup guide for AI agents: paste a prompt from the guide, and your AI walks you through setup on Home Assistant OS.
-
 - The changelog now covers the app and the integration, and is also in the release notes on GitHub.
 
 ## 0.3.0
 
 - Integration 0.3.0:
-  - A **Portal** card to show dashboards in Home Assistant, and to describe or change them in the card's editor. Each dashboard is also a device you can delete.
+  - A __Portal__ card to show dashboards in Home Assistant, and to describe or change them in the card's editor. Each dashboard is also a device you can delete.
   - Weather forecasts on tiles, interactive to-do and shopping lists, and voice timers in the same room (Home Assistant 2026.12+).
-  - A **Frozen** sensor and **Speaker** for announcements on each screen, Portal's Admin at `/portal/admin`, and live dashboards over MCP.
-- **Open Web UI** opens Portal's Admin page at your Home Assistant address, instead of the viewer on port 8000. It also has links to open Admin in a new tab, and to use the browser as a screen.
+  - A __Frozen__ sensor and __Speaker__ for announcements on each screen, Portal's Admin at `/portal/admin`, and live dashboards over MCP.
+- __Open Web UI__ opens Portal's Admin page at your Home Assistant address, instead of the viewer on port 8000. It also has links to open Admin in a new tab, and to use the browser as a screen.
 - Fix: the app no longer asks for a restart when an update only changes the integration's version.
 
 ## 0.2.3
@@ -48,7 +34,7 @@ Portal's Admin page has **Add device**, with a QR code to open Portal on a table
 - Portal 0.5.2.
 - A screen that stops waiting to be approved drops off the list after about 20 seconds, instead of five minutes.
 - Shared stores hold up to 10 MiB.
-- Portal's Admin page shows live previews of every screen, and **Show** there keeps a screen's stores.
+- Portal's Admin page shows live previews of every screen, and __Show__ there keeps a screen's stores.
 
 ## 0.1.3
 
@@ -58,7 +44,7 @@ Portal's Admin page has **Add device**, with a QR code to open Portal on a table
 
 ## 0.1.2
 
-- Each screen has a **Show** list, to pick a dashboard or a page that Portal saved. Restart Home Assistant after this update.
+- Each screen has a __Show__ list, to pick a dashboard or a page that Portal saved. Restart Home Assistant after this update.
 
 ## 0.1.1
 
