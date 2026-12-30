@@ -1,9 +1,17 @@
 # Changelog
 
-## 0.3.0.36
+## 0.3.0.37
 
-Test build of develop at 6c950b6. Not released yet:
+Test build of develop at 9bd7815. Not released yet:
 
+- Changelog: drop the line about the Picture sensor
+- Integration: fix creating image screens from Home Assistant
+- Fix translation: remove angle brackets for hassfest
+- Fix translation: remove backticks for hassfest
+- Integration: Fix picture entity to use ImageEntity
+- Integration: Add create_image_screen option to config flow
+- Changelog: Add create_image_screen service entry
+- Integration: Add create_image_screen service for image screens
 - Fix: add /data/portal_lan_ip permission to AppArmor profile
 - Fix: remove ingress_port, add LAN IP timeout and fallback
 - Re-enable direct Portal port 8000 access with API key
