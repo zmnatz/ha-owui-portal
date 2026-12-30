@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.3.0.31
+## 0.3.0.32
 
-Test build of develop at 8fc58aa. Not released yet:
+Test build of develop at 0b0c48d. Not released yet:
 
+- fix: open the viewer from Portal's Admin, instead of Home Assistant (#87)
 - feat: move to Portal 0.8.0, with a skill for the next upgrade (#85)
 - fix: set git identity in the prerelease job (#78)
 - Publish develop merges as Marketplace pre-releases (#77)
