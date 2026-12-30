@@ -23,34 +23,11 @@ If you already connected the integration to another Portal server, the app leave
 - **Admin key:** manages all of Portal. Home Assistant uses it for you, also on Portal's Admin page. Without one, the app makes a key, which you find in **Settings** > **Devices & services** > **Open WebUI Portal** > **Configure**. Or set your own here. Home Assistant learns the new key by itself.
 - **Trusted proxies:** if screens open Portal through a reverse proxy with HTTPS, enter the proxy's address. Otherwise pairing is blocked.
 
-## Add it to Open WebUI (MCP with OAuth)
+## Connect Claude, Open WebUI or another AI app
 
-**Optional.** Open WebUI, the chat app, is a separate product. You don't need it to use Portal. To use Claude, ChatGPT or another app instead, see [the guide](https://github.com/zmnatz/ha-owui-portal#mcp): each connects to Home Assistant by itself, not through Open WebUI.
+**Optional.** You can also ask for displays from an AI app outside Home Assistant, over MCP. Claude, ChatGPT and Open WebUI are separate products: connect the one you use to Home Assistant, not to each other. You don't need Open WebUI to use Portal.
 
-You sign in with OAuth, so there is no key or token to copy. You need:
-
-- Home Assistant 2026.12 or later, and an administrator's login for it;
-- Open WebUI 0.14.3, where you are an administrator;
-- Open WebUI at a public HTTPS address, set as its `WEBUI_URL`.
-
-First [set up](#set-up) the app. Then:
-
-1. In Home Assistant, go to **Settings** > **System** > **Network** and note your Home Assistant address. Use this exact address in step 3.
-2. In Open WebUI, go to **Admin Panel** > **Settings** > **Integrations**. Under **Tools**, add a connection to **Connectors** and choose **MCP**.
-3. Fill in:
-
-   | Field | Value |
-   | --- | --- |
-   | Name | `Portal` |
-   | URL | Your Home Assistant address followed by `/api/openwebui_portal/mcp`, such as `https://home.example.com/api/openwebui_portal/mcp` |
-   | Auth | **OAuth 2.1 (CIMD)** |
-
-4. Select **Register Client**. The badge changes from **Not Registered** to **Registered**.
-5. Save the connection, then save the page.
-6. In a chat, open the tools menu below the message box and select **Portal**. Sign in to Home Assistant when it asks.
-7. Turn on **Portal** in the same menu, and ask what is on your screens.
-
-If your Open WebUI has no public HTTPS address, [use a token](https://github.com/zmnatz/ha-owui-portal/blob/main/docs/ai-apps.md#use-a-token-instead).
+See [the steps for each app](https://github.com/zmnatz/ha-owui-portal#mcp).
 
 ## Good to know
 

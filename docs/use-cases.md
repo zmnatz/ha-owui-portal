@@ -23,7 +23,7 @@ Use the names of your own screens and devices. The screenshots are examples, wit
 
 **Needs:** a lock on the front door, and a light in each room. The assistant writes the page itself, so this takes longer and is better typed than spoken. Every try looks different, and it depends on the model.
 
-Describe what should change, and when, as above. To adjust it, ask for the change: "Make the windows on House bigger."
+To adjust it, ask for the change: "Make the windows on House bigger."
 
 ### A storybook home view
 
@@ -155,6 +155,6 @@ The page takes the place of a dashboard that was on the screen. To get the dashb
 
 **Needs:** the app connected at your Home Assistant address, not at Portal's own, and the entities exposed to Assist.
 
-The app finds your entities and makes the page once. After that, Home Assistant keeps the values up to date, as for a dashboard from its own assistant. If you had connected the app before this was added, it may have to reload its list of tools.
+The app finds your entities and makes the page once. After that, Home Assistant keeps the values up to date, as for a dashboard from its own assistant.
 
-Say that it is for Home Assistant, as above. Otherwise the app can use Portal's own tool, which writes values into the page as they are at that moment. If a page says that a door is locked, check that it is one of these: ask Home Assistant's assistant which dashboards it has.
+Say that it is for Home Assistant, as above. Otherwise the app can write the values into the page as they are at that moment, and a door that says "locked" stays that way. To check, ask Home Assistant's assistant which dashboards it has.
