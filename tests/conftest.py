@@ -19,7 +19,6 @@ from http.cookies import SimpleCookie
 from pathlib import Path
 
 import aiohttp
-import homeassistant.helpers
 
 # Before the test harness adds its own package of the same name.
 import custom_components  # noqa: F401
@@ -27,14 +26,6 @@ import pytest
 import pytest_socket
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
-
-try:
-    from homeassistant.helpers import system_state  # noqa: F401
-except ImportError:
-    from . import system_state
-
-    sys.modules["homeassistant.helpers.system_state"] = system_state
-    homeassistant.helpers.system_state = system_state
 
 DOMAIN = "openwebui_portal"
 ADMIN = "admin-key"

@@ -28,7 +28,6 @@ from .mcp import PortalMcpView
 from .screen import ScreenView, ShortUrlView
 from .services import async_setup_services
 from .timers import ScreenTimers
-from .updates import async_watch_updates
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
@@ -55,8 +54,7 @@ type PortalConfigEntry = ConfigEntry[PortalData]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register what does not need Portal, and watch for updates."""
-    await async_watch_updates(hass)
+    """Register what does not need Portal."""
     async_setup_services(hass)
     for view in (
         CameraVideoView(),

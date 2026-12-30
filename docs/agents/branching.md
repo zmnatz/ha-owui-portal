@@ -11,7 +11,7 @@ A fix to the release is a hotfix from `main`, started by the release workflow.
 
 ## Generated branches
 
-Never commit to these. `.github/scripts/app-build.sh` writes them, with a copy of the integration in `portal/integration/`.
+Never commit to these. `.github/scripts/app-build.sh` writes them, from `portal/` alone. The integration comes from the Marketplace, which offers the GitHub releases.
 
 - `app`: the released app, built when a release is tagged.
 - `app-develop`: a test build, on every push to `develop`.

@@ -39,7 +39,7 @@ PAGE = b"""<!doctype html>
       return text.replaceWith(frame);
     }
     problem = response.status === 404
-      ? 'Home Assistant does not have this page yet. Restart it if you just installed or updated the app. Otherwise the integration needs an update.'
+      ? 'Portal is not connected to Home Assistant yet. Add the Open WebUI Portal integration from Settings > Marketplace, and confirm the connection. If it is there already, update it, and restart Home Assistant if it asks.'
       : await response.text();
   } catch {
     problem = 'Home Assistant did not answer. Try again in a moment.';

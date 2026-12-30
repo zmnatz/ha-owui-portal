@@ -1,15 +1,22 @@
 """The Portal app, adding screens from Home Assistant, and MCP."""
 
 import json
+from types import SimpleNamespace
+from uuid import uuid4
 
 import aiohttp
 import pytest
-from homeassistant.config_entries import SOURCE_HASSIO, SOURCE_USER
+from aiohasupervisor import SupervisorError
+from homeassistant.components import persistent_notification
+from homeassistant.config_entries import SOURCE_HASSIO, SOURCE_RECONFIGURE, SOURCE_USER
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 from homeassistant.setup import async_setup_component
+from pytest_homeassistant_custom_component.common import async_get_persistent_notifications
 from yarl import URL
+
+from custom_components.openwebui_portal import config_flow
 
 from .conftest import ADMIN, DOMAIN, Portal, serve
 from .test_assist import add_state
@@ -32,6 +39,44 @@ async def discover(hass, info):
     )
 
 
+async def connect(hass, info):
+    """Confirm the connection to the app that was discovered."""
+    form = await discover(hass, info)
+    assert form["step_id"] == "hassio_confirm"
+    result = await hass.config_entries.flow.async_configure(form["flow_id"], {})
+    assert result["type"] == "create_entry"
+    await hass.async_block_till_done()
+    return result["result"]
+
+
+@pytest.fixture
+def supervisor(hass, monkeypatch):
+    """A Supervisor that knows the apps in this list, and has announced none of them."""
+    known = []
+
+    class Discovery:
+        async def list(self):
+            if known == ["down"]:
+                raise SupervisorError
+            return known
+
+    hass.config.components.add("hassio")
+    monkeypatch.setattr(
+        config_flow, "get_supervisor_client", lambda _: SimpleNamespace(discovery=Discovery())
+    )
+    return known
+
+
+def known_app(url, service=DOMAIN, slug="abc_portal"):
+    info = app(url)
+    return SimpleNamespace(service=service, addon=slug, uuid=uuid4(), config=dict(info.config))
+
+
+async def add_integration(hass):
+    """Open what the Marketplace opens after it installed the integration."""
+    return await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+
+
 def screens(hass):
     return {
         flow["context"]["unique_id"]: flow
@@ -40,10 +85,16 @@ def screens(hass):
     }
 
 
-async def test_app_needs_no_key(hass, portal):
-    result = await discover(hass, app(portal.url))
+async def test_app_needs_no_key_but_a_confirmation(hass, portal):
+    form = await discover(hass, app(portal.url))
+    assert form["type"] == "form" and form["step_id"] == "hassio_confirm"
+    assert not hass.config_entries.async_entries(DOMAIN)
+    # The app's notification asks for what is now done.
+    persistent_notification.async_create(hass, "Add the integration", "Portal", DOMAIN)
+    result = await hass.config_entries.flow.async_configure(form["flow_id"], {})
     assert result["type"] == "create_entry"
     await hass.async_block_till_done()
+    assert DOMAIN not in async_get_persistent_notifications(hass)
     entry = result["result"]
     assert entry.state.value == "loaded" and entry.data["api_key"] == ADMIN
 
@@ -63,8 +114,7 @@ async def test_new_key_keeps_the_connection_and_the_screens(hass, tmp_path, sock
     async with aiohttp.ClientSession(cookie_jar=aiohttp.DummyCookieJar()) as session:
         with serve(tmp_path) as url:
             viewer, headers = await Portal(url, session).pair("Kitchen")
-            entry = (await discover(hass, app(url)))["result"]
-            await hass.async_block_till_done()
+            entry = await connect(hass, app(url))
         # The app restarts Portal with the key from its options, and announces it.
         with serve(tmp_path, "my-own-key", URL(url).port) as url:
             await discover(hass, app(url, "my-own-key"))
@@ -98,8 +148,7 @@ async def configure_dialog(hass, hass_client):
 
 
 async def test_administrator_sees_the_way_into_admin(hass, portal, configure_dialog, caplog):
-    entry = (await discover(hass, app(portal.url)))["result"]
-    await hass.async_block_till_done()
+    entry = await connect(hass, app(portal.url))
     client, status, text = await configure_dialog(entry)
     form = json.loads(text)
     assert status == 200 and form["step_id"] == "admin"
@@ -122,8 +171,7 @@ async def test_administrator_sees_the_way_into_admin(hass, portal, configure_dia
 async def test_others_do_not_see_the_key(
     hass, portal, configure_dialog, hass_client, hass_read_only_access_token
 ):
-    entry = (await discover(hass, app(portal.url)))["result"]
-    await hass.async_block_till_done()
+    entry = await connect(hass, app(portal.url))
     _, status, text = await configure_dialog(entry, hass_read_only_access_token)
     assert status == 401 and ADMIN not in text
 
@@ -143,8 +191,7 @@ async def test_key_that_the_user_entered_is_not_shown(hass, setup):
 
 
 async def test_deleted_app_is_only_offered(hass, portal):
-    entry = (await discover(hass, app(portal.url)))["result"]
-    await hass.async_block_till_done()
+    entry = await connect(hass, app(portal.url))
     await hass.config_entries.async_remove(entry.entry_id)
     flow = await discover(hass, app(portal.url))
     assert flow["step_id"] == "hassio_confirm"
@@ -152,6 +199,75 @@ async def test_deleted_app_is_only_offered(hass, portal):
     assert result["type"] == "create_entry"
     await hass.async_block_till_done()
     await hass.config_entries.async_unload(result["result"].entry_id)
+
+
+async def test_adding_the_integration_finds_the_app(hass, portal, supervisor):
+    """Home Assistant only discovers the app again after a restart."""
+    supervisor += [
+        known_app(portal.url, "mqtt"),
+        known_app("http://127.0.0.1:1", slug="stopped"),
+        known_app(portal.url),
+    ]
+    form = await add_integration(hass)
+    assert form["step_id"] == "hassio_confirm"
+    # Also when it was discovered in the meantime. Only one of the two is left.
+    assert (await discover(hass, app(portal.url)))["reason"] == "already_in_progress"
+    result = await hass.config_entries.flow.async_configure(form["flow_id"], {})
+    assert result["type"] == "create_entry"
+    await hass.async_block_till_done()
+    entry = result["result"]
+    assert entry.data["app"] == entry.unique_id == "abc_portal"
+    # The app's next announcement is of the same entry.
+    assert (await discover(hass, app(portal.url)))["reason"] == "already_configured"
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_adding_the_integration_while_the_app_is_offered(hass, portal, supervisor):
+    await discover(hass, app(portal.url))
+    supervisor.append(known_app(portal.url))
+    form = await add_integration(hass)
+    result = await hass.config_entries.flow.async_configure(form["flow_id"], {})
+    await hass.async_block_till_done()
+    assert result["type"] == "create_entry"
+    assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    await hass.config_entries.async_unload(result["result"].entry_id)
+
+
+async def test_new_key_while_the_app_is_offered(hass, portal, supervisor):
+    form = await discover(hass, app(portal.url, "old-key"))
+    configure = hass.config_entries.flow.async_configure
+    supervisor.append(known_app(portal.url, slug="other"))
+    result = await configure(form["flow_id"], {})
+    assert result["errors"] == {"base": "invalid_auth"}
+    supervisor.append(known_app(portal.url))
+    result = await configure(form["flow_id"], {})
+    assert result["type"] == "create_entry" and result["data"]["api_key"] == ADMIN
+    assert result["data"]["app"] == "abc_portal"
+    await hass.async_block_till_done()
+    await hass.config_entries.async_unload(result["result"].entry_id)
+
+
+async def test_app_does_not_replace_a_server_chosen_later(hass, portal, tmp_path):
+    entry = await connect(hass, app(portal.url))
+    (tmp_path / "other").mkdir()
+    with serve(tmp_path / "other") as other:
+        form = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id}
+        )
+        result = await hass.config_entries.flow.async_configure(
+            form["flow_id"], {"url": other, "api_key": ADMIN}
+        )
+        assert result["reason"] == "reconfigure_successful"
+        await hass.async_block_till_done()
+        result = await discover(hass, app(portal.url))
+        assert result["reason"] == "single_instance_allowed" and entry.data["url"] == other
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("known", [[], ["down"], [known_app("http://127.0.0.1:1")]])
+async def test_without_a_running_app_it_asks_for_a_server(hass, supervisor, known, socket_enabled):
+    supervisor += known
+    assert (await add_integration(hass))["step_id"] == "user"
 
 
 async def test_app_that_does_not_answer_is_offered(hass, portal):

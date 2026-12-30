@@ -6,8 +6,11 @@
 - App: security: an AppArmor profile limits what the app can do.
 - App: security: port 8000 is gone, also from the app's network settings. Screens open `/portal` at your Home Assistant address. A screen that opens port 8000 directly has to move there and be added again.
 - Security: Portal's Admin page needs a Home Assistant administrator's login, in **Open Web UI** and at `/portal/admin`. You no longer type the admin key there, because Home Assistant adds it. Restart Home Assistant after this update.
-- App: fix: no restart notification when the integration asks for the restart itself, in **Settings** > **Updates**.
-- Integration: when a new version is installed, Home Assistant offers the restart in **Settings** > **Updates**. This needs Home Assistant 2026.11 or later.
+- **The integration now comes from the Marketplace,** and the app no longer installs or updates it. If the app installed yours, install it from the Marketplace once, over the one you have: a notification has the link. Your screens and dashboards stay. Home Assistant then asks for restarts by itself.
+- Integration: it finds the app by itself, and asks you to confirm the connection.
+- App: it can no longer write to your Home Assistant configuration.
+- A shorter guide, in three steps: install the app, set up a screen, and connect Claude, ChatGPT, Gemini or Open WebUI.
+- A setup guide for AI agents: paste a prompt from the guide, and your AI walks you through setup on Home Assistant OS.
 - The changelog now covers the app and the integration, and is also in the release notes on GitHub.
 
 ## 0.3.0

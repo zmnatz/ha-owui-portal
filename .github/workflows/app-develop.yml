@@ -1,5 +1,5 @@
 name: app-develop
-# Builds the app with the integration from develop, on the app-develop branch,
+# Builds the app from develop, on the app-develop branch,
 # to try it in Home Assistant before a release.
 on:
   push:

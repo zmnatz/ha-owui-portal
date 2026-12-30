@@ -1,9 +1,4 @@
 configuration:
-  install_integration:
-    name: Install the integration
-    description: >-
-      Adds the Open WebUI Portal integration to Home Assistant, and keeps it up
-      to date. A copy from the Marketplace is left alone.
   admin_api_key:
     name: Admin key
     description: >-
