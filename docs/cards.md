@@ -46,7 +46,7 @@ The assistant must use AI and have **Assist** selected under **Control Home Assi
 - **Change it like any other.** "Add the garage to Morning" changes the cards too. To put a dashboard that is on a card on a screen as well, name the screen.
 - **Cards are view only.** They can't be tapped or scrolled. Pages that other AI apps made without live values can't be picked.
 - **Use at most four on one view** if your address starts with `http://`. Each card keeps a connection open, and browsers then allow about six at a time.
-- **Each dashboard on a card has a hidden viewer in Portal,** called "Card: Morning" in Portal's Admin and in [AI apps](ai-apps.md). If another app shows something else on it, the dashboard is back within about a minute. It is deleted along with the dashboard, and after 30 days in which no card showed it. An administrator then has to open the card once more.
+- **Each dashboard on a card has a hidden device in Portal,** called "Card: Morning" in Portal's Admin and in [AI apps](ai-apps.md). If another app shows something else on it, the dashboard is back within about a minute. It is deleted along with the dashboard, and after 30 days in which no card showed it. An administrator then has to open the card once more.
 
 ## Delete a dashboard
 

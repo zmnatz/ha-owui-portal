@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import json
 import re
+from functools import partial
 from http import HTTPStatus
 from urllib.parse import urlencode
 
+import segno
 from aiohttp import web
 from homeassistant.components.http import KEY_HASS, HomeAssistantView
 from homeassistant.components.http.const import KEY_HASS_REFRESH_TOKEN_ID
@@ -21,6 +23,7 @@ from yarl import URL
 
 from .const import DOMAIN
 from .logins import Logins
+from .screen import SHORT_URL as SCREEN_URL
 from .screen import (
     NAME,
     PAGE_FILE,
@@ -40,17 +43,26 @@ COOKIE = f"{DOMAIN}_admin"
 PAGE = "/admin"
 
 # What Admin's page asks for. Portal wants its admin key for all but the page.
+# Portal calls viewers devices from 0.7. Its Admin only uses the new name.
+_DEVICES = "viewers|devices"
+# Where it says at which address a new screen finds Portal.
+_ADD_SCREEN = "/admin/screens"
 _ROUTES = {
     "GET": re.compile(
         rf"{PAGE}|/_app/(?:{NAME}/)*{NAME}|/pwa/{NAME}|/events|{PAGE_FILES}"
-        rf"|/admin/(?:viewers|keys|stores)|/stores/{NAME}|/portal/history(?:/{NAME})?"
+        rf"|/admin/(?:{_DEVICES}|keys|stores)|{_ADD_SCREEN}(?:/cast)?"
+        rf"|/stores/{NAME}|/portal/history(?:/{NAME})?"
     ),
-    "POST": re.compile(rf"/admin/(?:viewers|keys)|/portal/history(?:/{NAME})?"),
+    "POST": re.compile(
+        rf"/admin/(?:{_DEVICES}|keys)|/admin/devices/{NAME}/key|/stores"
+        rf"|{_ADD_SCREEN}(?:/{NAME}/(?:link|show))?|/portal/history(?:/{NAME})?"
+    ),
     "PATCH": re.compile(
-        rf"/admin/(?:viewers|keys|stores)/{NAME}|/stores/{NAME}|/portal/history/{NAME}"
+        rf"/admin/(?:{_DEVICES}|keys|stores)/{NAME}|/stores/{NAME}|/portal/history/{NAME}"
     ),
     "DELETE": re.compile(
-        rf"/admin/(?:pairings|viewers|keys|stores)/{NAME}|/portal/history(?:/{NAME})?"
+        rf"/admin/(?:pairings|{_DEVICES}|keys|stores)/{NAME}|/admin/devices/{NAME}/key"
+        rf"|/portal/history(?:/{NAME})?"
     ),
 }
 
@@ -182,6 +194,12 @@ _SIGN_IN = """<!doctype html>
 }
 
 
+def _with_address(address: str, info: bytes) -> bytes:
+    """Have Admin send new screens to an address. Portal only knows its own."""
+    qr = segno.make_qr(address).svg_data_uri(scale=4, border=3)
+    return json.dumps(json.loads(info) | {"url": address, "qr": qr}).encode()
+
+
 class AdminShortUrlView(HomeAssistantView):
     """An address for Admin that is easy to type."""
 
@@ -302,6 +320,9 @@ class AdminView(PortalPageView):
         key = None if file else request.headers.get(_KEY_HEADER)
         if key == _OWN_KEY and has_key:
             key = entries[0].data[CONF_API_KEY]
+        rewrite = None
+        if request.method == "GET" and path == _ADD_SCREEN:
+            rewrite = partial(_with_address, f"{request.url.origin()}{SCREEN_URL}")
         return await self._fetch(
             request,
             URL(entries[0].data[CONF_URL]),
@@ -310,6 +331,7 @@ class AdminView(PortalPageView):
             page_base=f"{BASE}/page-{login.page}",
             api_key=key,
             extra_head=_RENEW + (_FILL_IN if has_key else ""),
+            rewrite=rewrite,
             may_go_on=lambda: self._logins.valid(login.token_id, request),
         )
 

@@ -4,7 +4,7 @@
 
 `./test.sh` runs the tests against a real Portal server, which it starts with `uvx`. Set `PORTAL_COMMAND='uvx oportal@0.4.3'` to use another version. The test harness trails Home Assistant by a release or two.
 
-`./test.sh --browser` runs the browser tests of Admin's sign-in, in `tests/browser_admin.py`. The first time, it downloads Chromium and Home Assistant's own frontend. CI runs both, on both versions of Portal.
+`./test.sh --browser` runs the browser tests of Admin and of cards, in `tests/browser_*.py`. The first time, it downloads Chromium and Home Assistant's own frontend. CI runs both, on both versions of Portal.
 
 `tests/screenshots.py` takes the screenshots of the use cases again. The top of the file says how.
 
@@ -36,7 +36,7 @@ To go back to the release, turn off **Include pre-releases** (or the **Pre-relea
 
 The repository follows gitflow. Branch from `develop`, and open pull requests into it, for the integration and the app alike. `main` is the latest release. See [branching and labels](agents/branching.md). A change that users notice gets a line in the [changelog](../CHANGELOG.md), which also becomes the release notes.
 
-Dependabot watches the Portal version in `requirements-portal.txt`. A new one becomes an issue labelled `ready-for-agent`.
+Dependabot watches the Portal version in `requirements-portal.txt`. A new one becomes an issue labelled `ready-for-agent`. The [`upgrade-portal`](../.claude/skills/upgrade-portal/SKILL.md) skill has the steps, and the [upgrade log](agents/portal-upgrades.md) has what each version changed here.
 
 To release, run **Actions** > **release** > **Run workflow**. It opens a pull request from `release/<version>` into `main`. Merging it, with a merge commit, tags the version, publishes the GitHub release and merges `main` back into `develop`. This needs the `RELEASE_TOKEN` [secret](https://github.com/zmnatz/github-workflows#the-token).
 

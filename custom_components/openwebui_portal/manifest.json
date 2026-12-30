@@ -9,6 +9,6 @@
   "integration_type": "hub",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/zmnatz/ha-owui-portal/issues",
-  "requirements": [],
+  "requirements": ["segno==1.6.6"],
   "version": "0.3.0"
 }

@@ -187,7 +187,11 @@ class PortalClient:
         return state
 
     async def async_viewers(self) -> Listing:
-        """Return the viewers, and the screens that wait for approval."""
+        """Return the viewers, and the screens that wait for approval.
+
+        Portal 0.7 also lists devices without a screen, such as buttons, which
+        cannot show anything. Those are left out.
+        """
         state = await self._async_state()
         paired: dict[str, Viewer] = {}
         pending: dict[str, PendingScreen] = {}
@@ -203,6 +207,7 @@ class PortalClient:
                 paired = {
                     item["id"]: Viewer(item["id"], item["name"], False)
                     for item in listing["paired"]
+                    if item.get("screen", True)
                 }
                 pending = {
                     item["id"]: PendingScreen(
@@ -220,6 +225,8 @@ class PortalClient:
                 item["theme"],
             )
             for item in state["viewers"]
+            # Not `screen`, which is also false while a browser has it turned off.
+            if "width" in item
         }
         return Listing(paired | connected, complete, pending)
 

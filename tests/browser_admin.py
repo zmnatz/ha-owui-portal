@@ -86,12 +86,17 @@ class Home:
         self._server, self._browser = client.server, browser
         self.url = str(client.make_url("/")).rstrip("/")
 
+    async def context(self, **options):
+        """Open a new browser."""
+        context = await self._browser.new_context(**options)
+        context.set_default_timeout(15_000)
+        return context
+
     async def tab(self, token=None):
         """Open Admin in a new browser, which may keep a login as the frontend does."""
         kept = [{"name": "hassTokens", "value": json.dumps({"refresh_token": token})}]
         state = {"cookies": [], "origins": [{"origin": self.url, "localStorage": kept}]}
-        context = await self._browser.new_context(storage_state=state if token else None)
-        context.set_default_timeout(15_000)
+        context = await self.context(storage_state=state if token else None)
         tab = Tab(self.url, context, await context.new_page())
         await tab.open()
         return tab
@@ -302,6 +307,26 @@ async def test_an_old_key_from_a_password_manager(home, login):
     await tab.log_in("admin")
     await tab.shows_admin()
     assert await tab.page.evaluate("window.filledIn")
+
+
+# What Admin can do
+
+
+async def test_adding_devices(home, portal, has_devices, admin):
+    """Portal's own dialogs, which ask for whatever the version at hand needs."""
+    page = admin.page
+    await page.get_by_role("button", name="Devices", exact=True).click()
+    await page.get_by_role("button", name="Add device").first.click()
+    dialog = page.get_by_role("dialog")
+    await dialog.get_by_role("button", name="Browser").click()
+    await expect(dialog.get_by_text(f"{home.url}/portal", exact=True)).to_be_visible()
+    await dialog.get_by_role("button", name="Back").click()
+    await dialog.get_by_role("button", name="No screen").click()
+    await dialog.get_by_label("Device name").fill("Doorbell button")
+    await dialog.get_by_role("button", name="Create").click()
+    await expect(dialog.get_by_label("Key", exact=True)).to_have_value(re.compile("^od_"))
+    [device] = (await portal.call("GET", "/admin/devices"))["paired"]
+    assert device["name"] == "Doorbell button"
 
 
 # Previews

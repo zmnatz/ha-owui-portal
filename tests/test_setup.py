@@ -110,6 +110,22 @@ async def test_viewers_follow_portal(hass, portal, setup):
     assert state(hass, "binary_sensor", added, "connected") == "on"
 
 
+@pytest.mark.parametrize("limited", [False, True])
+async def test_devices_without_a_screen_are_not_screens(hass, portal, has_devices, setup, limited):
+    kitchen = await portal.connect("Kitchen")
+    button = (await portal.call("POST", "/admin/devices", {"name": "Button"}))["id"]
+    key = ADMIN
+    if limited:
+        body = {"name": "HA", "devices": [kitchen, button]}
+        key = (await portal.call("POST", "/admin/keys", body))["key"]
+    entry = await setup(key)
+    assert list(entry.runtime_data.coordinator.data) == [kitchen]
+    assert device(hass, button) is None
+    # Nor does it get in the way of what goes to every screen.
+    await make(hass, kitchen, html="<p>Hi")
+    assert "<p>Hi" in (await portal.screen(kitchen))["content"]
+
+
 async def test_scoped_key(hass, portal, setup):
     mine, other = await portal.connect("Mine"), await portal.connect("Other")
     key = await portal.call("POST", "/admin/keys", {"name": "HA", "viewers": [mine]})

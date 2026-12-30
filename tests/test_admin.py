@@ -4,6 +4,7 @@ import asyncio
 from unittest.mock import patch
 
 import pytest
+from aiohttp import web
 from homeassistant.auth import InvalidAuthError
 from homeassistant.auth.const import GROUP_ID_ADMIN, GROUP_ID_READ_ONLY
 from homeassistant.setup import async_setup_component
@@ -166,6 +167,69 @@ async def test_admin_manages_portal(portal, browser, hass_access_token, key):
     stream.close()
     assert (await admin.request("DELETE", path, key)).status < 300
     assert not (await portal.call("GET", "/admin/viewers"))["paired"]
+
+
+async def test_admin_manages_devices(portal, has_devices, browser, hass_access_token):
+    """With the names that Portal's own Admin uses from 0.7."""
+    admin = await browser(hass_access_token)
+
+    async def ask(method, path, body=None):
+        response = await admin.request(method, path, OWN, json=body)
+        assert response.status < 300, f"{method} {path}: {await response.text()}"
+        return await response.json()
+
+    pairing, _ = await portal.ask("Hall")
+    await ask("POST", "/admin/devices", {"id": pairing["id"], "name": "Hall"})
+    path = f"/admin/devices/{pairing['id']}"
+    await ask("PATCH", path, {"name": "Den", "tags": ["downstairs"]})
+    [device] = (await ask("GET", "/admin/devices"))["paired"]
+    assert (device["name"], device["tags"]) == ("Den", ["downstairs"])
+    assert (await ask("POST", f"{path}/key"))["key"]
+    await ask("DELETE", f"{path}/key")
+    await ask("DELETE", path)
+    button = await ask("POST", "/admin/devices", {"name": "Button"})
+    assert button["key"]
+
+
+async def test_admin_adds_a_store(portal, browser, hass_access_token):
+    if "data" in await portal.call("GET", "/portal"):
+        pytest.skip("Portal 0.4 has no stores")
+    admin = await browser(hass_access_token)
+    response = await admin.request("POST", "/stores", OWN, json={"name": "Shopping"})
+    assert response.status == 201, await response.text()
+    await portal.call("DELETE", f"/admin/stores/{(await response.json())['id']}")
+
+
+async def test_add_device_shows_home_assistants_address(
+    has_devices, browser, hass_access_token
+):
+    """Portal only knows its own address, which screens may not reach."""
+    admin = await browser(hass_access_token)
+    response = await admin.request("GET", "/admin/screens", {**OWN, "Host": "ha.example:8123"})
+    assert response.status == 200, await response.text()
+    info = await response.json()
+    assert info["url"] == "http://ha.example:8123/portal"
+    assert info["qr"].startswith("data:image/svg+xml") and "available" in info
+    other = await admin.request("GET", "/admin/screens", {**OWN, "Host": "other.example"})
+    assert (await other.json())["qr"] != info["qr"]
+    assert (await admin.get("/admin/screens", {"X-API-Key": "wrong"})).status == 401
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        *(("POST", "/admin/screens"), ("GET", "/admin/screens/cast")),
+        *(("POST", "/admin/screens/x/link"), ("POST", "/admin/screens/x/show")),
+    ],
+)
+async def test_image_screens_reach_portal(browser, hass_access_token, method, path):
+    """What these do depends on Chromium and the network, so this only looks at the way there."""
+    admin = await browser(hass_access_token)
+    with patch(
+        f"custom_components.{DOMAIN}.screen.PortalPageView._fetch", return_value=web.Response()
+    ) as fetch:
+        assert (await admin.request(method, path, OWN)).status == 200
+    assert fetch.call_args.args[2] == path
 
 
 @pytest.mark.parametrize(

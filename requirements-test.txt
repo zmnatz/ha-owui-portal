@@ -8,3 +8,5 @@ mutagen
 ha-ffmpeg
 # What Home Assistant's own camera needs.
 PyTurboJPEG
+# What the integration needs. The same version as in its manifest.json.
+segno==1.6.6
