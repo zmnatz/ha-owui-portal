@@ -23,5 +23,6 @@ jobs:
       version: ${{ inputs.version }}
       kind: ${{ inputs.kind }}
       prepare-command: .github/scripts/prepare-release.sh "$HOW"
+      notes-command: .github/scripts/changelog.sh notes "$VERSION"
     secrets:
       RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}

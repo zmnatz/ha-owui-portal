@@ -10,7 +10,7 @@ Move the integration and the app from Portal @CURRENT@ to @VERSION@.
 2. On a branch from `develop`, set `oportal==@VERSION@` in `requirements-portal.txt`, fix what broke, and update "Tested with Portal" in `README.md`. Run `./test.sh`.
 3. In the same branch, update the app:
    - `portal/Dockerfile`: the version in the comment, and the image digest. Images are tagged by commit, not version: take the SHA of `v@VERSION@` in `open-webui/portal`, then the digest of `ghcr.io/open-webui/portal:<sha>`.
-   - `portal/CHANGELOG.md`, under `## Unreleased`.
+   - `CHANGELOG.md`, under `## Unreleased`.
    - `python3 tests/app/test.py` (needs Docker).
 
    Open a pull request into `develop`. Dependabot then closes its own.

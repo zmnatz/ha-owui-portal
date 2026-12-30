@@ -20,6 +20,16 @@ Never commit to these. `.github/scripts/app-build.sh` writes them, with a copy o
 
 Give every issue for a feature or fix `app`, `integration` or both, next to its [triage label](triage-labels.md).
 
-## The app's changelog
+## The changelog
 
-A change that app users notice gets a line under `## Unreleased` in `portal/CHANGELOG.md`. The release gives that heading its version.
+The app and the integration share `CHANGELOG.md`. A change to `portal/` or `custom_components/` gets a line under `## Unreleased`, above the latest version. Add that heading if it is not there.
+
+- Write for users: what they notice, and what they have to do.
+- Start the line with `App:` or `Integration:` if it only matters to one of them.
+- If users won't notice the change, give the pull request the label `skip-changelog` instead. Without a line or the label, the `changelog` check fails.
+
+The release gives the heading its version. That section becomes the notes of the GitHub release, and the app build copies the file to `portal/CHANGELOG.md` on `app`. On `app-develop`, that file lists the commits since the last release instead.
+
+A hotfix, or a release without that heading, starts with an empty section for its version. Fill it in on its branch: the release check fails until you do.
+
+While a release is open, a line that merges into `develop` ends up under the released version when `main` merges back. Move it to `## Unreleased` afterwards.

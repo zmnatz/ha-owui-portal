@@ -476,7 +476,7 @@ New builds show up as updates, such as `0.2.3.57`. To get one at once, select **
 
 ## Contribute and release
 
-The repository follows gitflow. Branch from `develop`, and open pull requests into it, for the integration and the app alike. `main` is the latest release. See [branching and labels](docs/agents/branching.md).
+The repository follows gitflow. Branch from `develop`, and open pull requests into it, for the integration and the app alike. `main` is the latest release. See [branching and labels](docs/agents/branching.md). A change that users notice gets a line in the [changelog](CHANGELOG.md), which also becomes the release notes.
 
 Dependabot watches the Portal version in `requirements-portal.txt`. A new one becomes an issue labelled `ready-for-agent`.
 
