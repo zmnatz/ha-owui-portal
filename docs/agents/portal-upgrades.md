@@ -12,13 +12,11 @@ All 261 tests that existed passed on 0.8.0 without a change. None of what is und
 
 ### 0.6.0
 
-- **Broke:** Admin's **Add screen** asks for `/admin/screens`, which our proxy refused. Once let through, it showed an address and QR code with Portal's own host. With the app, that is an internal name with a closed port. Our proxy now puts in Home Assistant's address, followed by `/portal`. The QR code needs a new requirement, `segno`, which Portal uses too.
+- **Broke:** Admin's **Add screen** asks for `/admin/screens`, which our proxy refused. Once let through, it showed an address and QR code with Portal's own host. With the app, that is an internal name. Our proxy now puts in Home Assistant's address, followed by `/portal`. The QR code needs a new requirement, `segno`, which Portal uses too.
 - **Tests:** `test_add_device_shows_home_assistants_address`, `test_image_screens_reach_portal`, and `test_adding_devices` in the browser.
-- **Features:** image links for ESP32 and e-ink: [#80](https://github.com/zmnatz/ha-owui-portal/issues/80) for the app, which lacks Chromium, and [#81](https://github.com/zmnatz/ha-owui-portal/issues/81) for the integration, which passes the pictures on since then, at `/portal/screen/<secret>.jpg`. Google Cast: [#84](https://github.com/zmnatz/ha-owui-portal/issues/84).
-- **Done in #81:** with a Portal of your own that has Chromium, an image screen is a screen in Home Assistant, marked with `image`. It has no **Speaker**, and gets a camera's picture instead of video, because Portal's Chromium can only load public addresses. It counts as disconnected after two minutes in which nothing fetched a picture (tried, with a shorter time). Its dashboard gets values all the same, so that was left as it is.
-- **Nothing to do:** the `:chromium` image. The app stays on the normal one, so Admin says there that it cannot draw image screens.
-- **Features:** image links for ESP32 and e-ink: [#80](https://github.com/zmnatz/ha-owui-portal/issues/80) for the app, which has used the `:chromium` image since then, for everyone, because a second app would have its own key and data, and [#81](https://github.com/zmnatz/ha-owui-portal/issues/81) for the integration, which does not pass the pictures on. Google Cast: [#84](https://github.com/zmnatz/ha-owui-portal/issues/84).
-- **Nothing to do, for now:** with a Portal of your own that has Chromium, an image screen is a screen in Home Assistant like any other. Its **Speaker** cannot work, and from the code it counts as disconnected after two minutes in which nothing fetched a picture (not tried). Both are in #81.
+- **Features, done:** image links for ESP32 and e-ink. [#80](https://github.com/zmnatz/ha-owui-portal/issues/80) moved the app to the `:chromium` image, for everyone, because a second app would have its own key and data. [#81](https://github.com/zmnatz/ha-owui-portal/issues/81) passes the pictures on, at `/portal/screen/<secret>.jpg`, and [#92](https://github.com/zmnatz/ha-owui-portal/issues/92) makes these screens from Home Assistant.
+- **Features:** Google Cast: [#84](https://github.com/zmnatz/ha-owui-portal/issues/84).
+- **Image screens in Home Assistant:** such a screen is marked with `image`. It has no **Speaker**, and gets a camera's picture instead of video, because Portal's Chromium can only load public addresses. It counts as disconnected after two minutes in which nothing fetched a picture (tried, with a shorter time). Its dashboard gets values all the same, so that was left as it is.
 
 ### 0.7.0
 
@@ -28,16 +26,16 @@ Viewers are now called devices.
 - **Broke:** Admin uses `/admin/devices`, which our proxy refused. Approving, renaming and deleting screens in Admin failed.
 - **Broke:** the button **Viewer settings** became **Device settings**. Cards hide it by that label, so it showed up over dashboards.
 - **Tests:** `test_devices_without_a_screen_are_not_screens`, `test_admin_manages_devices`, and `tests/browser_cards.py`, the first browser test of a card.
-- **Features:** devices without a screen in Home Assistant: [#82](https://github.com/zmnatz/ha-owui-portal/issues/82). That includes a key on a device that does have a screen, for a button beside a tablet.
+- **Features:** devices without a screen in Home Assistant: [#82](https://github.com/zmnatz/ha-owui-portal/issues/82), closed. They work with Portal at its own address, on port 8000, and the integration still leaves them out. That includes a key on a device that does have a screen, for a button beside a tablet.
 - **Nothing to do:** what Admin shows of devices without a screen, their state and when they last checked in, comes over routes that it already had.
 - **Nothing to do:** keys, events and webhooks also say `devices` now. The integration does not read those.
-- **Nothing to do:** the old names in the REST API. Portal still takes `viewer` and `/admin/viewers`, and answers with `viewers` over HTTP. We keep using them, because 0.4.3 only knows those. Pages can still use `portal.viewer`. MCP only answers with `devices`, and our proxy does not read that.
+- **Done later:** the old names in the REST API. Portal still takes `viewer` and `/admin/viewers`, but only to keep older agents working. We kept them for 0.4.3, and moved to `device` when support for it ended. Pages can still use `portal.viewer`. MCP only answers with `devices`, and our proxy does not read that.
 
 ### 0.8.0
 
 - **Broke:** nothing of its own. Admin's **Edit** sends tags to `/admin/devices`, which works since the fix for 0.7.0.
 - **Tests:** `test_admin_manages_devices` sets a tag.
-- **Features:** tags for Home Assistant's areas: [#83](https://github.com/zmnatz/ha-owui-portal/issues/83).
+- **Features, done:** tags for Home Assistant's areas: [#83](https://github.com/zmnatz/ha-owui-portal/issues/83), in `area_tags.py`. Portal has no way to mark a tag as ours, so the integration remembers which ones it added.
 
 ### Found on the way
 

@@ -1,6 +1,8 @@
 """The Portal app, adding screens from Home Assistant, and MCP."""
 
 import json
+import re
+from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -13,6 +15,7 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 from homeassistant.setup import async_setup_component
+from homeassistant.util.yaml import load_yaml_dict
 from pytest_homeassistant_custom_component.common import async_get_persistent_notifications
 from yarl import URL
 
@@ -21,6 +24,16 @@ from custom_components.openwebui_portal import config_flow
 from .conftest import ADMIN, DOMAIN, Portal, serve
 from .test_assist import add_state
 from .test_setup import state
+
+
+def test_the_supervisor_takes_the_options():
+    """It refuses the whole app over an option without a plain type. The linter does not notice."""
+    config = load_yaml_dict(str(Path(__file__).parents[1] / "portal" / "config.yaml"))
+    kind = re.compile(
+        r"(bool|email|url|port|(str|password|int|float)(\([^)]*\))?|(match|list|device)\(.+\))\??"
+    )
+    for name, value in config["schema"].items():
+        assert isinstance(value, str) and kind.fullmatch(value), name
 
 
 def app(url, key=ADMIN):

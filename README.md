@@ -112,7 +112,7 @@ This needs Portal's admin key, which the app sets up for you. To change the key 
 
 This address works for any Portal that the integration is connected to. The screen needs no Home Assistant login, so it only opens on your home network. If Home Assistant is behind a reverse proxy, it must be [set up to see the real addresses](https://www.home-assistant.io/integrations/http/#reverse-proxies). A screen that was added at Portal's own address has to be added again. Portal's trusted mode is not available there.
 
-**Direct Portal access (port 8000).** By default, the app also exposes Portal's native port (8000) on your network. This allows other apps and agents to connect directly to Portal using an API key, without going through Home Assistant. You can disable this in the app's **Configuration** tab by turning off **Expose Portal port**. See [Direct Portal access](docs/screens.md#direct-portal-access-port-8000).
+**Portal's own address.** The app also has Portal on port 8000, for other apps and agents that use an API key. You can close it. See [Portal's own address](docs/screens.md#portals-own-address).
 
 One browser can also be [several screens](docs/screens.md#several-screens-in-one-browser).
 
@@ -169,7 +169,7 @@ In **Settings** > **Voice assistants**:
 2. Open that agent's settings and check that **Device control** is on. The tools appear there.
 3. In Assist chat, try "Show the garage door on the kitchen tablet." If it answers "I am not aware of any area called kitchen tablet", it still uses the built-in agent.
 
-It can show what you [expose](#3-connect-your-ai), and may also be able to control it, including locks. It works from Home Assistant 2026.11.
+It can show what you [expose](#3-connect-your-ai), and may also be able to control it, including locks.
 
 ## Install the integration only
 
@@ -204,9 +204,9 @@ Copy `custom_components/openwebui_portal` to `/config/custom_components/` and re
 ## Limits
 
 - The only thing a person at a screen can do is [tick off to-do items](docs/use-cases.md#the-shopping-list). Nothing else can be tapped to control your home.
-- Screens have no Home Assistant login, so anyone who can touch one can tick and untick the lists on it. Ticking needs Portal 0.5.0 or later, with approval of new screens. Without these, lists are view only.
+- Screens have no Home Assistant login, so anyone who can touch one can tick and untick the lists on it. Ticking needs approval of new screens in Portal. Without it, lists are view only.
 - Portal can list a tablet as connected for a while after it drops off the network, and so can its connection sensor. When an assistant shows something, the integration checks that the screen responds, and [every two minutes](docs/screens.md#notice-a-frozen-screen) besides.
-- Tested with Portal 0.8.0, which the app includes, and 0.4.3. On 0.4.3, calendars only show their current or next event.
+- It needs Portal 0.8.0, which the app includes. Older versions don't work.
 - Portal can also have devices without a screen, such as buttons, and show screens as pictures on [devices without a browser](docs/screens.md#devices-without-a-browser). The integration leaves the first out.
 - With a limited key, calendar events and ticking need one that can write to all stores.
 - AI can only show what it can see: the entities exposed to Assist.

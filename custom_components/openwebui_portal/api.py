@@ -38,6 +38,9 @@ class PortalNotFoundError(PortalError):
     """The viewer is not connected, or the key cannot see it."""
 
 
+_TOO_OLD = "This needs Portal 0.8.0 or later. Update Portal, or its app"
+
+
 @dataclass(frozen=True, slots=True)
 class Viewer:
     """A browser paired with Portal, or a device that only shows pictures.
@@ -80,12 +83,13 @@ class Listing:
     """The viewers a key can see.
 
     `complete` tells whether that includes offline ones. Only the admin key
-    sees screens that wait for approval.
+    sees screens that wait for approval, and tags.
     """
 
     viewers: dict[str, Viewer]
     complete: bool
     pending: dict[str, PendingScreen]
+    tags: dict[str, list[str]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,8 +102,8 @@ class Screen:
 
 def _offline(item: dict[str, Any]) -> Viewer:
     """Return a paired viewer, of which only the size of an image screen is known."""
-    # How Portal draws it, from 0.6.
-    image = item.get("image") or {}
+    # How Portal draws it.
+    image = item["image"] or {}
     return Viewer(
         item["id"],
         item["name"],
@@ -108,6 +112,13 @@ def _offline(item: dict[str, Any]) -> Viewer:
         image.get("height"),
         image=bool(image),
     )
+
+
+def _tags(listing: dict[str, Any]) -> dict[str, list[str]]:
+    try:
+        return {item["id"]: item["tags"] for item in listing["paired"]}
+    except KeyError as err:
+        raise PortalError(_TOO_OLD) from err
 
 
 def cookie_name(server: URL) -> str:
@@ -142,13 +153,6 @@ class PortalClient:
         self._url = url
         self._headers = {"X-API-Key": key}
         self._admin = True
-        # Portal 0.5.0 replaced a page's data with state, which it merges.
-        self._has_state = False
-
-    @property
-    def has_stores(self) -> bool:
-        """Tell whether Portal has stores, which came with state."""
-        return self._has_state
 
     @property
     def is_admin(self) -> bool:
@@ -199,33 +203,36 @@ class PortalClient:
             raise PortalError(f"Cannot reach Portal: {err or type(err).__name__}") from err
 
     async def _async_state(self, **params: str) -> dict[str, Any]:
-        """Return Portal's state, and note which version's API it has."""
+        """Return Portal's state."""
         state = await self._request("GET", "/portal", params=params)
-        self._has_state = "data" not in state
+        if "devices" not in state:
+            raise PortalError(_TOO_OLD)
         return state
 
     async def async_viewers(self) -> Listing:
         """Return the viewers, and the screens that wait for approval.
 
-        Portal 0.7 also lists devices without a screen, such as buttons, which
-        cannot show anything. Those are left out.
+        Portal also lists devices without a screen, such as buttons, which cannot
+        show anything. Those are left out.
         """
         state = await self._async_state()
         paired: dict[str, Viewer] = {}
         pending: dict[str, PendingScreen] = {}
+        tags: dict[str, list[str]] = {}
         complete = False
         if self._admin:
             try:
-                listing = await self._request("GET", "/admin/viewers")
+                listing = await self._request("GET", "/admin/devices")
             except PortalForbiddenError:
                 # A scoped key only ever sees connected viewers.
                 self._admin = False
             else:
                 complete = listing["required"]
+                tags = _tags(listing)
                 paired = {
                     item["id"]: _offline(item)
                     for item in listing["paired"]
-                    if item.get("screen", True)
+                    if item["screen"]
                 }
                 pending = {
                     item["id"]: PendingScreen(
@@ -241,18 +248,17 @@ class PortalClient:
                 item["width"],
                 item["height"],
                 item["theme"],
-                # New in Portal 0.6.
-                item.get("image", False),
+                item["image"],
             )
-            for item in state["viewers"]
+            for item in state["devices"]
             # Not `screen`, which is also false while a browser has it turned off.
             if "width" in item
         }
-        return Listing(paired | connected, complete, pending)
+        return Listing(paired | connected, complete, pending, tags)
 
     async def async_approve(self, viewer: str, name: str) -> None:
         """Pair a screen that waits for approval."""
-        await self._request("POST", "/admin/viewers", json={"id": viewer, "name": name})
+        await self._request("POST", "/admin/devices", json={"id": viewer, "name": name})
 
     async def async_pair(self, name: str) -> tuple[str, str]:
         """Ask for approval as a new viewer. Return its ID and token."""
@@ -265,15 +271,15 @@ class PortalClient:
 
     async def async_unpair(self, viewer: str) -> None:
         """Delete a viewer, with the pages Portal saved for it."""
-        await self._request("DELETE", f"/admin/viewers/{viewer}")
+        await self._request("DELETE", f"/admin/devices/{viewer}")
 
-    async def async_update_device(self, viewer: str, tags: list[str]) -> None:
-        """Update a device's tags. Requires admin key."""
-        try:
-            await self._request("PATCH", f"/admin/devices/{viewer}", json={"tags": tags})
-        except PortalNotFoundError:
-            # Portal before 0.8 doesn't have /admin/devices or tags.
-            pass
+    async def async_tags(self) -> dict[str, list[str]]:
+        """Return the tags of each paired viewer. Requires admin key."""
+        return _tags(await self._request("GET", "/admin/devices"))
+
+    async def async_set_tags(self, viewer: str, tags: list[str]) -> None:
+        """Replace a viewer's tags. Requires admin key."""
+        await self._request("PATCH", f"/admin/devices/{viewer}", json={"tags": tags})
 
     async def async_why_no_image_screens(self) -> str | None:
         """Return why Portal cannot draw screens, if it cannot. Requires admin key."""
@@ -292,26 +298,17 @@ class PortalClient:
         made = await self._request("POST", "/admin/screens", json=body)
         return made["id"], made["url"]
 
-    async def async_devices(self) -> dict[str, dict[str, Any]]:
-        """Return all devices with their tags. Requires admin key."""
-        try:
-            listing = await self._request("GET", "/admin/devices")
-        except PortalNotFoundError:
-            # Portal before 0.8 doesn't have /admin/devices or tags.
-            return {}
-        return {item["id"]: item for item in listing["paired"]}
-
     async def async_screen(self, viewer: str) -> Screen:
         """Return what a viewer is showing."""
-        state = await self._async_state(viewer=viewer)
-        overlays = {overlay for item in state["viewers"] for overlay in item["overlays"]}
+        state = await self._async_state(device=viewer)
+        overlays = {overlay for item in state["devices"] for overlay in item["overlays"]}
         return Screen(state["content"], sorted(overlays))
 
     async def async_library(self, viewer: str) -> list[SavedPage]:
         """Return the pages Portal saved for a viewer, newest first."""
         return [
             SavedPage(viewer, item["id"], title, item["preview"], item["live"])
-            for item in await self._request("GET", "/portal/history", params={"viewer": viewer})
+            for item in await self._request("GET", "/portal/history", params={"device": viewer})
             if (title := (item["title"] or "").strip())
         ]
 
@@ -319,10 +316,10 @@ class PortalClient:
         """Show a saved page, also one from another viewer's library."""
         path = f"/portal/history/{page.id}"
         if page.viewer == viewer:
-            await self._request("POST", path, params={"viewer": viewer})
+            await self._request("POST", path, params={"device": viewer})
             return
-        saved = await self._request("GET", path, params={"viewer": page.viewer})
-        await self._request("POST", "/portal", json={"viewer": viewer, **saved})
+        saved = await self._request("GET", path, params={"device": page.viewer})
+        await self._request("POST", "/portal", json={"device": viewer, **saved})
 
     async def async_show(
         self, viewer: str, content: str | None, store: str | None = None, ticks: str | None = None
@@ -331,7 +328,7 @@ class PortalClient:
 
         The page can read the store, and write to the one for ticks.
         """
-        body: dict[str, Any] = {"viewer": viewer, "content": content}
+        body: dict[str, Any] = {"device": viewer, "content": content}
         if store:
             body["stores"] = {STATE_KEY: {"id": store, "access": "read"}}
             if ticks:
@@ -377,12 +374,10 @@ class PortalClient:
 
     async def async_set_data(self, viewer: str, data: dict[str, Any]) -> None:
         """Send new data to the page on screen without reloading it."""
-        path = "/portal/data"
-        if self._has_state:
-            # As text, so that Portal replaces it whole. Merging would keep
-            # attributes that an entity no longer has.
-            path, data = "/portal/state", {STATE_KEY: json_dumps(data)}
-        await self._request("POST", path, params={"viewer": viewer}, json=data)
+        # As text, so that Portal replaces it whole. Merging would keep
+        # attributes that an entity no longer has.
+        state = {STATE_KEY: json_dumps(data)}
+        await self._request("POST", "/portal/state", params={"device": viewer}, json=state)
 
     async def async_overlay(
         self, viewer: str, content: str, seconds: float, overlay_id: str = "home_assistant"
@@ -392,7 +387,7 @@ class PortalClient:
             "POST",
             "/portal",
             json={
-                "viewer": viewer,
+                "device": viewer,
                 "content": content,
                 "overlay": True,
                 "overlay_id": overlay_id,
@@ -402,7 +397,7 @@ class PortalClient:
 
     async def async_dismiss(self, viewer: str, overlay: str) -> None:
         """Take away something that is on top of the screen."""
-        body: dict[str, Any] = {"viewer": viewer, "content": None, "overlay": True}
+        body: dict[str, Any] = {"device": viewer, "content": None, "overlay": True}
         if overlay:  # Portal lists one without a name as "".
             body["overlay_id"] = overlay
         await self._request("POST", "/portal", json=body)
@@ -413,7 +408,7 @@ class PortalClient:
             "POST",
             "/portal",
             json={
-                "viewer": viewer,
+                "device": viewer,
                 "content": content,
                 "overlay": True,
                 "overlay_id": "home_assistant_sound",
@@ -435,7 +430,7 @@ class PortalClient:
                 "POST",
                 "/portal",
                 json={
-                    "viewer": viewer,
+                    "device": viewer,
                     "content": "<script>portal.resolve(true)</script>",
                     "overlay": True,
                     "overlay_id": "home_assistant_check",

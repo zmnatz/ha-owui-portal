@@ -41,7 +41,7 @@ Anyone who can touch a screen can write anything into that store, so the integra
 
 ## Weather forecasts
 
-The state of a weather entity only has the current conditions. So the integration reads the forecast itself, about every 15 minutes, and sends it along with the values. This also works on Portal 0.4.3 and with a limited key. If the entity has no daily forecast, the days are made from its forecast by day and night, or by hour. While the entity is unavailable, the last forecast stays, without the days that have passed.
+The state of a weather entity only has the current conditions. So the integration reads the forecast itself, about every 15 minutes, and sends it along with the values. This also works with a limited key. If the entity has no daily forecast, the days are made from its forecast by day and night, or by hour. While the entity is unavailable, the last forecast stays, without the days that have passed.
 
 Portal accepts 64 KiB of values for a screen. If a dashboard has more, the hourly forecasts are left out first, and then the daily ones.
 

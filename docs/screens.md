@@ -87,7 +87,7 @@ data:
 
 ## Voice timers
 
-On Home Assistant 2026.12 or later, a timer that you set on a voice satellite counts down on the screen in the same area. It appears over the bottom corner of the dashboard, shows several timers together, says "Done" for 20 seconds when one finishes, and then goes away.
+A timer that you set on a voice satellite counts down on the screen in the same area. It appears over the bottom corner of the dashboard, shows several timers together, says "Done" for 20 seconds when one finishes, and then goes away.
 
 - **Both need an area.** Give the satellite's device and the screen the same area. Without that, nothing is shown. An area set on the timer list itself counts instead of the device's.
 - **A screen that shows another app's page is left alone.** Timers only go over dashboards from Home Assistant, and over empty screens.
@@ -111,10 +111,20 @@ To choose your own key, set **Admin key** in the app's **Configuration** tab. If
 
 The key manages all of Portal, so don't share it. If your Home Assistant address starts with `http://`, logins and keys are sent without encryption, so only use it on a network you trust.
 
-## Direct Portal access (port 8000)
+## Portal's own address
 
-By default, the app exposes Portal's native port (8000) on your network. This allows other apps and agents to connect directly to Portal using an API key, without going through Home Assistant. The admin key and any agent keys you create in **Admin > API Keys** will work on this port.
+The app also has Portal on port 8000 of the machine that Home Assistant runs on, such as `http://homeassistant.local:8000`. Everything in [Portal's own guide](https://github.com/open-webui/portal/blob/v0.8.0/GUIDE.md) works there, for apps, scripts and devices that don't go through Home Assistant. They send an API key in the `X-API-Key` header. Make one for each in Admin > **API Keys**, limited to the devices it needs.
 
-You can disable this in the app's **Configuration** tab by turning off **Expose Portal port**. When disabled, Portal is only reachable through Home Assistant (Admin at `/portal/admin`, screens at `/portal`). This is useful if you want to ensure all traffic goes through Home Assistant's network checks and login.
+Home Assistant's checks don't apply at this address:
 
-For direct access, use `http://<portal-ip>:8000` with the `X-API-Key` header set to your admin key or an agent key.
+- Admin, at `/admin`, asks for the admin key instead of a Home Assistant login.
+- Anyone who can reach the port can ask to add a screen. It shows nothing until you approve it.
+- Keys are sent without encryption, so don't forward the port to the internet.
+
+To close it, clear port 8000 under **Network** in the app's **Configuration** tab, and restart the app. Another number there changes the port. Home Assistant, `/portal` and `/portal/admin` keep working either way.
+
+## Send to a room with Portal's own tools
+
+Each screen gets a [tag](https://github.com/open-webui/portal/blob/v0.8.0/GUIDE.md#tags) in Portal with the name of its area in Home Assistant, such as `kitchen`. An AI app that uses Portal's tools can then send a page of its own to every screen in the room. The tag follows when you move the screen or rename the area. Tags that you set in Portal's Admin stay.
+
+This needs Portal's admin key, as the app has. A tag has up to 32 characters and no commas, so a longer name is cut off.

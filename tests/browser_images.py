@@ -55,7 +55,7 @@ def chromium(playwright, folder):
 
 
 @pytest.fixture
-async def drawing(hass, portal, has_devices, tmp_path):
+async def drawing(hass, portal, tmp_path):
     """Connect Home Assistant to a Portal that can draw. Return it, and a browser to look with."""
     async with async_playwright() as playwright:
         with serve(tmp_path, chromium=chromium(playwright, tmp_path)) as url:
@@ -172,7 +172,7 @@ async def test_a_limited_key_learns_that_it_is_an_image_screen(
 
 
 async def test_a_link_from_admin(
-    hass, portal, has_devices, unconnected_home, login, tmp_path, hass_client_no_auth  # noqa: F811
+    hass, portal, unconnected_home, login, tmp_path, hass_client_no_auth  # noqa: F811
 ):
     """Copied from its dialog, it works on a device that only reaches Home Assistant."""
     async with async_playwright() as playwright:
@@ -204,12 +204,29 @@ async def test_a_page_that_goes_on_with_pictures(drawing):
     script = Path(cameras.__file__).with_name("pages") / "camera.js"
     await page.set_content("<div id=box></div>")
     await page.add_script_tag(content=script.read_text())
+    # A camera that takes its time to start.
+    done = asyncio.Event()
+
+    async def start_slowly(route):
+        await done.wait()
+        await route.abort()
+
+    await page.route("http://127.0.0.1:1/**", start_slowly)
     picture = f"data:image/png;base64,{base64.b64encode(GREEN).decode()}"
     await page.evaluate("""() => {
       window.source = { home: 'http://127.0.0.1:1', image: '/x', video: [{ type: 'mjpeg', url: '/x?a' }] };
       haCamera(document.getElementById('box'), () => source);
     }""")
     await expect(page.locator("img")).to_have_attribute("src", re.compile("^http://127.0.0.1:1/x"))
+    # It leaves a stream time to start, instead of asking for a new one every second.
+    asked = await page.locator("img").get_attribute("src")
+    await asyncio.sleep(2.5)
+    assert await page.locator("img").get_attribute("src") == asked
     await page.evaluate("(image) => { source = { home: null, image, video: [] }; }", picture)
     await expect(page.locator("img")).to_have_attribute("src", picture, timeout=8000)
+    # And the pictures after that.
+    await page.evaluate("(image) => { source.image = image; }", picture + "#2")
+    await expect(page.locator("img")).to_have_attribute("src", picture + "#2")
     assert await page.locator("img").count() == 1
+    done.set()
+    await page.unroute_all(behavior="wait")

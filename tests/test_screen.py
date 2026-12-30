@@ -56,7 +56,7 @@ async def test_pair_and_show(portal, browser):
     assert cookie["httponly"] and cookie["samesite"] == "Strict" and cookie["path"] == BASE
     assert (await client.get(f"{BASE}/events")).status == 401
 
-    await portal.call("POST", "/admin/viewers", {"id": pairing["id"], "name": "Hall"})
+    await portal.call("POST", "/admin/devices", {"id": pairing["id"], "name": "Hall"})
     assert (await (await client.get(f"{BASE}/pairings/{pairing['id']}")).json())[
         "status"
     ] == "approved"
@@ -117,7 +117,7 @@ async def test_adopt_from_home_assistant(hass, portal, browser):
     await hass.async_block_till_done()
 
     # Portal lets the screen in, and it is a device with entities.
-    paired = (await portal.call("GET", "/admin/viewers"))["paired"]
+    paired = (await portal.call("GET", "/admin/devices"))["paired"]
     assert [(v["id"], v["name"]) for v in paired] == [(pairing["id"], "Hall")]
     stream = await client.get(f"{BASE}/events")
     assert stream.status == 200
@@ -133,7 +133,7 @@ async def test_adopt_from_home_assistant(hass, portal, browser):
 @pytest.mark.parametrize(
     "path",
     [
-        *("/admin", "/admin/viewers", "/portal", "/mcp", "/files", "/openapi.json", "/docs"),
+        *("/admin", "/admin/devices", "/portal", "/mcp", "/files", "/openapi.json", "/docs"),
         *("/_app/%2e%2e/admin", "/_app/%2e%2e%2fadmin", "//example.com", "/viewers/x"),
     ],
 )
@@ -184,7 +184,7 @@ def passed_on():
         yield fetch
 
 
-async def test_pictures_for_a_device_without_a_browser(portal, has_devices, browser):
+async def test_pictures_for_a_device_without_a_browser(portal, browser):
     client = await browser()
     _, link = await portal.image_screen("Frame", input=True)
     path = f"/portal{URL(link).path}"

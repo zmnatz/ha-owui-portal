@@ -1,6 +1,6 @@
 """Run the integration against a real Portal server.
 
-PORTAL_COMMAND is the `oportal` to start, for example `uvx oportal@0.4.3`. Without
+PORTAL_COMMAND is the `oportal` to start, such as one from a checkout. Without
 it, the version in requirements-portal.txt is started.
 """
 
@@ -123,7 +123,7 @@ class Portal:
     async def pair(self, name):
         """Pair a browser and leave it offline."""
         pairing, cookie = await self.ask(name)
-        await self.call("POST", "/admin/viewers", {"id": pairing["id"], "name": name})
+        await self.call("POST", "/admin/devices", {"id": pairing["id"], "name": name})
         value = next(iter(cookie.values()))
         return pairing["id"], {"Cookie": f"{value.key}={value.value}"}
 
@@ -179,8 +179,6 @@ class Portal:
     async def data(self, viewer):
         """Return what the integration sent to the page on screen."""
         screen = await self.screen(viewer)
-        if "data" in screen:  # Portal 0.4
-            return screen["data"]
         return json.loads(screen["state"].get("home_assistant", "null"))
 
     async def show(self, viewer, content):
@@ -210,18 +208,11 @@ async def portal(portal_url, socket_enabled):
             stream.close()
         for key in await server.call("GET", "/admin/keys"):
             await server.call("DELETE", f"/admin/keys/{key['id']}")
-        listing = await server.call("GET", "/admin/viewers")
+        listing = await server.call("GET", "/admin/devices")
         for viewer in listing["paired"]:
-            await server.call("DELETE", f"/admin/viewers/{viewer['id']}")
+            await server.call("DELETE", f"/admin/devices/{viewer['id']}")
         for request in listing["pending"]:
             await server.call("DELETE", f"/admin/pairings/{request['id']}")
-
-
-@pytest.fixture
-async def has_devices(portal):
-    """Skip on a Portal that calls devices viewers, and only has ones with a browser."""
-    if "devices" not in await portal.call("GET", "/portal"):
-        pytest.skip("Portal before 0.7 has no devices without a screen")
 
 
 @pytest.fixture(autouse=True)

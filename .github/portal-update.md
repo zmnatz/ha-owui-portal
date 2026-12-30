@@ -9,7 +9,7 @@ Move the integration and the app from Portal @CURRENT@ to @VERSION@. Follow the 
 ## Done when
 
 - [ ] Each version after @CURRENT@ has its entries in `docs/agents/portal-upgrades.md`: what broke, the tests added, the features filed as issues, and what needs nothing.
-- [ ] Every check of the skill's last step passes on Portal @VERSION@, and on the older version in `.github/workflows/test.yml`.
+- [ ] Every check of the skill's last step passes on Portal @VERSION@.
 - [ ] The pull request into `develop` is open, with anything not tested named.
 
 Leave releasing to the maintainer: don't merge into `main`.

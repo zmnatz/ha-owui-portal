@@ -57,8 +57,6 @@ class DashboardStores:
         if not entities and not lists:
             await self.async_drop(key)
             return None
-        if not self.client.has_stores:
-            return None
         read_at = self._read_at.get(key)
         fresh = (
             read_at is not None

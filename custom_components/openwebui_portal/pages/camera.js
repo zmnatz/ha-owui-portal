@@ -6,11 +6,12 @@ window.haCamera = (box, latest) => {
   const here = new URL(document.baseURI);
   const at = path => new URL(path,
     here.pathname.startsWith('/api/openwebui_portal/') ? here : latest().home ?? here).href;
-  let index = -1, stop = () => {};
+  let index = -1, stop = () => {}, watch;
 
   // Portal draws this page on a server, for a screen that only shows pictures. The next
   // picture comes along with the values.
-  if (!latest().video.length) {
+  function pictures() {
+    clearInterval(watch);
     const element = document.createElement('img');
     let shown;
     const update = () => {
@@ -21,7 +22,7 @@ window.haCamera = (box, latest) => {
     box.append(element);
     update();
     const timer = setInterval(update, 1000);
-    return () => { clearInterval(timer); element.remove(); };
+    stop = () => { clearInterval(timer); element.remove(); };
   }
 
   async function connect(address, video, signal) {
@@ -64,15 +65,7 @@ window.haCamera = (box, latest) => {
     stop();
     // After the last kind it starts over, such as when Home Assistant restarted.
     const source = latest();
-    // If video became empty, switch to picture-only mode.
-    if (!source.video.length && source.image) {
-      const element = document.createElement('img');
-      element.style.cssText = 'display:block;width:100%;height:100%;object-fit:contain';
-      box.append(element);
-      element.src = at(source.image);
-      stop = () => element.remove();
-      return;
-    }
+    if (!source.video.length) return pictures();
     index = (index + 1) % source.video.length;
     const { type, url } = source.video[index], still = type === 'mjpeg';
     const element = document.createElement(still ? 'img' : 'video'), ended = new AbortController();
@@ -99,14 +92,8 @@ window.haCamera = (box, latest) => {
       // A browser does not tell when these pictures stop coming. The last one would
       // pass for live, so ask again. It stays until the next one is there.
       const ask = () => {
-        const source = latest();
-        // If video became empty, switch to picture-only mode.
-        if (!source.video.length && source.image) {
-          element.src = at(source.image);
-          return;
-        }
-        element.src = at(source.video.at(-1).url) + '&at=' + Date.now();
-        timer = setTimeout(ask, 1000);
+        element.src = at(latest().video.at(-1).url) + '&at=' + Date.now();
+        timer = setTimeout(ask, 30000);
       };
       ask();
       return;
@@ -120,6 +107,8 @@ window.haCamera = (box, latest) => {
     if (type === 'hls') element.src = at(url);
     else connect(at(url), element, ended.signal).catch(fail);
   }
+  // Home Assistant can learn that a screen only shows pictures after it sent the page.
+  watch = setInterval(() => { if (latest()?.video.length === 0) next(); }, 1000);
   next();
-  return () => stop();
+  return () => { clearInterval(watch); stop(); };
 };

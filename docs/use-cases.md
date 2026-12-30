@@ -52,7 +52,7 @@ The weather tile shows the current conditions, and the next few days if the enti
 
 ![Agenda of a calendar called Family. Today: swimming lesson at 4:00 PM and dinner with Robin at 6:30 PM. Tomorrow: library books due, and dentist for Alex at 9:15 AM](images/family-calendar.png)
 
-**Needs:** a calendar in Home Assistant, and Portal 0.5.0 or later that asks for approval of new screens. With a limited Portal key, the key must be able to write to all stores. Without these, only the current or next event is shown.
+**Needs:** a calendar in Home Assistant, and a Portal that asks for approval of new screens. With a limited Portal key, the key must be able to write to all stores. Without these, only the current or next event is shown.
 
 It lists what is coming up, for as many days as fit.
 
@@ -62,7 +62,7 @@ It lists what is coming up, for as many days as fit.
 
 ![Dashboard called Shopping with a checklist: milk, bread and coffee still to buy, and eggs ticked off](images/shopping-list.png)
 
-**Needs:** a to-do list in Home Assistant. To tick from the screen, Portal 0.5.0 or later that asks for approval of new screens, and with a limited Portal key, one that can write to all stores. Without these the list is view only, and shows up to 30 items.
+**Needs:** a to-do list in Home Assistant. To tick from the screen, a Portal that asks for approval of new screens, and with a limited Portal key, one that can write to all stores. Without these the list is view only, and shows up to 30 items.
 
 Tap an item to tick it off, and tap it again to bring it back. Nothing can be added, renamed or deleted from a screen. Anyone who can touch the screen can do this, without signing in. On a [card](cards.md) the list is view only.
 
@@ -130,7 +130,7 @@ Say it to the voice satellite in the kitchen. The countdown appears on the kitch
 
 ![Dashboard with a timer called Pasta counting down in the bottom corner](images/timer.png)
 
-**Needs:** Home Assistant 2026.12 or later, a voice satellite, and a screen in [the same area](screens.md#voice-timers).
+**Needs:** a voice satellite, and a screen in [the same area](screens.md#voice-timers).
 
 ## Pages without values from your home
 
