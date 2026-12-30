@@ -58,6 +58,17 @@ You need Home Assistant 2026.11 or later. To ask its own assistant, you also nee
 - **[With the app](#install-everything-with-the-app)**, if you run Home Assistant OS and don't have Portal yet. It installs Portal and this integration, and connects them.
 - **[The integration only](#install-the-integration-only)**, if Portal already runs somewhere.
 
+### Let an AI walk you through it
+
+If you run Home Assistant OS, paste this into Claude, ChatGPT, Open WebUI or another AI app that can open links:
+
+```text
+Walk me through setting up Open WebUI Portal on Home Assistant OS, one step at a time.
+Read and follow https://raw.githubusercontent.com/zmnatz/ha-owui-portal/main/docs/agent-setup.md
+```
+
+If it can't open links, paste the text of [the guide](docs/agent-setup.md) instead.
+
 ### Install everything with the app
 
 [![Add the app repository to your Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fzmnatz%2Fha-owui-portal%23app)
@@ -183,6 +194,7 @@ Steps for the Portal server, which needs Home Assistant 2026.12 or later: [Open 
 
 ## More
 
+- [Setup guide for AI agents](docs/agent-setup.md): for an AI that walks you through setup
 - [Use cases](docs/use-cases.md): prompts to copy
 - [Screens](docs/screens.md): announcements, timers, frozen screens and Portal's Admin page
 - [Dashboards on a card](docs/cards.md)
