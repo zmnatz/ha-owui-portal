@@ -312,7 +312,7 @@ async def test_an_old_key_from_a_password_manager(home, login):
 # What Admin can do
 
 
-async def test_adding_devices(home, portal, has_devices, admin):
+async def test_adding_devices(home, portal, admin):
     """Portal's own dialogs, which ask for whatever the version at hand needs."""
     page = admin.page
     await page.get_by_role("button", name="Devices", exact=True).click()

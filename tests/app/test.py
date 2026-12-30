@@ -215,7 +215,7 @@ def main():
     assert (address["host"], address["port"]) == ("abc-portal", 8000), address
     key = address["api_key"]
     assert second["path"].endswith("persistent_notification/create") and second["ok"], second
-    assert status(url, key, "/admin/viewers") == 200 and status(url, "wrong", "/admin/viewers") == 401
+    assert status(url, key, "/admin/devices") == 200 and status(url, "wrong", "/admin/devices") == 401
     message = second["body"]["message"]
     assert "add the integration from the Marketplace](https://my.home-assistant.io/" in message
     assert map_mode() == "ro", "may write to Home Assistant's configuration"
@@ -328,7 +328,7 @@ def main():
     url = start()
     last = wait(lambda: len(sent()) > count and sent()[count], "own key")
     assert last["body"]["config"]["api_key"] == "my-own-key"
-    assert status(url, "my-own-key", "/admin/viewers") == 200 and status(url, key, "/admin/viewers") == 401
+    assert status(url, "my-own-key", "/admin/devices") == 200 and status(url, key, "/admin/devices") == 401
 
     # Without IPv6 it still starts.
     url = start("--sysctl", "net.ipv6.conf.all.disable_ipv6=1")

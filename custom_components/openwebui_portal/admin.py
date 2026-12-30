@@ -44,8 +44,6 @@ COOKIE = f"{DOMAIN}_admin"
 PAGE = "/admin"
 
 # What Admin's page asks for. Portal wants its admin key for all but the page.
-# Portal calls viewers devices from 0.7. Its Admin only uses the new name.
-_DEVICES = "viewers|devices"
 # Where it says at which address a new screen finds Portal.
 _ADD_SCREEN = "/admin/screens"
 # Where it makes the link of a screen for a device without a browser.
@@ -53,18 +51,18 @@ _MAKES_LINK = re.compile(rf"{_ADD_SCREEN}(?:/{NAME}/link)?")
 _ROUTES = {
     "GET": re.compile(
         rf"{PAGE}|/_app/(?:{NAME}/)*{NAME}|/pwa/{NAME}|/events|{PAGE_FILES}"
-        rf"|/admin/(?:{_DEVICES}|keys|stores)|{_ADD_SCREEN}(?:/cast)?"
+        rf"|/admin/(?:devices|keys|stores)|{_ADD_SCREEN}(?:/cast)?"
         rf"|/stores/{NAME}|/portal/history(?:/{NAME})?"
     ),
     "POST": re.compile(
-        rf"/admin/(?:{_DEVICES}|keys)|/admin/devices/{NAME}/key|/stores"
+        rf"/admin/(?:devices|keys)|/admin/devices/{NAME}/key|/stores"
         rf"|{_ADD_SCREEN}(?:/{NAME}/(?:link|show))?|/portal/history(?:/{NAME})?"
     ),
     "PATCH": re.compile(
-        rf"/admin/(?:{_DEVICES}|keys|stores)/{NAME}|/stores/{NAME}|/portal/history/{NAME}"
+        rf"/admin/(?:devices|keys|stores)/{NAME}|/stores/{NAME}|/portal/history/{NAME}"
     ),
     "DELETE": re.compile(
-        rf"/admin/(?:pairings|{_DEVICES}|keys|stores)/{NAME}|/admin/devices/{NAME}/key"
+        rf"/admin/(?:pairings|devices|keys|stores)/{NAME}|/admin/devices/{NAME}/key"
         rf"|/portal/history(?:/{NAME})?"
     ),
 }

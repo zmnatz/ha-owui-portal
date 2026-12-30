@@ -7,7 +7,7 @@ stage: experimental
 arch:
   - amd64
   - aarch64
-homeassistant: 2026.11.0
+homeassistant: 2026.12.0
 startup: services
 # Open Web UI goes to Admin at Home Assistant's own address. See ingress.py.
 ingress: true

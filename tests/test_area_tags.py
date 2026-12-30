@@ -25,7 +25,7 @@ def writes(monkeypatch):
 
 
 @pytest.fixture
-async def kitchen(hass, portal, has_devices, setup, writes):
+async def kitchen(hass, portal, setup, writes):
     """A screen, and functions to move it and to read and set its tags."""
     viewer, _ = await portal.pair("Tablet")
     entry = await setup()
@@ -111,7 +111,7 @@ async def test_no_room_for_a_tag(hass, kitchen, writes):
     assert not writes and await kitchen.tags() == full
 
 
-async def test_a_limited_key_sets_no_tags(hass, portal, has_devices, setup, writes):
+async def test_a_limited_key_sets_no_tags(hass, portal, setup, writes):
     viewer = await portal.connect("Tablet")
     key = await portal.call("POST", "/admin/keys", {"name": "HA", "viewers": [viewer]})
     entry = await setup(key["key"])

@@ -29,7 +29,7 @@ Viewers are now called devices.
 - **Features:** devices without a screen in Home Assistant: [#82](https://github.com/zmnatz/ha-owui-portal/issues/82), closed. They work with Portal at its own address, on port 8000, and the integration still leaves them out. That includes a key on a device that does have a screen, for a button beside a tablet.
 - **Nothing to do:** what Admin shows of devices without a screen, their state and when they last checked in, comes over routes that it already had.
 - **Nothing to do:** keys, events and webhooks also say `devices` now. The integration does not read those.
-- **Nothing to do:** the old names in the REST API. Portal still takes `viewer` and `/admin/viewers`, and answers with `viewers` over HTTP. We keep using them, because 0.4.3 only knows those. Pages can still use `portal.viewer`. MCP only answers with `devices`, and our proxy does not read that.
+- **Done later:** the old names in the REST API. Portal still takes `viewer` and `/admin/viewers`, but only to keep older agents working. We kept them for 0.4.3, and moved to `device` when support for it ended. Pages can still use `portal.viewer`. MCP only answers with `devices`, and our proxy does not read that.
 
 ### 0.8.0
 

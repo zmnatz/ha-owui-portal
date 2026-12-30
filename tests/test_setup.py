@@ -14,6 +14,9 @@ from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.openwebui_portal import dashboards, pages
 
+from custom_components.openwebui_portal.api import PortalClient
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
 from .conftest import ADMIN, DOMAIN
 
 
@@ -101,8 +104,8 @@ async def test_viewers_follow_portal(hass, portal, setup):
     assert state(hass, "binary_sensor", offline, "connected") == "off"
 
     added = await portal.connect("Hall")
-    await portal.call("PATCH", f"/admin/viewers/{online}", {"name": "Den"})
-    await portal.call("DELETE", f"/admin/viewers/{offline}")
+    await portal.call("PATCH", f"/admin/devices/{online}", {"name": "Den"})
+    await portal.call("DELETE", f"/admin/devices/{offline}")
     await coordinator.async_refresh()
     await hass.async_block_till_done()
     assert device(hass, online).name == "Den"
@@ -111,7 +114,7 @@ async def test_viewers_follow_portal(hass, portal, setup):
 
 
 @pytest.mark.parametrize("limited", [False, True])
-async def test_devices_without_a_screen_are_not_screens(hass, portal, has_devices, setup, limited):
+async def test_devices_without_a_screen_are_not_screens(hass, portal, setup, limited):
     kitchen = await portal.connect("Kitchen")
     button = (await portal.call("POST", "/admin/devices", {"name": "Button"}))["id"]
     key = ADMIN
@@ -332,7 +335,7 @@ async def test_attributes_that_are_not_json(hass, portal, setup):
     assert shown["at"].startswith("2026-12-29T00:00") and shown["huge"] == str(2**70)
 
 
-async def test_an_image_screen_has_no_speaker(hass, portal, has_devices, setup):
+async def test_an_image_screen_has_no_speaker(hass, portal, setup):
     tablet, _ = await portal.pair("Tablet")
     frame, _ = await portal.image_screen("Frame")
     registry = er.async_get(hass)
@@ -355,7 +358,7 @@ async def test_an_image_screen_has_no_speaker(hass, portal, has_devices, setup):
     assert speaker(tablet) and not speaker(frame)
 
 
-async def test_a_limited_key_remembers_image_screens(hass, portal, has_devices, setup):
+async def test_a_limited_key_remembers_image_screens(hass, portal, setup):
     """It does not list screens that are offline, as an image screen often is."""
     frame, _ = await portal.image_screen("Frame")
     entry = await setup()
@@ -365,3 +368,18 @@ async def test_a_limited_key_remembers_image_screens(hass, portal, has_devices, 
     await hass.async_block_till_done()
     assert state(hass, "binary_sensor", frame, "connected") == "off"
     assert state(hass, "media_player", frame, "speaker") is None
+
+
+async def test_an_older_portal_is_told_apart(hass, portal, monkeypatch):
+    """Such as when the integration is updated before the app."""
+    ask = PortalClient._request
+
+    async def older(self, method, path, **options):
+        answer = await ask(self, method, path, **options)
+        return {k: v for k, v in answer.items() if k != "devices"} if path == "/portal" else answer
+
+    monkeypatch.setattr(PortalClient, "_request", older)
+    entry = MockConfigEntry(domain=DOMAIN, data={"url": portal.url, "api_key": ADMIN})
+    entry.add_to_hass(hass)
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state.value == "setup_retry" and "0.8.0 or later" in entry.reason

@@ -51,22 +51,12 @@ class Shopping(TodoListEntity):
 
 @pytest.fixture
 async def lists(hass, portal):
-    for store in await portal.call("GET", "/stores") if await has_stores(portal) else []:
+    for store in await portal.call("GET", "/stores"):
         await portal.call("DELETE", f"/admin/stores/{store['id']}")
     assert await async_setup_component(hass, "todo", {})
     entities = [Shopping(), Shopping("other")]
     await hass.data[DATA_COMPONENT].async_add_entities(entities)
     return entities
-
-
-async def has_stores(portal):
-    return "data" not in await portal.call("GET", "/portal")
-
-
-@pytest.fixture
-async def stores(portal):
-    if not await has_stores(portal):
-        pytest.skip("Portal 0.4 has no stores")
 
 
 EVENTS, TICKS = "Home Assistant: House", "Home Assistant: House (ticks)"
@@ -101,7 +91,7 @@ def statuses(data):
     return {c["id"]: {i["uid"]: i["status"] for i in c["items"]} for c in data["lists"]}
 
 
-async def test_changes_go_both_ways(hass, portal, setup, lists, stores):
+async def test_changes_go_both_ways(hass, portal, setup, lists):
     shopping = lists[0]
     viewer = await portal.connect("Kitchen")
     await setup()
@@ -139,7 +129,7 @@ async def test_changes_go_both_ways(hass, portal, setup, lists, stores):
         {"rename": "Beer"},
     ],
 )
-async def test_other_writes_change_nothing(hass, portal, setup, lists, stores, written):
+async def test_other_writes_change_nothing(hass, portal, setup, lists, written):
     viewer = await portal.connect("Kitchen")
     await setup()
     await make(hass, viewer, "House", entities=["todo.shopping"])
@@ -150,7 +140,7 @@ async def test_other_writes_change_nothing(hass, portal, setup, lists, stores, w
         assert [item.summary for item in entity.todo_items] == ["Milk", "Eggs"]
 
 
-async def test_only_lists_the_assistant_may_see(hass, portal, setup, lists, stores, tools):  # noqa: F811
+async def test_only_lists_the_assistant_may_see(hass, portal, setup, lists, tools):  # noqa: F811
     await portal.connect("Kitchen")
     await setup()
     async_expose_entity(hass, "conversation", "todo.shopping", True)
@@ -163,7 +153,7 @@ async def test_only_lists_the_assistant_may_see(hass, portal, setup, lists, stor
     assert (await store(portal))["lists"] == [{"id": "todo.shopping", "tick": False, "items": []}]
 
 
-async def test_a_list_that_cannot_be_changed(hass, portal, setup, lists, stores):
+async def test_a_list_that_cannot_be_changed(hass, portal, setup, lists):
     lists[0]._attr_supported_features = TodoListEntityFeature(0)
     lists[0].async_write_ha_state()
     viewer = await portal.connect("Kitchen")
@@ -173,7 +163,7 @@ async def test_a_list_that_cannot_be_changed(hass, portal, setup, lists, stores)
     assert list(await names(portal)) == [EVENTS]
 
 
-async def test_old_ticks_are_not_acted_on(hass, portal, setup, lists, stores):
+async def test_old_ticks_are_not_acted_on(hass, portal, setup, lists):
     viewer = await portal.connect("Kitchen")
     entry = await setup()
     await make(hass, viewer, "House", entities=["todo.shopping"])
@@ -188,7 +178,7 @@ async def test_old_ticks_are_not_acted_on(hass, portal, setup, lists, stores):
     assert lists[0].updates == []
 
 
-async def test_stores_go_with_the_dashboard(hass, portal, setup, lists, stores):
+async def test_stores_go_with_the_dashboard(hass, portal, setup, lists):
     viewer = await portal.connect("Kitchen")
     await setup()
     await make(hass, viewer, "House", entities=["todo.shopping"])
@@ -206,7 +196,7 @@ async def test_without_stores_a_list_can_be_read(hass, portal, setup, lists):
     assert [entry["summary"] for entry in item["items"]] == ["Milk", "Eggs"]
 
 
-async def test_a_portal_without_approval_of_screens(hass, lists, stores, setup, portal, tmp_path):
+async def test_a_portal_without_approval_of_screens(hass, lists, setup, portal, tmp_path):
     with serve(tmp_path, approval=False) as url:
         async with aiohttp.ClientSession(cookie_jar=aiohttp.DummyCookieJar()) as session:
             portal.url, home = url, portal.url
@@ -233,7 +223,7 @@ async def test_a_portal_without_approval_of_screens(hass, lists, stores, setup, 
                 portal.url = home
 
 
-async def test_a_card_cannot_tick(hass, portal, setup, lists, stores, card):  # noqa: F811
+async def test_a_card_cannot_tick(hass, portal, setup, lists, card):  # noqa: F811
     await setup()
     await hass.services.async_call(
         "openwebui_portal", "make_dashboard", {"name": "House", "entities": ["todo.shopping"]}, blocking=True
@@ -245,7 +235,7 @@ async def test_a_card_cannot_tick(hass, portal, setup, lists, stores, card):  # 
     assert list(await names(portal)) == [EVENTS]
 
 
-async def test_a_list_that_is_gone_for_a_while(hass, portal, setup, lists, stores):
+async def test_a_list_that_is_gone_for_a_while(hass, portal, setup, lists):
     viewer = await portal.connect("Kitchen")
     await setup()
     await make(hass, viewer, "House", entities=["todo.shopping"])
@@ -260,7 +250,7 @@ async def test_a_list_that_is_gone_for_a_while(hass, portal, setup, lists, store
     assert lists[0].statuses() == {"1": DONE, "2": DONE}
 
 
-async def test_a_change_of_mind_before_the_list_is_refreshed(hass, portal, setup, lists, stores):
+async def test_a_change_of_mind_before_the_list_is_refreshed(hass, portal, setup, lists):
     viewer = await portal.connect("Kitchen")
     await setup()
     await make(hass, viewer, "House", entities=["todo.shopping"])
@@ -270,7 +260,7 @@ async def test_a_change_of_mind_before_the_list_is_refreshed(hass, portal, setup
     assert [status for _, _, status in lists[0].updates] == [DONE, OPEN]
 
 
-async def test_an_item_past_the_limit_can_be_unticked(hass, portal, setup, lists, stores):
+async def test_an_item_past_the_limit_can_be_unticked(hass, portal, setup, lists):
     done = TodoItem(uid="done", summary="Eggs", status=DONE)
     lists[0].change([TodoItem(uid=str(i), summary=str(i), status=OPEN) for i in range(100)] + [done])
     viewer = await portal.connect("Kitchen")
@@ -281,7 +271,7 @@ async def test_an_item_past_the_limit_can_be_unticked(hass, portal, setup, lists
     assert lists[0].updates == [("done", "Eggs", OPEN)]
 
 
-async def test_ticks_finish_after_the_screen_shows_something_else(hass, portal, setup, lists, stores):
+async def test_ticks_finish_after_the_screen_shows_something_else(hass, portal, setup, lists):
     update, started, go_on = lists[0].async_update_todo_item, asyncio.Event(), asyncio.Event()
 
     async def slow(item):
@@ -301,7 +291,7 @@ async def test_ticks_finish_after_the_screen_shows_something_else(hass, portal, 
     assert lists[0].statuses() == {"1": DONE, "2": OPEN}
 
 
-async def test_long_names_do_not_share_a_store(hass, portal, setup, lists, stores):
+async def test_long_names_do_not_share_a_store(hass, portal, setup, lists):
     viewers = [await portal.connect(name) for name in ("Kitchen", "Hall")]
     await setup()
     for viewer, end in zip(viewers, ("up", "down"), strict=True):
@@ -310,7 +300,7 @@ async def test_long_names_do_not_share_a_store(hass, portal, setup, lists, store
     assert len([name for name in stores if name.endswith("(ticks)")]) == 2
 
 
-async def test_two_home_assistants_do_not_share_a_store(hass, portal, setup, lists, stores):
+async def test_two_home_assistants_do_not_share_a_store(hass, portal, setup, lists):
     viewer = await portal.connect("Kitchen")
     await setup()
     await make(hass, viewer, "House", entities=["todo.shopping"])
@@ -319,7 +309,7 @@ async def test_two_home_assistants_do_not_share_a_store(hass, portal, setup, lis
     assert len(set(theirs)) == 2 and len(await portal.call("GET", "/stores")) == 4
 
 
-async def test_a_ticked_item_stays_on_a_long_list(hass, portal, setup, lists, stores):
+async def test_a_ticked_item_stays_on_a_long_list(hass, portal, setup, lists):
     shopping = lists[0]
     shopping.change([TodoItem(uid=str(i), summary=str(i), status=OPEN) for i in range(105)])
     viewer = await portal.connect("Kitchen")
@@ -334,7 +324,7 @@ async def test_a_ticked_item_stays_on_a_long_list(hass, portal, setup, lists, st
 
 
 @pytest.mark.parametrize("applied", [True, False])
-async def test_ticks_survive_an_unclear_answer(hass, portal, setup, lists, stores, applied):
+async def test_ticks_survive_an_unclear_answer(hass, portal, setup, lists, applied):
     """Portal can have emptied the store, or not, when the answer does not arrive."""
     viewer = await portal.connect("Kitchen")
     entry = await setup()

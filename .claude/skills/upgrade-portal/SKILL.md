@@ -45,7 +45,7 @@ Done when every line of Portal's changelog in the range, and every contract, has
 
 On a branch from `develop`, set the new version in `requirements-portal.txt`. For each **Broke** entry, write a failing test, then the fix. Test what a page does or looks for in the browser tests (`tests/browser_*.py`), and the rest over HTTP.
 
-Keep the older version in `.github/workflows/test.yml` working. Tests of what it lacks skip themselves, as with `has_devices` in `tests/conftest.py`.
+Only the new version has to work, so take out what was there for the one before. If the integration now relies on something new, raise `_TOO_OLD` in `api.py`.
 
 Done when each **Broke** entry names a test that failed before its fix.
 
@@ -68,23 +68,21 @@ Done when each **Features** entry has an issue number, or a reason for having no
 
 ## 6. Update the text
 
-- `README.md`: "Tested with Portal", and any limit that changed.
+- `README.md`: "It needs Portal", and any limit that changed.
 - Where the docs and `translations/en.json` name something in Portal's Admin, use its new name.
 - `CHANGELOG.md`, under `## Unreleased`: the new version, and what users notice.
 - This skill, if you met a contract that the table lacks.
 
 ## 7. Check it all
 
-These don't depend on each other, so run them side by side. `<older>` is the other version in `test.yml`.
+These don't depend on each other, so run them side by side.
 
 ```bash
 ./test.sh -q -n 3
-PORTAL_COMMAND='uvx oportal@<older>' ./test.sh -q -n 3
 ./test.sh --browser -q
-PORTAL_COMMAND='uvx oportal@<older>' ./test.sh --browser -q
 python3 tests/app/test.py
 ```
 
 The first run after a change to `requirements-test.txt` updates the environment they share, so let one finish first. The app test needs Docker, and only checks AppArmor in CI. A newer Chromium may need something that `portal/apparmor.txt` refuses: the test then prints what was denied.
 
-Done when all five pass. Name what you could not run in the pull request.
+Done when all three pass. Name what you could not run in the pull request.
