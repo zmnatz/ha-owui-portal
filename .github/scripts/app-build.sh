@@ -28,7 +28,8 @@ if [ "$branch" = app-develop ]; then
   sed -i.bak -e "s/^version: .*/version: \"$version\"/" \
     -e "s/^name: .*/name: Open WebUI Portal (develop)/" "$tree/portal/config.yaml"
   sed -i.bak "s/^name: .*/name: Open WebUI Portal (develop)/" "$tree/repository.yaml"
-  rm "$tree/portal/config.yaml.bak" "$tree/repository.yaml.bak"
+  sed -i.bak "s/^TEST_BUILD = False$/TEST_BUILD = True/" "$tree/portal/run.py"
+  rm "$tree/portal/config.yaml.bak" "$tree/repository.yaml.bak" "$tree/portal/run.py.bak"
   {
     printf '# Changelog\n\n## %s\n\nTest build of develop at %s. Not released yet:\n\n' "$version" "${source:0:7}"
     git log --no-merges --format='- %s' "origin/main..$source"
@@ -38,7 +39,7 @@ if [ "$branch" = app-develop ]; then
 
 [![Add the develop app repository to your Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fzmnatz%2Fha-owui-portal%23app-develop)
 
-By hand, add the repository \`https://github.com/zmnatz/ha-owui-portal#app-develop\`, including \`#app-develop\`, in the app store. Stop the released app first: see [how to test develop](https://github.com/zmnatz/ha-owui-portal/blob/develop/docs/development.md#test-develop-in-home-assistant).
+By hand, add the repository \`https://github.com/zmnatz/ha-owui-portal#app-develop\`, including \`#app-develop\`, in the app store. Stop the released app first, and install the integration from \`develop\` too: see [how to test develop](https://github.com/zmnatz/ha-owui-portal/blob/develop/docs/development.md#test-develop-in-home-assistant).
 
 Generated from [\`develop\`](https://github.com/zmnatz/ha-owui-portal/tree/develop). Don't edit this branch: every push to \`develop\` replaces what is here.
 README

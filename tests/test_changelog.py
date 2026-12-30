@@ -1,5 +1,6 @@
 """The one changelog, as releases, the app build and pull requests use it."""
 
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -175,3 +176,34 @@ def test_the_app_comes_without_the_integration(repo, tmp_path, monkeypatch):
     released = next(line for line in config.splitlines() if line.startswith("version: "))
     built = repo.git("show", "origin/app-develop:portal/config.yaml").splitlines()
     assert released.removesuffix('"') + '.57"' in built
+
+
+@pytest.mark.parametrize("branch", ["app", "app-develop"])
+@pytest.mark.parametrize("installed", [False, True])
+def test_a_test_build_asks_for_the_integration_from_develop(
+    repo, tmp_path, monkeypatch, branch, installed
+):
+    repo.git("init", "-q", "--bare", str(tmp_path / "origin"))
+    repo.git("remote", "add", "origin", str(tmp_path / "origin"))
+    repo.git("push", "-q", "origin", "develop:main")
+    monkeypatch.setenv("BUILD", "57")
+    build = repo.script("app-build", branch)
+    assert build.returncode == 0, build.stderr
+    repo.git("fetch", "-q", "origin")
+    built = tmp_path / "built_run.py"
+    built.write_text(repo.git("show", f"origin/{branch}:portal/run.py"))
+    spec = importlib.util.spec_from_file_location("built_run", built)
+    app = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(app)
+
+    app.CONFIG = tmp_path / "config"
+    if installed:  # by an earlier version of the app
+        folder = app.CONFIG / "custom_components" / app.DOMAIN
+        folder.mkdir(parents=True)
+        (folder / "manifest.json").write_text("{}")
+        (folder / app.MARKER).touch()
+    notice = app.missing_integration()
+    steps = "docs/development.md#test-develop-in-home-assistant"
+    assert (steps in notice) == (branch == "app-develop")
+    # The Marketplace's own page only offers releases.
+    assert (app.MARKETPLACE in notice) == (branch == "app")
