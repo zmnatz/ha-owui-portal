@@ -475,7 +475,7 @@ Changes to the app itself go into the [`app-next`](https://github.com/zmnatz/ha-
 
 ## Contribute and release
 
-The repository follows gitflow. Branch from `develop`, and open pull requests into it. `main` is the latest release.
+The repository follows gitflow. For the integration, branch from `develop` and open pull requests into it; for the app, use `app-next`. `main` and `app` are the latest releases. See [branching and labels](docs/agents/branching.md).
 
 Dependabot watches the Portal version in `requirements-portal.txt`. A new one becomes an issue labelled `ready-for-agent`.
 
