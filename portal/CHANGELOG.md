@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.3.0.20
+## 0.3.0.21
 
-Test build of develop at c60e057. Not released yet:
+Test build of develop at 909537e. Not released yet:
 
+- chore(deps): bump astral-sh/setup-uv from 6.8.0 to 10.4.2 (#64)
 - chore(deps): bump actions/checkout from 5.1.0 to 7.0.1 (#63)
 - ci: pin actions to commits (#62)
 - refactor: keep the app and the integration on one branch (#59)
