@@ -10,9 +10,10 @@ arch:
 homeassistant: 2026.11.0
 startup: services
 ports:
-  8000/tcp: 8000
+  # Not published: screens come through Home Assistant.
+  8000/tcp: null
 ports_description:
-  8000/tcp: Portal, for your screens
+  8000/tcp: Portal's own address. Not needed, leave empty
 # Open Web UI goes to Admin at Home Assistant's own address. See ingress.py.
 ingress: true
 panel_icon: mdi:monitor-dashboard

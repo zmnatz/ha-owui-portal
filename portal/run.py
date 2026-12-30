@@ -217,7 +217,7 @@ def start_portal(options: dict, key: str) -> subprocess.Popen:
 def start_ingress() -> subprocess.Popen:
     """Start what Open Web UI opens, without anything that is private."""
     return subprocess.Popen(
-        [sys.executable, "-I", "/opt/ingress.py"],
+        ["/opt/ingress.py"],  # by name, for its AppArmor profile
         cwd="/",
         env={},
         user=PORTAL_USER,

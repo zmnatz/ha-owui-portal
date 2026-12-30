@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Security: an AppArmor profile limits what the app can do.
+- Security: port 8000 is no longer published. Screens open `/portal` at your Home Assistant address. A screen that opens port 8000 directly has to move there and be added again.
+
 ## 0.3.0
 
 - Integration 0.3.0:

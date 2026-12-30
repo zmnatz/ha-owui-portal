@@ -53,5 +53,6 @@ Use your Home Assistant address, not the app's port 8000. For other AI apps, or 
 - **Open Web UI** opens Admin at your Home Assistant address, and only on your home network. It also links to the viewer, to use that browser as a screen.
 - Anyone on your network can open Portal and ask to be added, but sees nothing until you approve the code.
 - The app can write to your Home Assistant configuration, to install the integration, and can send it a notification. Portal itself runs as a separate user without that access.
+- AppArmor limits what the app can do. In your configuration it can only touch the integration's folder, and Portal can only write its own data.
 - Screens and saved pages are part of the app's backup. So is the key.
 - Uninstalling the app leaves the integration. Delete its entry in **Devices & services**, then the folder `custom_components/openwebui_portal`.
