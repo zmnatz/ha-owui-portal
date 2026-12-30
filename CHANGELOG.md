@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Integration: new `create_image_screen` action creates image screens (for devices without a browser such as ESP32, e-ink displays) directly from Home Assistant, instead of Portal's Admin page.
 - Portal 0.8.0, in which Portal's Admin calls screens devices. Restart Home Assistant after this update. Install the integration's update before the app's: with an older integration, Admin cannot manage screens, and a device without a screen stops the integration.
 - Portal's Admin page has __Add device__, with a QR code to open Portal on a tablet. You can give screens tags, so that AI apps can send a page to several at once.
 - Integration: screens for devices without a browser, such as an e-ink frame or an ESP32, work at your Home Assistant address. Make an [image link](https://github.com/zmnatz/ha-owui-portal/blob/main/docs/screens.md#devices-without-a-browser) in Portal's Admin page. This needs a Portal of your own with Chromium: the app cannot draw these yet. They show a camera as a picture, and no longer have a __Speaker__. Restart Home Assistant after this update.
