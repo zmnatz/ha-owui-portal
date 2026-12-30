@@ -1,6 +1,7 @@
 """Build the app and run it as the Supervisor does. Needs Docker."""
 
 import json
+import os
 import subprocess
 import sys
 import time
@@ -12,6 +13,9 @@ ROOT = Path(__file__).parent.parent
 NAME = "portal-app-test"
 IMAGE = f"{NAME}:latest"
 INTEGRATION = "/private/homeassistant/custom_components/openwebui_portal"
+# Set in CI, on a machine with AppArmor. The test loads the profile, plus a
+# shell, which it needs to look around.
+APPARMOR = os.environ.get("APPARMOR") == "1"
 
 
 def docker(*args, check=True):
@@ -37,6 +41,8 @@ def options(**values):
 
 def start(*extra):
     docker("rm", "-f", NAME, check=False)
+    if APPARMOR:
+        extra = ("--security-opt", "apparmor=portal", *extra)
     docker(
         *("run", "-d", "--init", "--name", NAME, "--hostname", "abc-portal"),
         *("--network", NAME, "-e", "SUPERVISOR_TOKEN=supervisor-token"),
@@ -79,6 +85,27 @@ def sh(command, user="0"):
     return docker("exec", "-u", user, NAME, "sh", "-c", command, check=False)
 
 
+def load_profile(shell):
+    """Load the app's AppArmor profile, as the Supervisor does."""
+    profile = (ROOT / "portal" / "apparmor.txt").read_text()
+    if shell:
+        end = "  /app/.venv/bin/oportal cx -> server,\n"
+        assert end in profile
+        profile = profile.replace(end, f"  /bin/busybox rix,\n  /tmp/** rw,\n  @{{PROC}}/{{,**}} r,\n  ptrace (read),\n{end}")
+    command = ["sudo", "apparmor_parser", "--replace"]
+    subprocess.run(command, input=profile, text=True, check=True)
+
+
+def denials():
+    """Return what AppArmor has refused the app so far."""
+    log = subprocess.run(["sudo", "dmesg"], capture_output=True, text=True, check=True)
+    return [
+        line
+        for line in log.stdout.splitlines()
+        if 'apparmor="DENIED"' in line and 'profile="portal' in line
+    ]
+
+
 def main():
     clean()
     docker("build", "-q", "-t", IMAGE, str(ROOT / "portal"))
@@ -88,6 +115,17 @@ def main():
         *("--network-alias", "supervisor", "-v", f"{ROOT / 'test'}:/test:ro"),
         *(IMAGE, "python", "/test/supervisor.py"),
     )
+
+    if APPARMOR:
+        # As the Supervisor loads it, the app cannot start a shell. Docker itself
+        # starts the first program without asking the profile, so Python tries.
+        load_profile(shell=False)
+        attempt = "import os; os.execv('/bin/sh', ['sh', '-c', 'true'])"
+        shell = ("run", "--rm", "--security-opt", "apparmor=portal", IMAGE, "python", "-c", attempt)
+        result = subprocess.run(["docker", *shell], capture_output=True, text=True)
+        assert "PermissionError" in result.stderr, f"has a shell: {result}"
+        subprocess.run(["sudo", "dmesg", "--clear"], check=True)
+        load_profile(shell=True)
 
     # The first start installs, announces Portal, and asks for a restart.
     options(install_integration=True)
@@ -130,6 +168,16 @@ def main():
     for path in ("/private", "/private/homeassistant", "/data/admin_key", "/proc/1/environ"):
         assert not sh(f"head -c 9 {path}/* {path} 2>/dev/null", user="10001:10001"), path
 
+    if APPARMOR:
+        labels = sh(
+            "for p in /proc/[0-9]*; do grep -qaE '[o]portal|[i]ngress.py' $p/cmdline"
+            " && cat $p/attr/current; done"
+        )
+        assert set(labels.splitlines()) == {
+            "portal//server (enforce)",
+            "portal//ingress (enforce)",
+        }, labels
+
     # It stops quickly, and a restart changes nothing.
     began = time.monotonic()
     docker("stop", "-t", "20", NAME)
@@ -143,7 +191,7 @@ def main():
 
     # An outdated copy of its own is updated. This one cannot ask for a restart.
     sh(
-        f"cd {INTEGRATION} && rm -f updates.py && echo '# old' >> const.py && python -I -c \"import sys;"
+        f"cd {INTEGRATION} && rm -f updates.py && echo '# old' >> const.py && python -IB -c \"import sys;"
         "sys.path.insert(0,'/private'); import run; from pathlib import Path;"
         "p=Path('.'); (p/run.MARKER).write_text(run.digest(p))\""
     )
@@ -153,7 +201,7 @@ def main():
 
     # One that can is updated without a notification.
     sh(
-        f"cd {INTEGRATION} && echo '# old' >> const.py && touch updates.py && python -I -c"
+        f"cd {INTEGRATION} && echo '# old' >> const.py && touch updates.py && python -IB -c"
         " \"import sys;sys.path.insert(0,'/private'); import run; from pathlib import Path;"
         "p=Path('.'); (p/run.MARKER).write_text(run.digest(p))\""
     )
@@ -167,7 +215,7 @@ def main():
     # A new version of the same code is copied without asking for a restart.
     sh(
         f"cd {INTEGRATION} && sed -i 's/\"version\": .*/\"version\": \"0.1.0\"/' manifest.json"
-        " && python -I -c \"import sys;sys.path.insert(0,'/private'); import run;"
+        " && python -IB -c \"import sys;sys.path.insert(0,'/private'); import run;"
         " from pathlib import Path; p=Path('.'); (p/run.MARKER).write_text(run.digest(p))\""
     )
     count = len(sent())
@@ -197,6 +245,7 @@ def main():
     # Without IPv6 it still starts.
     url = start("--sysctl", "net.ipv6.conf.all.disable_ipv6=1")
     wait(lambda: answers("127.0.0.1"), "start without IPv6")
+    assert not APPARMOR or not denials(), "\n".join(denials())
     print("ok")
 
 
@@ -204,4 +253,6 @@ if __name__ == "__main__":
     try:
         main()
     finally:
+        if APPARMOR:
+            print(*denials(), sep="\n")
         clean()

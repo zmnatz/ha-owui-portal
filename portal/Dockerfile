@@ -4,6 +4,6 @@ USER root
 RUN install -d -m 700 /private
 COPY integration/ /private/integration/
 # Not in /private, because it runs as Portal's user.
-COPY --chmod=644 ingress.py /opt/ingress.py
+COPY --chmod=755 ingress.py /opt/ingress.py
 COPY run.py /private/run.py
-CMD ["python", "-I", "/private/run.py"]
+CMD ["python", "-I", "-B", "/private/run.py"]

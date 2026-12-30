@@ -1,3 +1,4 @@
+#!/usr/local/bin/python3 -IB
 """Answer "Open Web UI" in Home Assistant with Portal's Admin, and a link to its viewer.
 
 The integration serves Admin at Home Assistant's own address, whatever that is.
@@ -25,7 +26,6 @@ PAGE = b"""<!doctype html>
   <a target="_blank" rel="noopener" href="/portal">Open the viewer, to use this browser as a screen</a>
 </nav>
 <p id="text">Opening Portal's Admin page...</p>
-<p id="direct" hidden>On your home network you can also <a target="_blank" rel="noopener">open Admin at the app's own port</a>.</p>
 <script>
 (async () => {
   const admin = '/portal/admin', text = document.getElementById('text');
@@ -45,9 +45,6 @@ PAGE = b"""<!doctype html>
     problem = 'Home Assistant did not answer. Try again in a moment.';
   }
   text.textContent = problem;
-  const direct = document.getElementById('direct');
-  direct.querySelector('a').href = `http://${location.hostname}:8000/admin`;
-  direct.hidden = false;
 })();
 </script>
 </html>
