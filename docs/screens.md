@@ -20,7 +20,7 @@ For frames side by side on a Home Assistant dashboard, for example, add a name o
 
 ## Pick what a screen shows
 
-Each screen's device has a **Show** list. Use it on a Home Assistant dashboard, in a scene, or with `select.select_option`. It has:
+Use the **Show** list on a Home Assistant dashboard, in a scene, or with `select.select_option`. It has:
 
 - the dashboards you made through Home Assistant, which stay live;
 - the pages that Portal saved, for this screen and your others, such as those from another AI app. They are shown as they were saved. With the same title, the screen's own page and then the newest one is listed. A page without a title is left out.
@@ -45,7 +45,7 @@ actions:
 
 ## Announcements
 
-Each screen has a **Speaker**, a media player for short sounds. Use it with any text-to-speech engine:
+The **Speaker** is a media player for short sounds. Use it with any text-to-speech engine:
 
 ```yaml
 action: tts.speak
@@ -66,13 +66,13 @@ On Home Assistant 2026.12 or later, a timer that you set on a voice satellite co
 
 - **Both need an area.** Give the satellite's device and the screen the same area. Without that, nothing is shown. An area set on the timer list itself counts instead of the device's.
 - **A screen that shows another app's page is left alone.** Timers only go over dashboards from Home Assistant, and over empty screens.
-- **It is on by default,** because it only appears in the room where someone set a timer, leaves the dashboard up and removes itself. To turn it off, open **Settings** > **Devices & services** > **Open WebUI Portal** > **Configure** > **Voice timers**.
+- **It is on by default.** To turn it off, open **Settings** > **Devices & services** > **Open WebUI Portal** > **Configure** > **Voice timers**.
 - **The screen counts by itself,** so its clock must be right.
 - It also works with a [limited key](../README.md#2-create-a-portal-key), on the screens that the key may use.
 
 ## Open Portal's Admin page
 
-You don't need it for daily use. It manages Portal itself, such as its screens and API keys. You must be a Home Assistant administrator, on your home network. Open it in any of these ways:
+Admin manages Portal itself, such as its screens and API keys. You don't need it for daily use. You must be a Home Assistant administrator, on your home network. Open it in any of these ways:
 
 - **Open Web UI** on the app's page. It also has links to open Admin in a new tab, and to use the browser as a screen.
 - Your Home Assistant address followed by `/portal/admin`, such as `https://home.example.com/portal/admin`.

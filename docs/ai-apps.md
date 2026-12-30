@@ -1,17 +1,17 @@
 # Connect Claude, Open WebUI and other AI apps
 
-You don't need this to use the assistant in Home Assistant. Use it to ask for displays from an AI app outside Home Assistant.
+Ask for displays from an AI app outside Home Assistant. You don't need this for Home Assistant's own assistant.
 
 ## What connects to what
 
 Claude, ChatGPT, Gemini and Open WebUI are separate AI apps. **You don't connect Claude to Open WebUI,** and you don't need both. Pick the app you already use, and connect it to Home Assistant over MCP, the standard way to give an AI app tools.
 
-Home Assistant has two MCP servers. An app can use either or both:
+Home Assistant can have two MCP servers. An app can use either or both:
 
 | MCP server | Address, after your Home Assistant address | What the app can do |
 | --- | --- | --- |
 | **Portal**, from this integration | `/api/openwebui_portal/mcp` | Make displays and put them on screens, with live values from Home Assistant |
-| **[Home Assistant](https://www.home-assistant.io/integrations/mcp_server/)**, built in | `/api/mcp` | Control your home, such as turning on lights |
+| **[Home Assistant](https://www.home-assistant.io/integrations/mcp_server/)**, its own | `/api/mcp` | Control your home, such as turning on lights |
 
 ```mermaid
 flowchart LR
@@ -29,12 +29,14 @@ flowchart LR
   home --> devices[Your devices]
 ```
 
-Home Assistant's own server also has this integration's dashboard tools, as part of its **Device control** tools, but not Portal's own, such as those for pages without values from your home.
+Turn on Home Assistant's own server in **Settings** > **System** > **AI**. Its **Device control** tools include this integration's dashboards, but not Portal's own tools, such as for pages without values from your home.
 
 The rest of this page is about the **Portal** server. You sign in with OAuth, so there is no key or token to copy. You need:
 
 - Home Assistant 2026.12 or later, and an administrator's login for it. Another login can sign in, but every request is then refused;
 - the integration connected to Portal, which the Open WebUI Portal app for Home Assistant does for you.
+
+**This also gives the app access to Home Assistant itself,** because it signs in as you. Only connect apps you trust.
 
 **Steps for:** [Open WebUI](#add-it-to-open-webui-with-oauth) · [Claude](#add-it-to-claude) · [ChatGPT](#add-it-to-chatgpt) · [Gemini](#add-it-to-gemini) · [other AI apps](#other-ai-apps)
 
@@ -71,8 +73,6 @@ If **Register Client** says that the server doesn't accept Client ID Metadata Do
 
 These apps connect from the internet, not from your home network. So you also need [remote access](https://www.home-assistant.io/docs/configuration/remote/) to Home Assistant, at an `https://` address with a domain name. Claude also needs the standard port, 443. Screens still only open on your home network.
 
-**This gives the app access to Home Assistant itself,** not only to Portal: it signs in as you. Only connect apps you trust.
-
 To get the server URL, go to **Settings** > **Devices & services** > **Open WebUI Portal** in Home Assistant and select **Configure** (the gear). It shows the URL to copy and an **Add to Claude** link. If your external address doesn't suit an app, it says why.
 
 By hand, the server URL is your external Home Assistant address followed by `/api/openwebui_portal/mcp`, such as `https://home.example.com/api/openwebui_portal/mcp`.
@@ -91,12 +91,6 @@ The Free plan allows one custom connector. On Team and Enterprise, an owner must
 4. In a chat, select **+** > **Connectors** and turn on **Portal**.
 
 **Check it:** ask "Which screens does Portal have?" Claude should use a Portal tool and name your screens.
-
-To make the link yourself, replace `home.example.com` in this one:
-
-```
-https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Portal&connectorUrl=https%3A%2F%2Fhome.example.com%2Fapi%2Fopenwebui_portal%2Fmcp
-```
 
 See also [Claude's documentation](https://claude.com/docs/connectors/custom/remote-mcp).
 
@@ -118,7 +112,7 @@ See also [ChatGPT's documentation](https://developers.openai.com/api/docs/guides
 
 ## Add it to Gemini
 
-**Untested, and it may not work.** If it doesn't, please [open an issue](https://github.com/zmnatz/ha-owui-portal/issues/new). Google's documentation [says that it needs dynamic client registration](https://developers.google.com/connected-apps/mcp/oauth), which Home Assistant doesn't have, even for servers with client ID metadata documents, which it does have. [Another page](https://developers.google.com/connected-apps/gpc/perform-the-steps) says that Google checks for those documents first.
+**Untested, and it may not work.** Google's documentation [says that it needs dynamic client registration](https://developers.google.com/connected-apps/mcp/oauth), which Home Assistant doesn't have, even for servers with client ID metadata documents, which it does have. [Another page](https://developers.google.com/connected-apps/gpc/perform-the-steps) says that Google checks for those documents first.
 
 You must be 18 or over and in the US, use Gemini in English with a personal Google Account, and have **History** on. You add the app on the web. After that it is in the mobile app too.
 
@@ -152,7 +146,6 @@ If the app can't sign in with OAuth, create a long-lived access token in your Ho
 
 ## Good to know
 
-- It offers everything the integration's own Portal key allows. Either way of signing in also gives access to Home Assistant itself, so only connect apps you trust.
+- The app can do everything that the integration's own Portal key allows.
 - **Two kinds of pages:** a dashboard made with this integration's tools has live values, and is saved in Home Assistant. A page that the app sends with Portal's own `set_portal` tool has none.
-- This lets the app read the states of all entities that you exposed to Assist.
-- This is not an ingress address. Ingress only accepts a browser session from Home Assistant's own pages, which MCP apps don't have.
+- The app can read the states of all entities that you exposed to Assist.

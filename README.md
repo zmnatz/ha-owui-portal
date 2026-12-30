@@ -8,7 +8,7 @@
 
 This is not a set of ready-made dashboards. The page above is an example of what [a prompt](docs/use-cases.md#a-storybook-home-view) can give, and every result is different. Ask for something else and you get something else:
 
-| "Draw our house. Light up a window when the light in that room is on." | "Put the shopping list on the kitchen tablet." | "Make a packing list for a beach weekend." |
+| "Draw our house. Light up a window when the light in that room is on." | "Put the shopping list on the kitchen tablet." | In Claude or another AI app: "Make a packing list for a beach weekend." |
 | --- | --- | --- |
 | ![Drawing of a house at night with two lit windows and a green, locked front door](docs/images/house.png) | ![Checklist with milk, bread and coffee, and eggs ticked off](docs/images/shopping-list.png) | ![Page with three lists: to wear, for the beach and to bring](docs/images/packing-list.png) |
 
@@ -40,7 +40,7 @@ flowchart LR
   portal --> screens[Your screens]
 ```
 
-AI only makes the page. After that, Home Assistant [keeps the values live](docs/how-it-works.md) without it, within about two seconds.
+AI only makes the page. After that, Home Assistant [keeps the values live](docs/how-it-works.md) without it, within about two seconds. A display made this way is saved under a name, and called a **dashboard** in this guide.
 
 ## What you can do
 
@@ -53,7 +53,7 @@ AI only makes the page. After that, Home Assistant [keeps the values live](docs/
 
 ## Install
 
-You need Home Assistant 2026.11 or later, and a conversation agent that uses an LLM, such as Google Gemini. Home Assistant's built-in agent can't make displays.
+You need Home Assistant 2026.11 or later. To ask its own assistant, you also need a conversation agent that uses an LLM, such as Google Gemini. The built-in agent can't make displays.
 
 - **[With the app](#install-everything-with-the-app)**, if you run Home Assistant OS and don't have Portal yet. It installs Portal and this integration, and connects them.
 - **[The integration only](#install-the-integration-only)**, if Portal already runs somewhere.
@@ -134,13 +134,13 @@ On the screen, open your Home Assistant address followed by `/portal`, such as `
 
 This needs Portal's admin key, which the app sets up for you. To change the key later, [set your own in the app](docs/screens.md#open-portals-admin-page). Without the app, open the integration's three-dot menu > **Reconfigure**.
 
-This address works for any Portal that the integration is connected to. The screen needs no Home Assistant login, so it only opens on your home network. If Home Assistant is behind a reverse proxy, it must be [set up to see the real addresses](https://www.home-assistant.io/integrations/http/#reverse-proxies). A screen that was added at Portal's own address has to be added again.
+This address works for any Portal that the integration is connected to. The screen needs no Home Assistant login, so it only opens on your home network. If Home Assistant is behind a reverse proxy, it must be [set up to see the real addresses](https://www.home-assistant.io/integrations/http/#reverse-proxies). A screen that was added at Portal's own address has to be added again. Portal's trusted mode is not available there.
 
 One browser can also be [several screens](docs/screens.md#several-screens-in-one-browser).
 
 ## Ask for
 
-The [use cases](docs/use-cases.md) have prompts for making displays. Each is saved as a dashboard with a name, so you can ask for it again:
+The [use cases](docs/use-cases.md) have prompts for making dashboards. Once you have one:
 
 | Say | What happens |
 | --- | --- |
@@ -162,12 +162,12 @@ On your Home Assistant dashboard, select **Edit** > **Add card**, and search for
 
 **Optional.** Connect an AI app outside Home Assistant, to ask for displays from there.
 
-Claude, ChatGPT, Gemini and Open WebUI are separate apps. **You don't connect Claude to Open WebUI.** Connect the app you use to Home Assistant, which has two MCP servers. An app can use either or both:
+Claude, ChatGPT, Gemini and Open WebUI are separate apps. **You don't connect Claude to Open WebUI.** Connect the app you use to Home Assistant, which can have two MCP servers. An app can use either or both:
 
 | MCP server | What the app can do |
 | --- | --- |
 | **Portal**, from this integration | Make displays and put them on screens, with live values from Home Assistant |
-| **[Home Assistant](https://www.home-assistant.io/integrations/mcp_server/)**, built in | Control your home, such as turning on lights |
+| **[Home Assistant](https://www.home-assistant.io/integrations/mcp_server/)**, its own, which you turn on first | Control your home, such as turning on lights |
 
 Steps for the Portal server, which needs Home Assistant 2026.12 or later: [Open WebUI](docs/ai-apps.md#add-it-to-open-webui-with-oauth) · [Claude](docs/ai-apps.md#add-it-to-claude) · [ChatGPT](docs/ai-apps.md#add-it-to-chatgpt) · [Gemini](docs/ai-apps.md#add-it-to-gemini) · [other AI apps](docs/ai-apps.md#other-ai-apps)
 
@@ -178,7 +178,6 @@ Steps for the Portal server, which needs Home Assistant 2026.12 or later: [Open 
 - Portal can list a tablet as connected for a while after it drops off the network, and so can its connection sensor. When an assistant shows something, the integration checks that the screen responds, and [every two minutes](docs/screens.md#notice-a-frozen-screen) besides.
 - Tested with Portal 0.5.2, which the app includes, and 0.4.3. On 0.4.3, calendars only show their current or next event.
 - With a limited key, calendar events and ticking need one that can write to all stores.
-- Portal is an alpha project, so an update there can break this.
 - An assistant can only show what it can see: the entities exposed to Assist.
 - Screens are shared. When another AI app puts up a page, the integration leaves it alone.
 
