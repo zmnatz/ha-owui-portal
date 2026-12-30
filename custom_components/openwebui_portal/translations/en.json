@@ -139,7 +139,7 @@
       },
       "create_image_screen": {
         "title": "Create image screen",
-        "description": "Creates an image screen for a device without a browser (e.g., ESP32, e-ink display). The screen will be available at your Home Assistant address under `/portal/screen/<secret>.jpg`.",
+        "description": "Creates an image screen for a device without a browser (e.g., ESP32, e-ink display). The screen will be available at your Home Assistant address under /portal/screen/<secret>.jpg.",
         "data": {
           "name": "Name",
           "width": "Width (px)",
