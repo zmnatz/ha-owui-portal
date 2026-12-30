@@ -329,6 +329,36 @@ async def test_adding_devices(home, portal, has_devices, admin):
     assert device["name"] == "Doorbell button"
 
 
+async def opens_the_viewer(tab, link):
+    """Click a link to Portal, middle-click it, and check the address that the browser has for it."""
+    await expect(link).to_be_visible()
+    for options in ({}, {"button": "middle"}):
+        async with tab.context.expect_page() as opened:
+            await link.click(**options)
+        page = await opened.value
+        await page.wait_for_url(f"{tab.url}/api/{DOMAIN}/screen/")
+        await page.close()
+    assert await link.evaluate("(link) => link.href") == f"{tab.url}/portal"
+
+
+async def test_the_logo_opens_the_viewer(admin):
+    # Open Portal viewer before 0.7.
+    await opens_the_viewer(admin, admin.page.get_by_role("link", name=re.compile("^Open Portal( viewer)?$")))
+
+
+async def test_the_list_of_devices_opens_the_viewer(hass, unconnected_home, login, tmp_path):
+    """Portal has this link while no device is there. In 0.8, only without approval."""
+    with serve(tmp_path, approval=False) as url:
+        entry = await connect(hass, app(url))
+        try:
+            tab = await unconnected_home.tab(login.token)
+            await tab.shows_admin()
+            await tab.page.get_by_role("button", name=re.compile("^(Devices|Viewers)$")).click()
+            await opens_the_viewer(tab, tab.page.get_by_role("link", name="Open Portal to connect a"))
+        finally:
+            await hass.config_entries.async_unload(entry.entry_id)
+
+
 # Previews
 
 

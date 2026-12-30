@@ -83,6 +83,15 @@ _RENEW = """<script>(() => {
   };
 })();</script>"""
 
+# Portal's viewer is at the root of its own address, and Admin links to it there.
+# At this address, that is Home Assistant. Portal's code makes the links later on,
+# so this points them to the viewer as they appear.
+_MOVE_LINKS = """<script>(() => {
+  new MutationObserver(() => {
+    for (const link of document.querySelectorAll('a[href="/"]')) link.setAttribute('href', %s);
+  }).observe(document, { childList: true, subtree: true });
+})();</script>""" % json.dumps(SCREEN_URL)
+
 # Fills in Portal's form, also when it comes back because Portal restarted. An
 # event from a script does not send a form by itself, so this repeats until
 # Portal's code is there to take it. Who signs out or types a key is left alone.
@@ -330,7 +339,7 @@ class AdminView(PortalPageView):
             base=BASE,
             page_base=f"{BASE}/page-{login.page}",
             api_key=key,
-            extra_head=_RENEW + (_FILL_IN if has_key else ""),
+            extra_head=_RENEW + _MOVE_LINKS + (_FILL_IN if has_key else ""),
             rewrite=rewrite,
             may_go_on=lambda: self._logins.valid(login.token_id, request),
         )
