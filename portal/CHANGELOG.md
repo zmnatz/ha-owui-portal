@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.3.0.26
+## 0.3.0.27
 
-Test build of develop at 6f7f010. Not released yet:
+Test build of develop at b4594bd. Not released yet:
 
+- test: browser tests for Admin's sign-in and key fill-in (#75)
 - docs: say what Portal and this repository are, and lead with prompts (#72)
 - feat: live cameras on screens, as a pop-up or in a page (#73)
 - feat: one changelog for the app and the integration (#70)
