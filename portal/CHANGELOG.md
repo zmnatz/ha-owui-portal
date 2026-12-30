@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.3.0.29
+## 0.3.0.30
 
-Test build of develop at 63b3a89. Not released yet:
+Test build of develop at 546ac93. Not released yet:
 
+- fix: set git identity in the prerelease job (#78)
 - Publish develop merges as Marketplace pre-releases (#77)
 - docs: install the integration from develop, through the Marketplace (#76)
 - test: browser tests for Admin's sign-in and key fill-in (#75)
