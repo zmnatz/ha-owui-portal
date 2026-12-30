@@ -209,6 +209,24 @@
           "description": "The Portal to show."
         }
       }
+    },
+    "create_image_screen": {
+      "name": "Create image screen",
+      "description": "Creates an image screen for a device without a browser (e.g., ESP32, e-ink display).",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "The screen's name in Portal."
+        },
+        "width": {
+          "name": "Width",
+          "description": "Screen width in pixels."
+        },
+        "height": {
+          "name": "Height",
+          "description": "Screen height in pixels."
+        }
+      }
     }
   }
 }

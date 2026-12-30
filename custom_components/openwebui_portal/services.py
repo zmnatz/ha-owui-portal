@@ -6,7 +6,7 @@ from typing import Any
 
 import probatio
 from homeassistant.const import ATTR_DEVICE_ID, ATTR_ENTITY_ID
-from homeassistant.core import HomeAssistant, ServiceCall, callback
+from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -79,6 +79,26 @@ async def _show_camera(call: ServiceCall) -> None:
     )
 
 
+async def _create_image_screen(call: ServiceCall) -> ServiceResponse:
+    """Create an image screen for a device without a browser (e.g., ESP32, e-ink)."""
+    coordinator = _data(call.hass).coordinator
+    client = coordinator.client
+    name = call.data["name"]
+    width = call.data["width"]
+    height = call.data["height"]
+    
+    try:
+        viewer_id, url = await client.async_create_image_screen(name, width, height)
+    except Exception as err:
+        raise ServiceValidationError(f"Failed to create image screen: {err}") from err
+    
+    # The viewer will be picked up by the coordinator's next poll
+    await coordinator.async_refresh()
+    
+    # Return the info so it can be used in automations
+    return {"viewer_id": viewer_id, "url": url}
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the actions."""
@@ -118,4 +138,17 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 ),
             }
         ),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "create_image_screen",
+        _create_image_screen,
+        probatio.Schema(
+            {
+                probatio.Required("name"): cv.string,
+                probatio.Required("width"): probatio.All(probatio.Coerce(int), probatio.Range(min=1, max=4096)),
+                probatio.Required("height"): probatio.All(probatio.Coerce(int), probatio.Range(min=1, max=4096)),
+            }
+        ),
+        supports_response=SupportsResponse.OPTIONAL,
     )

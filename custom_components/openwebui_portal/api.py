@@ -275,6 +275,22 @@ class PortalClient:
             # Portal before 0.8 doesn't have /admin/devices or tags.
             pass
 
+    async def async_create_image_screen(
+        self, name: str, width: int, height: int
+    ) -> tuple[str, str]:
+        """Create an image screen (for devices without a browser).
+        
+        Returns the viewer ID and the picture URL.
+        """
+        response = await self._request(
+            "POST", 
+            "/admin/screens", 
+            json={"name": name, "image": {"width": width, "height": height}}
+        )
+        viewer_id = response["id"]
+        url = response["url"]
+        return viewer_id, url
+
     async def async_devices(self) -> dict[str, dict[str, Any]]:
         """Return all devices with their tags. Requires admin key."""
         try:

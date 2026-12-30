@@ -72,3 +72,24 @@ show_camera:
           min: 1
           max: 300
           unit_of_measurement: s
+create_image_screen:
+  fields:
+    name:
+      required: true
+      example: ESP32 Display
+      selector:
+        text:
+    width:
+      required: true
+      example: 800
+      selector:
+        number:
+          min: 1
+          max: 4096
+    height:
+      required: true
+      example: 480
+      selector:
+        number:
+          min: 1
+          max: 4096
