@@ -117,10 +117,13 @@ def main():
     )
 
     if APPARMOR:
-        # As the Supervisor loads it, it refuses a shell.
+        # As the Supervisor loads it, the app cannot start a shell. Docker itself
+        # starts the first program without asking the profile, so Python tries.
         load_profile(shell=False)
-        shell = ("run", "--rm", "--security-opt", "apparmor=portal", IMAGE, "sh", "-c", "true")
-        assert subprocess.run(["docker", *shell], capture_output=True).returncode, "has a shell"
+        attempt = "import os; os.execv('/bin/sh', ['sh', '-c', 'true'])"
+        shell = ("run", "--rm", "--security-opt", "apparmor=portal", IMAGE, "python", "-c", attempt)
+        result = subprocess.run(["docker", *shell], capture_output=True, text=True)
+        assert "PermissionError" in result.stderr, f"has a shell: {result}"
         subprocess.run(["sudo", "dmesg", "--clear"], check=True)
         load_profile(shell=True)
 
