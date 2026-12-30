@@ -11,5 +11,5 @@ configuration:
       Portal through one.
 network:
   8000/tcp: >-
-    Portal's own address, for apps that use an API key. Leave it empty to only
-    allow access through Home Assistant.
+    Portal's own address, for apps that use an API key and for Google Cast
+    displays. Leave it empty to only allow access through Home Assistant.

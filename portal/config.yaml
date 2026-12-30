@@ -16,6 +16,8 @@ discovery:
   - openwebui_portal
 # Only for a notification, to add the integration from the Marketplace.
 homeassistant_api: true
+# Only to read the address of this machine, where Google Cast displays load pictures.
+hassio_api: true
 map:
   - type: homeassistant_config
     # To see whether the integration is there. In a folder that only root can open. Portal does not run as root.

@@ -1,6 +1,6 @@
 # Automations, cameras and your own pages
 
-Automations can make, show and delete dashboards with `openwebui_portal.make_dashboard`, `show_dashboard` and `delete_dashboard`, and [show a camera for a while](#cameras-and-doorbells) with `show_camera`. They can use any entity, exposed to Assist or not.
+Automations can make, show and delete dashboards with `openwebui_portal.make_dashboard`, `show_dashboard` and `delete_dashboard`, and [show a camera for a while](#cameras-and-doorbells) with `show_camera`. `cast` puts one on a [Google Cast display](screens.md#google-cast-displays). They can use any entity, exposed to Assist or not.
 
 ```yaml
 action: openwebui_portal.show_dashboard

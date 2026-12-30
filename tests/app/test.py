@@ -165,7 +165,7 @@ def load_profile(shell):
     """Load the app's AppArmor profile, as the Supervisor does."""
     profile = (ROOT / "portal" / "apparmor.txt").read_text()
     if shell:
-        end = "  /app/.venv/bin/oportal cx -> server,\n"
+        end = "  /opt/portal_server.py cx -> server,\n"
         assert end in profile
         profile = profile.replace(end, f"  /bin/busybox rix,\n  /tmp/** rw,\n  @{{PROC}}/{{,**}} r,\n  ptrace (read),\n"
                                   f"  change_profile -> {CHROMIUM_PROFILE},\n{end}")
@@ -243,11 +243,14 @@ def main():
     assert owner == "10001 0", owner
 
     # What Portal, which the network can reach, may touch.
-    found = processes("[o]portal")
+    found = processes("[p]ortal_server")
     assert found and {owner for owner, *_ in found} == {"10001"}, found
     portal = found[0][1]
     environment = sh(f"tr '\\0' '\\n' < /proc/{portal}/environ", user="10001:10001")
     assert "PORTAL_DATA" in environment and "SUPERVISOR" not in environment, environment
+    # Where displays load pictures: the machine's main address first, and the app's port there.
+    assert "APP_PORT=8001" in environment, environment
+    assert "APP_ADDRESSES=192.168.1.5/24 10.1.0.5/24" in environment, environment
     for path in ("/private", "/private/homeassistant", "/data/admin_key", "/proc/1/environ"):
         assert not sh(f"head -c 9 {path}/* {path} 2>/dev/null", user="10001:10001"), path
 
@@ -258,7 +261,7 @@ def main():
     call(url, key, "/portal", {"device": screen["id"], "content": page})
     assert picture(url, screen["url"]) == ((640, 360), (0x0A, 0x80, 0x40))
 
-    # Admin also looks for Google Cast devices then. It finds none on the app's own network.
+    # It can look for Google Cast displays. There are none on this network.
     assert status(url, key, "/admin/screens/cast") == 200
 
     # Chromium runs as a user of its own, who cannot read what is private, Portal's key included.
@@ -294,7 +297,7 @@ def main():
         # These were on purpose.
         subprocess.run(["sudo", "dmesg", "--clear"], check=True)
 
-        labels = {label for *_, label in processes("[o]portal|[i]ngress.py")}
+        labels = {label for *_, label in processes("[p]ortal_server|[i]ngress.py")}
         assert labels == {
             "portal//server (enforce)",
             "portal//ingress (enforce)",
