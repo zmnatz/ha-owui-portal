@@ -471,7 +471,7 @@ Every push to `develop` builds the app with that integration, on the generated [
 
 New builds show up as updates, such as `0.2.3.57`. To get one at once, select **Check for updates** in the app store. To go back, stop the develop app and turn off its **Start on boot**, delete the entry again, start the released app and restart Home Assistant. If Portal is then offered under **Discovered**, select **Add**.
 
-After a change on the `app` branch, run **Actions** > **app-develop** > **Run workflow**.
+Changes to the app itself go into the [`app-next`](https://github.com/zmnatz/ha-owui-portal/tree/app-next) branch, by pull request. After one merges, run **Actions** > **app-develop** > **Run workflow**.
 
 ## Contribute and release
 
@@ -481,5 +481,5 @@ Dependabot watches the Portal version in `requirements-portal.txt`. A new one be
 
 To release, run **Actions** > **release** > **Run workflow**. It opens a pull request from `release/<version>` into `main`. Merging it, with a merge commit, tags the version, publishes the GitHub release and merges `main` back into `develop`. This needs the `RELEASE_TOKEN` [secret](https://github.com/zmnatz/github-workflows#the-token).
 
-The app on the [`app`](https://github.com/zmnatz/ha-owui-portal/tree/app) branch has the same version. After a release, run its `sync.sh` and merge into `app`.
+The app on the [`app`](https://github.com/zmnatz/ha-owui-portal/tree/app) branch has the same version. After a release, merge `app-next` into `app`, run `sync.sh` and add the changelog entry. Then merge `app` back into `app-next`.
 

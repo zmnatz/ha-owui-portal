@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the app-develop branch: the app from the app branch, with the integration
+# Build the app-develop branch: the app from the app-next branch, with the integration
 # from the checked-out commit. Needs BUILD, a number that rises with every build,
 # and a full clone that can push.
 set -euo pipefail
@@ -11,7 +11,7 @@ git fetch -q origin "+refs/heads/*:refs/remotes/origin/*"
 
 tree="$(mktemp -d)"
 trap 'git worktree remove --force "$tree"' EXIT
-git worktree add -q --detach "$tree" origin/app
+git worktree add -q --detach "$tree" origin/app-next
 "$tree/sync.sh" "$source" > /dev/null
 
 # 0.2.3.57 is newer than 0.2.3 and older than 0.2.4.
@@ -33,7 +33,7 @@ cat > "$tree/README.md" <<README
 
 By hand, add the repository \`https://github.com/zmnatz/ha-owui-portal#app-develop\`, including \`#app-develop\`, in the app store. Stop the released app first: see [how to test develop](https://github.com/zmnatz/ha-owui-portal/tree/develop#test-develop-in-home-assistant).
 
-Generated from [\`develop\`](https://github.com/zmnatz/ha-owui-portal/tree/develop) and [\`app\`](https://github.com/zmnatz/ha-owui-portal/tree/app). Don't edit this branch: every push to \`develop\` replaces what is here.
+Generated from [\`develop\`](https://github.com/zmnatz/ha-owui-portal/tree/develop) and [\`app-next\`](https://github.com/zmnatz/ha-owui-portal/tree/app-next). Don't edit this branch: every push to \`develop\` replaces what is here.
 README
 # The workflow's token may not push workflow files.
 rm -rf "$tree/.github"
