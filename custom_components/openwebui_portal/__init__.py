@@ -1,3 +1,5 @@
+"""Show Home Assistant dashboards on Open WebUI Portal screens."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -14,6 +16,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .admin import async_setup_admin
 from .api import PortalClient
+from .area_tags import async_remove_store
 from .cameras import CameraVideoView
 from .cards import CardViewers, async_remove_all
 from .checks import ScreenChecks
@@ -72,10 +75,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: PortalConfigEntry) -> bo
     )
     coordinator = PortalCoordinator(hass, entry, client)
     entry.async_on_unload(coordinator.async_withdraw_all)
-    entry.async_on_unload(coordinator.async_shutdown)
     cards = CardViewers(hass, coordinator)
     await cards.async_load()
+    await coordinator.area_tags.async_load()
     await coordinator.async_config_entry_first_refresh()
+    entry.async_on_unload(
+        hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, coordinator.async_device_updated)
+    )
     manager = DashboardManager(hass, coordinator, cards)
     await manager.async_start()
     entry.async_on_unload(manager.async_stop)
@@ -92,6 +98,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: PortalConfigEntry) -> bo
 
 async def async_remove_entry(hass: HomeAssistant, entry: PortalConfigEntry) -> None:
     """Delete the viewers behind cards from Portal. The dashboards stay."""
+    await async_remove_store(hass)
     await async_remove_all(
         hass,
         PortalClient(

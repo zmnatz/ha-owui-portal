@@ -112,7 +112,7 @@ This needs Portal's admin key, which the app sets up for you. To change the key 
 
 This address works for any Portal that the integration is connected to. The screen needs no Home Assistant login, so it only opens on your home network. If Home Assistant is behind a reverse proxy, it must be [set up to see the real addresses](https://www.home-assistant.io/integrations/http/#reverse-proxies). A screen that was added at Portal's own address has to be added again. Portal's trusted mode is not available there.
 
-**Direct Portal access (port 8000).** By default, the app also exposes Portal's native port (8000) on your network. This allows other apps and agents to connect directly to Portal using an API key, without going through Home Assistant. You can disable this in the app's **Configuration** tab by turning off **Expose Portal port**. See [Direct Portal access](docs/screens.md#direct-portal-access-port-8000).
+**Portal's own address.** The app also has Portal on port 8000, for other apps and agents that use an API key. You can close it. See [Portal's own address](docs/screens.md#portals-own-address).
 
 One browser can also be [several screens](docs/screens.md#several-screens-in-one-browser).
 

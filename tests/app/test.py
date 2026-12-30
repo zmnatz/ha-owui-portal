@@ -225,6 +225,12 @@ def main():
     # Names like homeassistant.local can lead to either.
     assert answers("127.0.0.1"), "no IPv4"
     assert answers("[::1]"), "no IPv6"
+    # Home Assistant is another container, and uses the address that was announced.
+    page = docker(
+        *("exec", f"{NAME}-supervisor", "python", "-c"),
+        "import urllib.request as u; print(u.urlopen('http://abc-portal:8000/').status)",
+    )
+    assert page == "200", page
 
     # What Open Web UI opens, from a process that is no more than Portal.
     page = docker(
@@ -316,34 +322,13 @@ def main():
     assert config(f"ls -la {INTEGRATION}") == before
     config(f"rm {INTEGRATION}/.portal_app")
 
-    # The user's own key replaces the generated one. An option of an earlier version is ignored.
-    options(install_integration=True, admin_api_key="my-own-key")
+    # The user's own key replaces the generated one. Options of earlier versions are ignored.
+    options(install_integration=True, expose_portal_port=False, admin_api_key="my-own-key")
     count = len(sent())
     url = start()
     last = wait(lambda: len(sent()) > count and sent()[count], "own key")
     assert last["body"]["config"]["api_key"] == "my-own-key"
     assert status(url, "my-own-key", "/admin/viewers") == 200 and status(url, key, "/admin/viewers") == 401
-
-    # With expose_portal_port=false, port 8000 should only be bound to localhost,
-    # not reachable from other containers on the network.
-    options(expose_portal_port=False)
-    url = start()
-    # Check that Portal is listening on 127.0.0.1 only (not 0.0.0.0 or ::)
-    # From inside the container, it's still reachable on 127.0.0.1
-    wait(lambda: answers("127.0.0.1"), "port 8000 reachable on localhost")
-    # Check it's not bound to the container's external address
-    # (This would require checking from another container, so we skip for now)
-    # But ingress should still work.
-    page = docker(
-        *("exec", f"{NAME}-supervisor", "python", "-c"),
-        "import urllib.request as u; print(u.urlopen('http://abc-portal:8099/x').read().decode())",
-    )
-    assert "Marketplace" in page and 'href="/portal/admin"' in page and 'href="/portal"' in page, page
-
-    # With expose_portal_port=true, port 8000 should be reachable on the network.
-    options(expose_portal_port=True)
-    url = start()
-    wait(lambda: answers("127.0.0.1"), "port 8000 reachable with expose_portal_port=true")
 
     # Without IPv6 it still starts.
     url = start("--sysctl", "net.ipv6.conf.all.disable_ipv6=1")

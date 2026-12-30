@@ -127,14 +127,12 @@ def wait_until_ready(portal: subprocess.Popen) -> bool:
     return False
 
 
-def listen_address(options: dict) -> str:
-    """Return a host for Portal to listen on.
+def listen_address() -> str:
+    """Return a host for Portal to listen on, over IPv4 and IPv6.
 
-    If expose_portal_port is false, only listen on localhost so it's not
-    reachable from the network. Otherwise, listen on all addresses (IPv4 and IPv6).
+    Docker passes IPv6 connections on to the app, but Portal takes one host. It
+    listens on every address that a name has, so this makes a name with both.
     """
-    if not options.get("expose_portal_port", True):
-        return "127.0.0.1"
     try:
         with socket.socket(socket.AF_INET6) as probe:
             probe.bind(("::", 0))
@@ -145,38 +143,6 @@ def listen_address(options: dict) -> str:
         log(f"Listening on IPv4 only: {err}")
         return "0.0.0.0"
     return ANY_ADDRESS
-
-
-def lan_ip() -> str | None:
-    """Return the LAN IP address, if we can find one."""
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.settimeout(1)
-            s.connect(("8.8.8.8", 80))
-            return s.getsockname()[0]
-    except OSError:
-        pass
-    # Fallback: try to get IP from hostname
-    try:
-        return socket.gethostbyname(socket.gethostname())
-    except OSError:
-        return None
-
-
-def write_lan_ip(options: dict) -> None:
-    """Write the LAN IP for the ingress page to use. Non-blocking."""
-    if not options.get("expose_portal_port", True):
-        return
-    try:
-        ip = lan_ip()
-    except OSError:
-        return
-    if ip:
-        path = DATA / "portal_lan_ip"
-        try:
-            path.write_text(ip)
-        except OSError:
-            pass
 
 
 def start_portal(options: dict, key: str) -> subprocess.Popen:
@@ -196,7 +162,7 @@ def start_portal(options: dict, key: str) -> subprocess.Popen:
     if proxies := (options.get("trusted_proxies") or "").strip():
         env["PORTAL_FORWARDED_ALLOW_IPS"] = proxies
     return subprocess.Popen(
-        ["oportal", "--isolated", "--host", listen_address(options), "--port", str(PORT)],
+        ["oportal", "--isolated", "--host", listen_address(), "--port", str(PORT)],
         cwd=folder,
         env=env,
         user=PORTAL_USER,
@@ -249,7 +215,6 @@ def main() -> int:
 
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
-    write_lan_ip(options)
     portal = start_portal(options, key)
     ingress = start_ingress()
     try:
