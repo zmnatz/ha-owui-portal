@@ -28,6 +28,7 @@ To use another Portal server, stop the app before you add the integration. If yo
 - **Open Web UI** opens Admin at your Home Assistant address, followed by `/portal/admin`. It only opens on your home network, for a Home Assistant administrator who is signed in. You don't need the admin key. It also links to the viewer, to use that browser as a screen.
 - Anyone on your network can open Portal and ask to be added, but sees nothing until you approve the code.
 - The app can read your Home Assistant configuration, to see whether the integration is there, and can send a notification. It can't change your configuration. Portal itself runs as a separate user without that access.
-- AppArmor limits what the app can do. In your configuration it can only read two files of the integration, and Portal can only write its own data.
+- AppArmor limits what the app can do. In your configuration it can only read two files of the integration, and Portal can only write its own data. Chromium, which draws screens as pictures for devices without a browser, runs as another user and can read none of this.
+- The app includes Chromium, so it takes about 1 GB of disk space. Chromium starts when something asks for a picture, and stops a few minutes after the last time. A device cannot load these pictures through Home Assistant [yet](https://github.com/zmnatz/ha-owui-portal/issues/81). Portal's Admin page also looks for Google Cast devices, which [does not work from the app](https://github.com/zmnatz/ha-owui-portal/issues/84).
 - Screens and saved pages are part of the app's backup. So is the key.
 - Uninstalling the app leaves the integration. Uninstall that in the Marketplace.
