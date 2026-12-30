@@ -1,12 +1,15 @@
 """Portal's Admin at Home Assistant's address, for administrators who are signed in."""
 
 import asyncio
+import re
 from unittest.mock import patch
 
 import pytest
 from aiohttp import web
 from homeassistant.auth import InvalidAuthError
 from homeassistant.auth.const import GROUP_ID_ADMIN, GROUP_ID_READ_ONLY
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
 from homeassistant.setup import async_setup_component
 from yarl import URL
 
@@ -215,6 +218,36 @@ async def test_add_device_shows_home_assistants_address(
     assert (await admin.get("/admin/screens", {"X-API-Key": "wrong"})).status == 401
 
 
+async def test_image_links_have_home_assistants_address(
+    portal, has_devices, browser, hass_access_token
+):
+    """Made in Admin, a link works on a device that only reaches Home Assistant."""
+    admin = await browser(hass_access_token)
+    headers = {**OWN, "Host": "ha.example:8123"}
+
+    async def ask(path, status, body=None):
+        response = await admin.request("POST", path, headers, json=body)
+        assert response.status == status, await response.text()
+        return await response.json()
+
+    image = {"width": 800, "height": 480}
+    made = await ask("/admin/screens", 201, {"name": "Frame", "image": image})
+    assert made["name"] == "Frame"
+    renewed = await ask(f"/admin/screens/{made['id']}/link", 200)
+    paths = []
+    for url in (made["url"], renewed["url"]):
+        start, path = url[: len("http://ha.example:8123")], url[len("http://ha.example:8123") :]
+        assert start == "http://ha.example:8123"
+        assert re.fullmatch(r"/portal/screen/[\w-]{43}\.jpg", path)
+        paths.append(path)
+    # Portal knows the new link, and cannot draw without Chromium. The old one is gone.
+    statuses = [(await admin.client.get(path)).status for path in paths]
+    assert statuses == [404, 503]
+    # What goes wrong is told as Portal tells it.
+    response = await admin.request("POST", "/admin/screens", headers, json={"name": "Frame"})
+    assert response.status == 422 and "detail" in await response.json()
+
+
 @pytest.mark.parametrize(
     ("method", "path"),
     [
@@ -340,3 +373,70 @@ async def test_not_connected(hass, hass_client_no_auth, hass_access_token):
     admin = Browser(await hass_client_no_auth())
     assert (await admin.login(hass_access_token)).status == 204
     assert (await admin.get("/admin")).status == 503
+
+
+async def test_area_tag_follows_screen(
+    hass, portal, setup, has_devices, browser, hass_access_token
+):
+    """Area changes on a screen device update its tag in Portal, preserving admin tags."""
+    admin = await browser(hass_access_token)
+
+    async def ask(method, path, body=None):
+        response = await admin.request(method, path, OWN, json=body)
+        assert response.status < 300, f"{method} {path}: {await response.text()}"
+        return await response.json()
+
+    # Add a screen and put it in an area.
+    pairing, _ = await portal.ask("Kitchen")
+    await ask("POST", "/admin/devices", {"id": pairing["id"], "name": "Kitchen"})
+    path = f"/admin/devices/{pairing['id']}"
+    await ask("PATCH", path, {"tags": ["admin-tag"]})
+    [device] = (await ask("GET", "/admin/devices"))["paired"]
+    assert "admin-tag" in device["tags"]
+    portal_device_id = device["id"]
+
+    # Trigger coordinator refresh to create HA device.
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    coordinator = entry.runtime_data.coordinator
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+    # The integration should sync the area as a tag.
+    # Create an area and move the device there.
+    area_registry = ar.async_get(hass)
+    area = area_registry.async_get_or_create("Living Room")
+    device_registry = dr.async_get(hass)
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    ha_device = device_registry.async_get_device_by_identifier(
+        (DOMAIN, portal_device_id), entry.entry_id
+    )
+    assert ha_device
+    device_registry.async_update_device(ha_device.id, area_id=area.id)
+
+    # Wait for the coordinator to sync the tag.
+    await asyncio.sleep(0.5)
+
+    [device] = (await ask("GET", "/admin/devices"))["paired"]
+    # Admin tag should still be there.
+    assert "admin-tag" in device["tags"]
+    # Area tag should be added.
+    assert f"ha:area:{area.id}" in device["tags"]
+
+    # Move to another area.
+    area2 = area_registry.async_get_or_create("Bedroom")
+    device_registry.async_update_device(ha_device.id, area_id=area2.id)
+    await asyncio.sleep(0.5)
+
+    [device] = (await ask("GET", "/admin/devices"))["paired"]
+    # Old area tag should be gone, new one present.
+    assert f"ha:area:{area.id}" not in device["tags"]
+    assert f"ha:area:{area2.id}" in device["tags"]
+    assert "admin-tag" in device["tags"]
+
+    # Remove area.
+    device_registry.async_update_device(ha_device.id, area_id=None)
+    await asyncio.sleep(0.5)
+
+    [device] = (await ask("GET", "/admin/devices"))["paired"]
+    assert not any(t.startswith("ha:area:") for t in device["tags"])
+    assert "admin-tag" in device["tags"]

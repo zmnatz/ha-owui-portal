@@ -40,7 +40,10 @@ class PortalNotFoundError(PortalError):
 
 @dataclass(frozen=True, slots=True)
 class Viewer:
-    """A browser paired with Portal."""
+    """A browser paired with Portal, or a device that only shows pictures.
+
+    Portal draws those itself, and calls them image screens.
+    """
 
     id: str
     name: str
@@ -48,6 +51,7 @@ class Viewer:
     width: int | None = None
     height: int | None = None
     theme: str | None = None
+    image: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +94,20 @@ class Screen:
 
     content: str | None
     overlays: list[str]
+
+
+def _offline(item: dict[str, Any]) -> Viewer:
+    """Return a paired viewer, of which only the size of an image screen is known."""
+    # How Portal draws it, from 0.6.
+    image = item.get("image") or {}
+    return Viewer(
+        item["id"],
+        item["name"],
+        False,
+        image.get("width"),
+        image.get("height"),
+        image=bool(image),
+    )
 
 
 def cookie_name(server: URL) -> str:
@@ -205,7 +223,7 @@ class PortalClient:
             else:
                 complete = listing["required"]
                 paired = {
-                    item["id"]: Viewer(item["id"], item["name"], False)
+                    item["id"]: _offline(item)
                     for item in listing["paired"]
                     if item.get("screen", True)
                 }
@@ -223,6 +241,8 @@ class PortalClient:
                 item["width"],
                 item["height"],
                 item["theme"],
+                # New in Portal 0.6.
+                item.get("image", False),
             )
             for item in state["viewers"]
             # Not `screen`, which is also false while a browser has it turned off.
@@ -246,6 +266,23 @@ class PortalClient:
     async def async_unpair(self, viewer: str) -> None:
         """Delete a viewer, with the pages Portal saved for it."""
         await self._request("DELETE", f"/admin/viewers/{viewer}")
+
+    async def async_update_device(self, viewer: str, tags: list[str]) -> None:
+        """Update a device's tags. Requires admin key."""
+        try:
+            await self._request("PATCH", f"/admin/devices/{viewer}", json={"tags": tags})
+        except PortalNotFoundError:
+            # Portal before 0.8 doesn't have /admin/devices or tags.
+            pass
+
+    async def async_devices(self) -> dict[str, dict[str, Any]]:
+        """Return all devices with their tags. Requires admin key."""
+        try:
+            listing = await self._request("GET", "/admin/devices")
+        except PortalNotFoundError:
+            # Portal before 0.8 doesn't have /admin/devices or tags.
+            return {}
+        return {item["id"]: item for item in listing["paired"]}
 
     async def async_screen(self, viewer: str) -> Screen:
         """Return what a viewer is showing."""

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
-
 from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity
@@ -13,7 +12,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from . import PortalConfigEntry
 from .api import Viewer
 from .const import DOMAIN
-from .coordinator import PortalCoordinator
+from .coordinator import PortalCoordinator, model_of
 
 
 class PortalEntity(CoordinatorEntity[PortalCoordinator]):
@@ -33,7 +32,7 @@ class PortalEntity(CoordinatorEntity[PortalCoordinator]):
             identifiers={(DOMAIN, viewer.id)},
             name=viewer.name,
             manufacturer="Open WebUI",
-            model="Portal viewer",
+            model=model_of(viewer),
         )
 
     @property
@@ -52,15 +51,17 @@ def async_add_per_viewer(
     entry: PortalConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
     create: Callable[[PortalConfigEntry, Viewer], Entity],
+    fits: Callable[[Viewer], bool] = lambda _: True,
 ) -> None:
-    """Add an entity for each viewer, now and as more are paired."""
+    """Add an entity for each viewer that it fits, now and as more are paired."""
     coordinator = entry.runtime_data.coordinator
     added: set[str] = set()
 
     @callback
     def add_new() -> None:
-        new: Iterable[str] = coordinator.data.keys() - added
-        added.intersection_update(coordinator.data)
+        wanted = {i for i, viewer in coordinator.data.items() if fits(viewer)}
+        new: Iterable[str] = wanted - added
+        added.intersection_update(wanted)
         added.update(new)
         async_add_entities(create(entry, coordinator.data[i]) for i in new)
 

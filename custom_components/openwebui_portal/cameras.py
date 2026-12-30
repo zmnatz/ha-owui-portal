@@ -1,12 +1,15 @@
 """Live video from Home Assistant's cameras, on a page or as a pop-up.
 
 A page only gets addresses at Home Assistant, which plays the video as it does on
-its own dashboards. Portal never gets a picture.
+its own dashboards. Portal never gets a picture, except for image screens. Those it
+draws on the server, where a page cannot reach Home Assistant.
 """
 
 from __future__ import annotations
 
 import asyncio
+import time
+from base64 import b64encode
 from collections.abc import Iterable
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
@@ -20,14 +23,14 @@ from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.util.ulid import ulid
 
 from . import pages
-from .api import PortalError
-from .const import DOMAIN
+from .api import PortalError, Viewer
+from .const import DOMAIN, LOGGER, PICTURE_AGE, PICTURE_KEPT, PICTURE_LIMIT, PICTURE_SECONDS
 from .coordinator import PortalCoordinator
 from .screens import viewer_place
 
 if TYPE_CHECKING:
     # Only there once Home Assistant has a camera, with what it needs installed.
-    from homeassistant.components.camera import Camera
+    from homeassistant.components.camera import Camera, Image
 
 OVERLAY = "home_assistant_camera"
 # How soon to notice that a page is gone, and end the camera's connection to it.
@@ -78,6 +81,99 @@ def source(hass: HomeAssistant, entity_id: str) -> dict[str, Any] | None:
     }
 
 
+async def _async_snapshot(hass: HomeAssistant, entity_id: str) -> Image | None:
+    from homeassistant.components.camera import async_get_image  # noqa: PLC0415
+
+    try:
+        return await async_get_image(hass, entity_id, timeout=PICTURE_SECONDS)
+    except Exception as err:  # noqa: BLE001 - whatever a camera's integration raises
+        LOGGER.debug("No picture from %s: %s", entity_id, err)
+        return None
+
+
+def _encode(image: Image, viewer: Viewer, room: int) -> str | None:
+    """Return a picture as an address of its own, no bigger than there is room for.
+
+    Home Assistant can only make a JPEG smaller, down to an eighth. Takes a while.
+    """
+    from homeassistant.components.camera import img_util  # noqa: PLC0415
+
+    width, height = viewer.width or 1280, viewer.height or 720
+    content = image.content
+    for part in (1, 2, 4, 8):
+        if image.content_type in ("image/jpeg", "image/jpg"):
+            content = img_util.scale_jpeg_camera_image(image, width // part, height // part)
+        start = f"data:{image.content_type};base64,"
+        if len(start) + (len(content) + 2) // 3 * 4 <= room:
+            return start + b64encode(content).decode()
+    return None
+
+
+class Pictures:
+    """Pictures of cameras in place of their video, for image screens."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        """Initialize without pictures."""
+        self.hass = hass
+        # The latest of each camera: (taken, image, last_failed_attempt).
+        # last_failed_attempt is the time of the last failed snapshot attempt,
+        # used to back off when a camera is failing.
+        self._latest: dict[str, tuple[float, Image | None, float | None]] = {}
+
+    async def async_replace(
+        self, sources: list[tuple[str, dict[str, Any]]], viewer: Viewer, room: int
+    ) -> None:
+        """Put pictures in place of the addresses of cameras, which share the room there is."""
+
+        async def replace(entity_id: str, found: dict[str, Any]) -> None:
+            image = await self._async_latest(entity_id)
+            await _async_replace(self.hass, found, image, viewer, room // len(sources))
+
+        await asyncio.gather(*(replace(*item) for item in sources))
+
+    async def _async_latest(self, entity_id: str) -> Image | None:
+        entry = self._latest.get(entity_id)
+        if entry is None:
+            taken, image, last_failed_attempt = None, None, None
+        else:
+            taken, image, last_failed_attempt = entry
+        now = time.monotonic()
+        if taken is None:
+            image = await _async_snapshot(self.hass, entity_id)
+            self._latest[entity_id] = (now, image, None)
+        elif now - taken >= PICTURE_AGE:
+            # Check backoff: don't retry if last failed attempt was recent (within PICTURE_KEPT).
+            if last_failed_attempt is not None and now - last_failed_attempt < PICTURE_KEPT:
+                # In backoff period, return cached image.
+                pass
+            else:
+                fresh = await _async_snapshot(self.hass, entity_id)
+                if fresh is not None:
+                    image = fresh
+                    taken = now
+                    last_failed_attempt = None
+                elif image is None or now - taken >= PICTURE_KEPT:
+                    image = fresh  # None
+                    taken = now
+                    last_failed_attempt = None
+                else:
+                    last_failed_attempt = now
+            self._latest[entity_id] = (taken, image, last_failed_attempt)
+        return image
+
+
+async def _async_replace(
+    hass: HomeAssistant, found: dict[str, Any], image: Image | None, viewer: Viewer, room: int
+) -> None:
+    """Take the video out of what a page gets, and put a picture in if there is one that fits.
+
+    Without one the address stays, for a Portal that may use the home network.
+    """
+    found["video"] = []
+    if image and (url := await hass.async_add_executor_job(_encode, image, viewer, room)):
+        found["image"] = url
+
+
 async def async_pop_up(
     coordinator: PortalCoordinator, entity_id: str, viewers: Iterable[str], seconds: int
 ) -> None:
@@ -86,9 +182,20 @@ async def async_pop_up(
     if (found := source(hass, entity_id)) is None:
         raise ServiceValidationError(f"{entity_id} is unavailable or off")
     state = hass.states.get(entity_id)
-    page = pages.camera_overlay(state.name if state else entity_id, found)
+    name = state.name if state else entity_id
+    video = pages.camera_overlay(name, found)
+
+    async def render(viewer: Viewer | None) -> str:
+        if viewer is None or not viewer.image:
+            return video
+        still = dict(found)
+        # Not one from before someone was at the door.
+        image = await _async_snapshot(hass, entity_id)
+        await _async_replace(hass, still, image, viewer, PICTURE_LIMIT)
+        return pages.camera_overlay(name, still)
 
     async def show(viewer: str) -> str | None:
+        page = await render(coordinator.data.get(viewer))
         try:
             await coordinator.client.async_overlay(viewer, page, seconds, OVERLAY)
         except PortalError as err:

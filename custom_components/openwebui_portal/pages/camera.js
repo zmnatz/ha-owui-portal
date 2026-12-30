@@ -8,6 +8,22 @@ window.haCamera = (box, latest) => {
     here.pathname.startsWith('/api/openwebui_portal/') ? here : latest().home ?? here).href;
   let index = -1, stop = () => {};
 
+  // Portal draws this page on a server, for a screen that only shows pictures. The next
+  // picture comes along with the values.
+  if (!latest().video.length) {
+    const element = document.createElement('img');
+    let shown;
+    const update = () => {
+      const image = latest()?.image;
+      if (image && image !== shown) element.src = at(shown = image);
+    };
+    element.style.cssText = 'display:block;width:100%;height:100%;object-fit:contain';
+    box.append(element);
+    update();
+    const timer = setInterval(update, 1000);
+    return () => { clearInterval(timer); element.remove(); };
+  }
+
   async function connect(address, video, signal) {
     const { configuration, dataChannel } = await (await fetch(address, { signal })).json();
     const peer = new RTCPeerConnection(configuration), media = new MediaStream(), early = [];
@@ -48,6 +64,15 @@ window.haCamera = (box, latest) => {
     stop();
     // After the last kind it starts over, such as when Home Assistant restarted.
     const source = latest();
+    // If video became empty, switch to picture-only mode.
+    if (!source.video.length && source.image) {
+      const element = document.createElement('img');
+      element.style.cssText = 'display:block;width:100%;height:100%;object-fit:contain';
+      box.append(element);
+      element.src = at(source.image);
+      stop = () => element.remove();
+      return;
+    }
     index = (index + 1) % source.video.length;
     const { type, url } = source.video[index], still = type === 'mjpeg';
     const element = document.createElement(still ? 'img' : 'video'), ended = new AbortController();
@@ -74,8 +99,14 @@ window.haCamera = (box, latest) => {
       // A browser does not tell when these pictures stop coming. The last one would
       // pass for live, so ask again. It stays until the next one is there.
       const ask = () => {
-        element.src = at(latest().video.at(-1).url) + '&at=' + Date.now();
-        timer = setTimeout(ask, 30000);
+        const source = latest();
+        // If video became empty, switch to picture-only mode.
+        if (!source.video.length && source.image) {
+          element.src = at(source.image);
+          return;
+        }
+        element.src = at(source.video.at(-1).url) + '&at=' + Date.now();
+        timer = setTimeout(ask, 1000);
       };
       ask();
       return;

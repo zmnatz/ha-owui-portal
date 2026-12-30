@@ -1,9 +1,11 @@
 """Screens that open Portal at Home Assistant's address."""
 
 import asyncio
+import logging
 from unittest.mock import patch
 
 import pytest
+from aiohttp import web
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
@@ -167,3 +169,76 @@ async def test_not_connected(hass, hass_client_no_auth):
     assert await async_setup_component(hass, DOMAIN, {})
     client = await hass_client_no_auth()
     assert (await client.get(f"{BASE}/")).status == 503
+
+
+SECRET = "s3cret_Link-of-an-image-screen"
+
+
+@pytest.fixture
+def passed_on():
+    """Record what goes on to Portal, which only draws pictures with Chromium."""
+    with patch(
+        f"custom_components.{DOMAIN}.screen.PortalPageView._fetch",
+        side_effect=lambda *_, **__: web.Response(),
+    ) as fetch:
+        yield fetch
+
+
+async def test_pictures_for_a_device_without_a_browser(portal, has_devices, browser):
+    client = await browser()
+    _, link = await portal.image_screen("Frame", input=True)
+    path = f"/portal{URL(link).path}"
+    # Portal finds the screen, and has no Chromium to draw it with.
+    assert (await client.get(path)).status == 503
+    assert (await client.get(path.replace(".jpg", ".png"))).status == 503
+    tap = {"type": "pointer", "x": 0.5, "y": 0.5}
+    entry = path.removesuffix(".jpg") + "/input"
+    assert (await client.post(entry, json=tap)).status == 503
+    assert (await client.post(entry, json={"type": "swipe"})).status == 422
+    assert (await client.get(f"/portal/screen/{SECRET}.jpg")).status == 404
+
+
+async def test_pictures_only_on_the_home_network(browser, passed_on):
+    client = await browser()
+    paths = (("GET", f"{SECRET}.jpg"), ("GET", f"{SECRET}.png"), ("POST", f"{SECRET}/input"))
+    for name, value in (("is_local", False), ("is_cloud_connection", True)):
+        with patch(f"custom_components.{DOMAIN}.screen.{name}", return_value=value):
+            for method, path in paths:
+                assert (await client.request(method, f"/portal/screen/{path}")).status == 403
+    headers = {"Origin": "https://evil.example"}
+    response = await client.post(f"/portal/screen/{SECRET}/input", json={}, headers=headers)
+    assert response.status == 403
+    passed_on.assert_not_called()
+    for method, path in paths:
+        assert (await client.request(method, f"/portal/screen/{path}")).status == 200
+    assert [call.args[2] for call in passed_on.call_args_list] == [
+        f"/screen/{path}" for _, path in paths
+    ]
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        *(("GET", f"{SECRET}.gif"), ("GET", SECRET), ("GET", f"{SECRET}/input")),
+        *(("POST", f"{SECRET}.jpg"), ("GET", "%2e%2e/admin.jpg"), ("GET", "a/b.jpg")),
+    ],
+)
+async def test_only_pictures_and_input(browser, passed_on, method, path):
+    client = await browser()
+    url = URL(f"{client.make_url('/')}portal/screen/{path}", encoded=True)
+    assert (await client.session.request(method, url)).status in (400, 404)
+    passed_on.assert_not_called()
+
+
+async def test_a_links_secret_is_not_in_the_log(browser, passed_on, caplog, hass_access_token):
+    for name in ("", "aiohttp.access"):
+        caplog.set_level(logging.DEBUG, name)
+    client = await browser()
+    for query in ("", "?wait=1", "?x=../../etc", "?x=%09"):
+        url = URL(f"{client.make_url('/')}portal/screen/{SECRET}.jpg{query}", encoded=True)
+        await client.session.get(url, headers={"Referer": str(url)})
+    headers = {"Authorization": f"Bearer {hass_access_token}"}
+    await client.post(f"/portal/screen/{SECRET}/input", json={}, headers=headers)
+    assert "/portal/screen/" in caplog.text
+    assert "aiohttp.access" in {record.name for record in caplog.records}
+    assert SECRET not in caplog.text

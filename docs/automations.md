@@ -103,6 +103,6 @@ ha.onUpdate(states => {
 Good to know:
 
 - **The video is the one that Home Assistant has for the camera:** WebRTC, HLS or, if the camera or the screen's browser has neither, a series of pictures. The camera's own settings, such as its orientation, apply here too. There is no sound.
-- **It comes from Home Assistant or the camera, not from Portal.** Portal stores no pictures or video. It only gets addresses, which stop working after ten minutes at most. Anyone who can use Portal's API for that screen can read them.
+- **It comes from Home Assistant or the camera, not from Portal.** Portal stores no pictures or video, except for [devices without a browser](screens.md#devices-without-a-browser), which get a picture. It only gets addresses, which stop working after ten minutes at most. Anyone who can use Portal's API for that screen can read them.
 - **Open the screen at [your Home Assistant address](../README.md#2-set-up-a-screen).** At Portal's own address, the screen must also be able to reach the address set in **Settings** > **System** > **Network**. A page at `https://` can't load video from `http://`.
 - **Video needs more of a tablet and your network than a page does,** so only show it when there is something to see.

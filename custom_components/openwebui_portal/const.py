@@ -46,6 +46,14 @@ MESSAGE_SECONDS = 15
 # How long a camera pops up. Its address works for at least five minutes.
 CAMERA_SECONDS = 30
 CAMERA_LIMIT = 300
+# For one picture of a camera, on an image screen.
+PICTURE_SECONDS = 5
+# How long such a picture will do, on a dashboard where other things change more often.
+PICTURE_AGE = 10
+# How long to keep the last picture when a camera fails.
+PICTURE_KEPT = 30
+# How big it may be over a dashboard. Portal takes 2 MB for a page.
+PICTURE_LIMIT = 1_000_000
 # How long a screen gets to prove that it shows what it was sent.
 RESPONSE_SECONDS = 5
 # How often a connected screen is asked to prove that it is not frozen.
