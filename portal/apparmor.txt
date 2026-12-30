@@ -27,16 +27,18 @@ profile portal flags=(attach_disconnected,mediate_deleted) {
   /{sbin,dev}/{docker-,}init rix,
   /usr/local/bin/python3* rix,
   /app/.venv/bin/python* rix,
-  /usr/local/** r,
+  /usr/local/{,**} r,
   /usr/local/lib/** m,
-  /app/** r,
+  /app/{,**} r,
   /private/ r,
   /private/run.py r,
   /private/integration/{,**} r,
   /etc/{hosts,host.conf,resolv.conf,nsswitch.conf,passwd,group,localtime} r,
   /etc/hosts w,
   /usr/share/zoneinfo/** r,
-  owner @{PROC}/@{pid}/{fd/,mounts,status,stat,cgroup} r,
+  # Read by Python, also just after it switched to Portal's user.
+  @{PROC}/@{pid}/fd/ r,
+  owner @{PROC}/@{pid}/{mounts,status,stat,cgroup} r,
 
   /data/ rw,
   /data/options.json r,
@@ -69,9 +71,9 @@ profile portal flags=(attach_disconnected,mediate_deleted) {
     /app/.venv/bin/oportal r,
     /app/.venv/bin/python* rix,
     /usr/local/bin/python3* rix,
-    /usr/local/** r,
+    /usr/local/{,**} r,
     /usr/local/lib/** m,
-    /app/** r,
+    /app/{,**} r,
     /app/.venv/** m,
     /etc/{hosts,host.conf,resolv.conf,nsswitch.conf,passwd,group,localtime,mime.types} r,
     /usr/share/zoneinfo/** r,
@@ -92,7 +94,7 @@ profile portal flags=(attach_disconnected,mediate_deleted) {
 
     /opt/ingress.py r,
     /usr/local/bin/python3* rix,
-    /usr/local/** r,
+    /usr/local/{,**} r,
     /usr/local/lib/** m,
   }
 }
