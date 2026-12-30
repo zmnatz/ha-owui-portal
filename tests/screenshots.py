@@ -810,7 +810,7 @@ ha.onUpdate(states => {
 
 
 async def test_a_custom_checklist(hass, tablet, tools):  # noqa: F811
-    """The example in the README. Takes no screenshot."""
+    """The example in docs/automations.md. Takes no screenshot."""
     kitchen = await tablet("Kitchen tablet", 12)
     assert await async_setup_component(hass, "todo", {})
     shopping = ShoppingList()
