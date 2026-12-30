@@ -13,6 +13,8 @@ The **Portal** card shows a dashboard you made here, live, inside a Home Assista
 
 ## Describe a dashboard in the card's editor
 
+This needs [Home Assistant's own assistant](../README.md#advanced-use-home-assistants-assistant), which is an advanced setup. Without it, make the dashboard in your AI app and pick it on the card.
+
 Write what you want to see, pick an assistant and select **Create**. It can take a minute or more. You get a live preview, as large as the card.
 
 ![A described dashboard in the card's editor, with its preview](images/describe.png)
@@ -31,7 +33,7 @@ Then:
 
 To change one that you already have, pick it and select **Edit this Portal**, then **Save changes**. With another name it is saved as a new one.
 
-The assistant must use AI and have **Assist** selected under **Control Home Assistant** in its settings, as in [step 4 of the setup](../README.md#4-let-your-assistant-use-it).
+The assistant must use AI and have **Assist** selected under **Control Home Assistant** in its settings.
 
 - **AI is only used while you describe.** Opening the dashboard later costs nothing.
 - **Your text and the names and states of the entities exposed to Assist go to the assistant.** The editor says when that is, or may be, a cloud service.
@@ -39,7 +41,7 @@ The assistant must use AI and have **Assist** selected under **Control Home Assi
 
 ## Good to know
 
-- **It needs Portal's admin key,** which the app sets up. The card's editor says so when Home Assistant has a [limited key](../README.md#2-create-a-portal-key).
+- **It needs Portal's admin key,** which the app sets up. The card's editor says so when Home Assistant has a [limited key](../README.md#create-a-portal-key).
 - **An administrator has to open a new card once.** The preview in the editor counts. After that it works for everybody.
 - **Change it like any other.** "Add the garage to Morning" changes the cards too. To put a dashboard that is on a card on a screen as well, name the screen.
 - **Cards are view only.** They can't be tapped or scrolled. Pages that other AI apps made without live values can't be picked.

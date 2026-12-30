@@ -4,16 +4,13 @@ Describe what you want to see, and AI makes it. These are prompts to copy, not a
 
 Use the names of your own screens and devices. The screenshots are examples, with made-up homes, people and events. AI words and draws things its own way, so your result will differ.
 
-**Where you ask matters:**
+**Where to ask:** in the AI app that you [connected](../README.md#3-connect-your-ai), such as Claude. Turn on Portal in the chat, and start with "Use Portal to make a live Home Assistant dashboard". Otherwise the app can write the values into the page as they are at that moment, and a door that says "locked" stays that way. [Home Assistant's assistant](../README.md#advanced-use-home-assistants-assistant) takes the prompts as they are, also by voice.
 
-| You ask | You get |
-| --- | --- |
-| Home Assistant's assistant, by voice or in Assist chat | A display with [live values](how-it-works.md) |
-| A separate AI app, such as Claude, ChatGPT or Open WebUI, [connected over MCP](ai-apps.md) | Either [a display with live values](#with-live-values), or a page that stays as the app made it |
+Expose the entities that you want to show. If AI picks the wrong device, use the exact name from Home Assistant.
 
-## Ask Home Assistant's assistant
+## Displays with live values
 
-[Set up your assistant](../README.md#4-let-your-assistant-use-it) first: it must use an LLM, and you must expose the entities that you want to show. If it picks the wrong device, use the exact name from Home Assistant.
+AI makes the page once. After that, Home Assistant [keeps the values up to date](how-it-works.md).
 
 ### A page that looks like your house
 
@@ -21,7 +18,7 @@ Use the names of your own screens and devices. The screenshots are examples, wit
 
 ![Drawing of a house at night with a red roof. The windows of the living room and the kitchen are lit, the bedroom window is dark, and the green front door says "Locked"](images/house.png)
 
-**Needs:** a lock on the front door, and a light in each room. The assistant writes the page itself, so this takes longer and is better typed than spoken. Every try looks different, and it depends on the model.
+**Needs:** a lock on the front door, and a light in each room. AI writes the page itself, so this takes longer. Every try looks different, and it depends on the model.
 
 To adjust it, ask for the change: "Make the windows on House bigger."
 
@@ -37,7 +34,7 @@ One page, which changes with your home: by day, at rainy dusk and at bedtime.
 
 ![Storybook cottage dashboard on a clear starry night, showing fireflies, the cat asleep on the doorstep, lit windows, and a note that the kids are asleep](images/storybook-night.png)
 
-**Needs:** the entities in the scene, exposed to Assist, such as `sun.sun`, the weather, locks, lights, people and a calendar. A prompt this long is best typed, in Assist chat or in [an AI app connected over MCP](ai-apps.md).
+**Needs:** the entities in the scene, exposed to Assist, such as `sun.sun`, the weather, locks, lights, people and a calendar.
 
 ### A dashboard for the morning
 
@@ -85,9 +82,9 @@ Their tiles are green when closed or locked, and orange when open or unlocked. O
 
 ![Banner that says "Dinner is ready" over the top of the family calendar](images/message.png)
 
-**Needs:** a screen that is on. If it doesn't respond, the assistant tells you so.
+**Needs:** a screen that is on.
 
-The message goes away after 15 seconds, and what was there is still there. For another time, say so: "for two minutes".
+The message goes away after some seconds, and what was there is still there. To choose how long, say so: "for two minutes".
 
 ### Another dashboard at bedtime
 
@@ -95,7 +92,7 @@ First make the dashboard:
 
 > Make a dashboard called Night on the bedroom tablet with the front door, the garage door and the living room light.
 
-Then let an automation show it. The assistant's Portal tools can't make automations, so add it yourself in **Settings** > **Automations & scenes**. In a new automation, open the three-dot menu > **Edit in YAML**, and paste:
+Then let an automation show it. Portal's tools can't make automations, so add it yourself in **Settings** > **Automations & scenes**. In a new automation, open the three-dot menu > **Edit in YAML**, and paste:
 
 ```yaml
 alias: Night dashboard at bedtime
@@ -125,36 +122,12 @@ Say it to the voice satellite in the kitchen. The countdown appears on the kitch
 
 **Needs:** Home Assistant 2026.12 or later, a voice satellite, and a screen in [the same area](screens.md#voice-timers).
 
-## The doorbell camera when someone rings
-
-Ask Home Assistant's assistant for a page that does it:
-
-> Add a pop-up to House with the live video of the front door camera. Show it for 30 seconds when someone presses the front doorbell.
-
-**Needs:** the camera and the doorbell's button or event entity, both exposed to Assist, and a page that the assistant designed, such as [House](#a-page-that-looks-like-your-house).
-
-The video only plays while the pop-up is there. To show the camera over anything that is on a screen, also a page from another app, use [an automation](../README.md#cameras-and-doorbells) instead.
-
-## Ask another AI app
-
-Type this one in Claude, ChatGPT, Open WebUI or another app, not in Home Assistant. Each connects to Home Assistant [by itself](ai-apps.md#what-connects-to-what), so one is enough.
+## Pages without values from your home
 
 > Make a packing list for a beach weekend, and put it on the kitchen tablet with Portal.
 
 ![Page called Beach weekend with three lists: things to wear, for the beach and to bring](images/packing-list.png)
 
-**Needs:** the app [connected to Portal over MCP](ai-apps.md).
-
 This suits things that don't change by themselves, such as a recipe, a plan or a list.
 
-The page takes the place of a dashboard that was on the screen. To get the dashboard back, ask Home Assistant's assistant: "Show Morning on the kitchen tablet."
-
-### With live values
-
-> Use Portal to make a live Home Assistant dashboard called Doors with my locks and the garage door, and put it on the kitchen tablet.
-
-**Needs:** the app connected at your Home Assistant address, not at Portal's own, and the entities exposed to Assist.
-
-The app finds your entities and makes the page once. After that, Home Assistant keeps the values up to date, as for a dashboard from its own assistant.
-
-Say that it is for Home Assistant, as above. Otherwise the app can write the values into the page as they are at that moment, and a door that says "locked" stays that way. To check, ask Home Assistant's assistant which dashboards it has.
+The page takes the place of a dashboard that was on the screen. To get the dashboard back, ask: "Show the Home Assistant dashboard Morning on the kitchen tablet."

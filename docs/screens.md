@@ -12,7 +12,7 @@ Each screen is a device in Home Assistant. It has:
 | **Message** | Shows a message over the dashboard |
 | **Speaker** | Plays [announcements](#announcements) |
 
-To add one, see [Add screens](../README.md#add-screens).
+To add one, see [Add screens](../README.md#2-set-up-a-screen).
 
 ## Several screens in one browser
 
@@ -68,7 +68,7 @@ On Home Assistant 2026.12 or later, a timer that you set on a voice satellite co
 - **A screen that shows another app's page is left alone.** Timers only go over dashboards from Home Assistant, and over empty screens.
 - **It is on by default.** To turn it off, open **Settings** > **Devices & services** > **Open WebUI Portal** > **Configure** > **Voice timers**.
 - **The screen counts by itself,** so its clock must be right.
-- It also works with a [limited key](../README.md#2-create-a-portal-key), on the screens that the key may use.
+- It also works with a [limited key](../README.md#create-a-portal-key), on the screens that the key may use.
 
 ## Open Portal's Admin page
 
@@ -80,7 +80,7 @@ Admin manages Portal itself, such as its screens and API keys. You don't need it
 
 Your Home Assistant login lets you in. If the browser doesn't have one, for example because you did not select **Keep me logged in**, the page has a button to sign in. That adds a login to your Home Assistant profile, where you can also end it. Once that login ends, or is no longer an administrator's, Admin closes too.
 
-Portal also wants its admin key. Home Assistant adds the one it has, so you don't type it. If you gave the integration a [limited key](../README.md#2-create-a-portal-key), Admin asks you for the admin key. It also asks after **Sign out** there: reload the page to get back in without it. That button does not sign you out of Home Assistant.
+Portal also wants its admin key. Home Assistant adds the one it has, so you don't type it. If you gave the integration a [limited key](../README.md#create-a-portal-key), Admin asks you for the admin key. It also asks after **Sign out** there: reload the page to get back in without it. That button does not sign you out of Home Assistant.
 
 To choose your own key, set **Admin key** in the app's **Configuration** tab. If you don't see it, turn on the switch for unused optional options. Save and restart the app. Home Assistant learns the new key by itself, and your screens stay approved. **Configure** shows the key, for other apps that need it.
 

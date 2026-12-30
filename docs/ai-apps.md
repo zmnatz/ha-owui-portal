@@ -1,6 +1,6 @@
-# Connect Claude, Open WebUI and other AI apps
+# Connect Claude, ChatGPT, Gemini or Open WebUI
 
-Ask for displays from an AI app outside Home Assistant. You don't need this for Home Assistant's own assistant.
+This is step 3 of the [setup](../README.md#set-up). First install the app and set up a screen.
 
 ## What connects to what
 
@@ -38,33 +38,7 @@ The rest of this page is about the **Portal** server. You sign in with OAuth, so
 
 **This also gives the app access to Home Assistant itself,** because it signs in as you. Only connect apps you trust.
 
-**Steps for:** [Open WebUI](#add-it-to-open-webui-with-oauth) · [Claude](#add-it-to-claude) · [ChatGPT](#add-it-to-chatgpt) · [Gemini](#add-it-to-gemini) · [other AI apps](#other-ai-apps)
-
-## Add it to Open WebUI with OAuth
-
-These steps are for Open WebUI 0.14.3. You also need:
-
-- to be an Open WebUI administrator;
-- Open WebUI at a public HTTPS address, set as its `WEBUI_URL`. If it only has a local or `http://` address, [use a token](#use-a-token-instead).
-
-1. In Home Assistant, go to **Settings** > **System** > **Network** and note your Home Assistant address. Use this exact address in step 3.
-2. In Open WebUI, go to **Admin Panel** > **Settings** > **Integrations**. Under **Tools**, add a connection to **Connectors** and choose **MCP**.
-3. Fill in:
-
-   | Field | Value |
-   | --- | --- |
-   | Name | `Portal` |
-   | URL | Your Home Assistant address followed by `/api/openwebui_portal/mcp`, such as `https://home.example.com/api/openwebui_portal/mcp` |
-   | Auth | **OAuth 2.1 (CIMD)** |
-
-4. Select **Register Client**. The badge changes from **Not Registered** to **Registered**.
-5. Save the connection, then save the page.
-6. In a chat, open the tools menu below the message box and select **Portal**. Sign in to Home Assistant when it asks.
-7. Turn on **Portal** in the same menu, and ask what is on your screens.
-
-At first only Open WebUI administrators can use the connection. Each person signs in for themselves, and must be a Home Assistant administrator.
-
-If **Register Client** says that the server doesn't accept Client ID Metadata Documents, the address in **URL** is not the one from step 1, or Home Assistant is older than 2026.12.
+**Steps for:** [Claude](#add-it-to-claude) · [ChatGPT](#add-it-to-chatgpt) · [Gemini](#add-it-to-gemini) · [Open WebUI](#add-it-to-open-webui-with-oauth) · [other AI apps](#other-ai-apps)
 
 ## Before you add it to Claude, ChatGPT or Gemini
 
@@ -126,6 +100,32 @@ If Gemini asks for credentials under **Advanced features**, stop there. Home Ass
 
 See also [Gemini's documentation](https://support.google.com/gemini/answer/17209137?hl=en).
 
+## Add it to Open WebUI with OAuth
+
+These steps are for Open WebUI 0.14.3. You also need:
+
+- to be an Open WebUI administrator;
+- Open WebUI at a public HTTPS address, set as its `WEBUI_URL`. If it only has a local or `http://` address, [use a token](#use-a-token-instead).
+
+1. In Home Assistant, go to **Settings** > **System** > **Network** and note your Home Assistant address. Use this exact address in step 3.
+2. In Open WebUI, go to **Admin Panel** > **Settings** > **Integrations**. Under **Tools**, add a connection to **Connectors** and choose **MCP**.
+3. Fill in:
+
+   | Field | Value |
+   | --- | --- |
+   | Name | `Portal` |
+   | URL | Your Home Assistant address followed by `/api/openwebui_portal/mcp`, such as `https://home.example.com/api/openwebui_portal/mcp` |
+   | Auth | **OAuth 2.1 (CIMD)** |
+
+4. Select **Register Client**. The badge changes from **Not Registered** to **Registered**.
+5. Save the connection, then save the page.
+6. In a chat, open the tools menu below the message box and select **Portal**. Sign in to Home Assistant when it asks.
+7. Turn on **Portal** in the same menu, and ask what is on your screens.
+
+At first only Open WebUI administrators can use the connection. Each person signs in for themselves, and must be a Home Assistant administrator.
+
+If **Register Client** says that the server doesn't accept Client ID Metadata Documents, the address in **URL** is not the one from step 1, or Home Assistant is older than 2026.12.
+
 ## If an app can't connect
 
 | What happens | Why |
@@ -148,4 +148,4 @@ If the app can't sign in with OAuth, create a long-lived access token in your Ho
 
 - The app can do everything that the integration's own Portal key allows.
 - **Two kinds of pages:** a dashboard made with this integration's tools has live values, and is saved in Home Assistant. A page that the app sends with Portal's own `set_portal` tool has none.
-- The app can read the states of all entities that you exposed to Assist.
+- The app can read the states of all entities that you exposed to Assist. [Choose them](../README.md#3-connect-your-ai) in **Settings** > **Voice assistants** > **Expose**.
