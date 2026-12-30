@@ -16,6 +16,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .admin import async_setup_admin
 from .api import PortalClient
+from .cameras import CameraVideoView
 from .cards import CardViewers, async_remove_all
 from .checks import ScreenChecks
 from .const import DOMAIN
@@ -58,6 +59,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     await async_watch_updates(hass)
     async_setup_services(hass)
     for view in (
+        CameraVideoView(),
         PortalMcpView(),
         ScreenView(hass),
         ShortUrlView(),

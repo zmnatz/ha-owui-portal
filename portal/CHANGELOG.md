@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.3.0.24
+## 0.3.0.25
 
-Test build of develop at cecfef9. Not released yet:
+Test build of develop at 0be9bbd. Not released yet:
 
+- feat: live cameras on screens, as a pop-up or in a page (#73)
 - feat: one changelog for the app and the integration (#70)
 - feat: require a Home Assistant login for Portal's Admin (#66)
 - docs: the app's next changelog, and no more port 8000 (#65)

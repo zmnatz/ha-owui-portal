@@ -68,7 +68,13 @@ _LIVE_VALUES = (
     "hourly has the next 24 hours. Either list, and any field but datetime, can be missing. "
     "A to-do list (todo) has items: [{uid, summary, status, due}], with status "
     "needs_action or completed, and can_tick. ha.tick(NAME, uid, true or false) ticks an item "
-    "off or back on, if can_tick. That is all a page can change: no adding, renaming or deleting."
+    "off or back on, if can_tick. That is all a page can change: no adding, renaming or deleting. "
+    'For a camera, an empty element with data-camera="NAME" and a size of its own plays the live '
+    "video while it can be seen, and stops once it or what is around it has display:none. Video "
+    "must not be on all the time, unless the user asks for that. For a doorbell, keep it in a "
+    "hidden pop-up, and show that for 30 seconds from each ring. An event or button entity rang "
+    "when its state, a time, is another one than before; a binary_sensor when it turns on. The "
+    "first update is no ring, and neither is a change to or from unavailable."
 )
 _LIVE = (
     "Use this instead of set_portal for anything from Home Assistant: its values stay live "

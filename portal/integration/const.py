@@ -45,6 +45,9 @@ TIMER_FINISHED_SECONDS = 20
 # How long a dashboard keeps its viewer after the last card that showed it.
 CARD_UNUSED = timedelta(days=30)
 MESSAGE_SECONDS = 15
+# How long a camera pops up. Its address works for at least five minutes.
+CAMERA_SECONDS = 30
+CAMERA_LIMIT = 300
 # How long a screen gets to prove that it shows what it was sent.
 RESPONSE_SECONDS = 5
 # How often a connected screen is asked to prove that it is not frozen.

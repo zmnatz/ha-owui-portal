@@ -9,6 +9,7 @@
   "services": {
     "delete_dashboard": { "service": "mdi:delete" },
     "make_dashboard": { "service": "mdi:monitor-edit" },
+    "show_camera": { "service": "mdi:doorbell-video" },
     "show_dashboard": { "service": "mdi:monitor-dashboard" }
   }
 }

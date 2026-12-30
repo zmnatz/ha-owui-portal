@@ -175,6 +175,24 @@
         }
       }
     },
+    "show_camera": {
+      "name": "Show camera",
+      "description": "Shows a camera's live video over whatever is on the chosen screens, for a while.",
+      "fields": {
+        "device_id": {
+          "name": "Screens",
+          "description": "Where to show it."
+        },
+        "entity_id": {
+          "name": "Camera",
+          "description": "The camera to show."
+        },
+        "seconds": {
+          "name": "Duration",
+          "description": "How long it stays. What was on the screen is still there afterwards."
+        }
+      }
+    },
     "show_dashboard": {
       "name": "Show Portal",
       "description": "Shows a saved Portal.",
