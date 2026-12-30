@@ -43,7 +43,6 @@ profile portal flags=(attach_disconnected,mediate_deleted) {
   /data/ rw,
   /data/options.json r,
   /data/admin_key rw,
-  /data/portal_lan_ip rw,
   /data/portal/ rw,
 
   # Of Home Assistant's configuration, only whether the integration is there.
@@ -167,6 +166,5 @@ profile portal flags=(attach_disconnected,mediate_deleted) {
     /usr/local/{,**} r,
     /usr/local/lib/** m,
     /etc/{hosts,host.conf,resolv.conf,nsswitch.conf,passwd,group} r,
-    /data/portal_lan_ip r,
   }
 }

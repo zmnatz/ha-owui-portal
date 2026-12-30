@@ -1,9 +1,11 @@
 # Changelog
 
-## 0.3.0.37
+## 0.3.0.38
 
-Test build of develop at 9bd7815. Not released yet:
+Test build of develop at 6656ad3. Not released yet:
 
+- Require Home Assistant 2026.12 and Portal 0.8.0
+- Fix the app's port, area tags and MJPEG cameras
 - Changelog: drop the line about the Picture sensor
 - Integration: fix creating image screens from Home Assistant
 - Fix translation: remove angle brackets for hassfest
