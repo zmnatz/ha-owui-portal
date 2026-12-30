@@ -10,5 +10,5 @@
 <script>__SCRIPT__
 const camera = __CAMERA__;
 document.querySelector('figcaption').textContent = camera.name;
-haCamera(document.getElementById('video'), camera.source);
+haCamera(document.getElementById('video'), () => camera.source);
 </script>

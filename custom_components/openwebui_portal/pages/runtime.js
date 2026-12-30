@@ -46,8 +46,12 @@
   function cameras() {
     for (const element of document.querySelectorAll('[data-camera]')) {
       watcher.observe(element);
-      const source = states[element.dataset.camera]?.camera;
-      if (source && seen.get(element) === null) seen.set(element, haCamera(element, source));
+      const latest = () => states[element.dataset.camera]?.camera;
+      if (!latest()) {
+        // It is off, or may no longer be shown.
+        seen.get(element)?.();
+        if (seen.has(element)) seen.set(element, null);
+      } else if (seen.get(element) === null) seen.set(element, haCamera(element, latest));
     }
   }
 

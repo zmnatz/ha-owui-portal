@@ -1,10 +1,11 @@
 
 // Play a camera in an element with the kinds of video it has, best first. Returns how to stop.
-window.haCamera = (box, source) => {
+// `latest` returns its addresses, which change while the video plays.
+window.haCamera = (box, latest) => {
   // Only a screen at Portal's own address has to be told where Home Assistant is.
   const here = new URL(document.baseURI);
-  const base = here.pathname.startsWith('/api/openwebui_portal/') ? here : source.home ?? here;
-  const at = path => new URL(path, base).href;
+  const at = path => new URL(path,
+    here.pathname.startsWith('/api/openwebui_portal/') ? here : latest().home ?? here).href;
   let index = -1, stop = () => {};
 
   async function connect(address, video, signal) {
@@ -45,8 +46,9 @@ window.haCamera = (box, source) => {
 
   function next() {
     stop();
-    // The last kind is tried again, such as after Home Assistant restarts.
-    index = Math.min(index + 1, source.video.length - 1);
+    // After the last kind it starts over, such as when Home Assistant restarted.
+    const source = latest();
+    index = (index + 1) % source.video.length;
     const { type, url } = source.video[index], still = type === 'mjpeg';
     const element = document.createElement(still ? 'img' : 'video'), ended = new AbortController();
     let timer;
@@ -69,7 +71,13 @@ window.haCamera = (box, source) => {
     element.onerror = fail;
     box.append(element);
     if (still) {
-      element.src = at(url);
+      // A browser does not tell when these pictures stop coming. The last one would
+      // pass for live, so ask again. It stays until the next one is there.
+      const ask = () => {
+        element.src = at(latest().video.at(-1).url) + '&at=' + Date.now();
+        timer = setTimeout(ask, 30000);
+      };
+      ask();
       return;
     }
     element.muted = element.autoplay = element.playsInline = true;
@@ -77,6 +85,7 @@ window.haCamera = (box, source) => {
     if (type === 'hls' && !element.canPlayType('application/vnd.apple.mpegurl')) return next();
     timer = setTimeout(next, type === 'webrtc' ? 8000 : 20000);
     element.onplaying = () => clearTimeout(timer);
+    element.onended = fail;
     if (type === 'hls') element.src = at(url);
     else connect(at(url), element, ended.signal).catch(fail);
   }

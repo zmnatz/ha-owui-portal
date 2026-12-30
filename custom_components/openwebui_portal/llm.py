@@ -72,8 +72,9 @@ _LIVE_VALUES = (
     'For a camera, an empty element with data-camera="NAME" and a size of its own plays the live '
     "video while it can be seen, and stops once it or what is around it has display:none. Video "
     "must not be on all the time, unless the user asks for that. For a doorbell, keep it in a "
-    "hidden pop-up. Remember the doorbell entity's last_changed from the first update. When it "
-    "differs later, and state is not unavailable or unknown, show the pop-up for 30 seconds."
+    "hidden pop-up, and show that for 30 seconds from each ring. An event or button entity rang "
+    "when its state, a time, is another one than before; a binary_sensor when it turns on. The "
+    "first update is no ring, and neither is a change to or from unavailable."
 )
 _LIVE = (
     "Use this instead of set_portal for anything from Home Assistant: its values stay live "

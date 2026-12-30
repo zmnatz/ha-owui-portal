@@ -209,11 +209,12 @@ async def test_popup_on_the_screens_that_are_there(hass, portal, setup, add):
     assert await overlays(portal, kitchen) == {cameras.OVERLAY}
 
 
-async def test_popup_needs_a_camera_that_is_on(hass, portal, setup, add):
+@pytest.mark.parametrize("problem", ["_attr_is_on", "_attr_available"])
+async def test_popup_needs_a_camera_that_works(hass, portal, setup, add, problem):
     viewer = await portal.connect("Kitchen")
     await setup()
     camera = Doorbell()
-    camera._attr_is_on = False
+    setattr(camera, problem, False)
     await add(camera)
     for entity_id in ("camera.front_door", "camera.other"):
         with pytest.raises(ServiceValidationError, match=entity_id):

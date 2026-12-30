@@ -53,11 +53,11 @@ def _kinds(camera: Camera) -> list[str]:
 
 @callback
 def source(hass: HomeAssistant, entity_id: str) -> dict[str, Any] | None:
-    """Return where a page finds a camera's video, unless the camera is off.
+    """Return where a page finds a camera's video, unless the camera is off or unavailable.
 
     The addresses work for five to ten minutes. Video that plays goes on after that.
     """
-    if not (camera := _find(hass, entity_id)) or not camera.is_on:
+    if not (camera := _find(hass, entity_id)) or not camera.available or not camera.is_on:
         return None
     query = f"?token={camera.access_tokens[-1]}"
     try:
@@ -84,7 +84,7 @@ async def async_pop_up(
     """Show a camera over what is on some viewers, for a while."""
     hass = coordinator.hass
     if (found := source(hass, entity_id)) is None:
-        raise ServiceValidationError(f"{entity_id} is not there, or is off")
+        raise ServiceValidationError(f"{entity_id} is unavailable or off")
     state = hass.states.get(entity_id)
     page = pages.camera_overlay(state.name if state else entity_id, found)
 

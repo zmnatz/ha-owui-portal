@@ -296,13 +296,14 @@ For a look of your own, put an empty element with `data-camera` in a page, and a
   <div data-camera="camera.front_door" style="width: 100%; height: 100%"></div>
 </div>
 <script>
-let rang;
+let rang, hide;
 ha.onUpdate(states => {
   const bell = states['event.front_door_ding'];
-  if (!bell || ['unavailable', 'unknown'].includes(bell.state)) return;
+  if (!bell || bell.state === 'unavailable') return;
   if (rang !== undefined && bell.state !== rang) {
     door.style.display = 'block';
-    setTimeout(() => door.style.display = 'none', 30000);
+    clearTimeout(hide);
+    hide = setTimeout(() => door.style.display = 'none', 30000);
   }
   rang = bell.state;
 });
@@ -311,7 +312,7 @@ ha.onUpdate(states => {
 
 Good to know:
 
-- **The video is the one that Home Assistant has for the camera:** WebRTC, HLS or, if the camera or the screen's browser has neither, a series of pictures. The camera's own settings, such as its orientation, apply to HLS. There is no sound.
+- **The video is the one that Home Assistant has for the camera:** WebRTC, HLS or, if the camera or the screen's browser has neither, a series of pictures. The camera's own settings, such as its orientation, apply here too. There is no sound.
 - **It comes from Home Assistant or the camera, not from Portal.** Portal stores no pictures or video. It only gets addresses, which stop working after ten minutes at most. Anyone who can use Portal's API for that screen can read them.
 - **Open the screen at [your Home Assistant address](#add-screens).** At Portal's own address, the screen must also be able to reach the address set in **Settings** > **System** > **Network**. A page at `https://` can't load video from `http://`.
 - **Video needs more of a tablet and your network than a page does,** so only show it when there is something to see.
