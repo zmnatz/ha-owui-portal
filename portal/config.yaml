@@ -1,5 +1,5 @@
 name: Open WebUI Portal (develop)
-version: "0.3.0.33"
+version: "0.3.0.34"
 slug: portal
 description: Describe a display, and AI puts it on your tablets and screens, with live values
 url: https://github.com/zmnatz/ha-owui-portal
