@@ -14,6 +14,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_create_clientsession, async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
+from .admin import async_setup_admin
 from .api import PortalClient
 from .cards import CardViewers, async_remove_all
 from .checks import ScreenChecks
@@ -23,7 +24,7 @@ from .dashboards import DashboardManager
 from .describe import async_setup_describe
 from .frame import async_setup_cards, async_update_cards
 from .mcp import PortalMcpView
-from .screen import AdminShortUrlView, AdminView, ScreenView, ShortUrlView
+from .screen import ScreenView, ShortUrlView
 from .services import async_setup_services
 from .timers import ScreenTimers
 from .updates import async_watch_updates
@@ -60,10 +61,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         PortalMcpView(),
         ScreenView(hass),
         ShortUrlView(),
-        AdminView(hass),
-        AdminShortUrlView(),
     ):
         hass.http.register_view(view)
+    async_setup_admin(hass)
     await async_setup_cards(hass)
     async_setup_describe(hass)
     return True

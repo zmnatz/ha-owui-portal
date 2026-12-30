@@ -7,8 +7,8 @@ configuration:
   admin_api_key:
     name: Admin key
     description: >-
-      What you sign in with on Portal's Admin page. Without it, the app makes a
-      key, which the integration shows under Configure.
+      Manages all of Portal. Home Assistant uses it for you. Without it, the app
+      makes a key, which the integration shows under Configure.
   trusted_proxies:
     name: Trusted proxies
     description: >-

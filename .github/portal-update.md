@@ -6,7 +6,7 @@ Portal @VERSION@ is out. Dependabot's pull request, #@PR@, moves the tested vers
 
 Move the integration and the app from Portal @CURRENT@ to @VERSION@.
 
-1. Read the release notes and the changes since @CURRENT@. Look for anything that touches what the integration relies on: the screen routes it passes through (`screen.py`), pairing, screen state and stores (`api.py`, `pages.py`, `calendars.py`) and MCP (`mcp.py`).
+1. Read the release notes and the changes since @CURRENT@. Look for anything that touches what the integration relies on: the screen routes it passes through (`screen.py`), Admin's routes and its sign-in form (`admin.py`), pairing, screen state and stores (`api.py`, `pages.py`, `calendars.py`) and MCP (`mcp.py`).
 2. On a branch from `develop`, set `oportal==@VERSION@` in `requirements-portal.txt`, fix what broke, and update "Tested with Portal" in `README.md`. Run `./test.sh`.
 3. In the same branch, update the app:
    - `portal/Dockerfile`: the version in the comment, and the image digest. Images are tagged by commit, not version: take the SHA of `v@VERSION@` in `open-webui/portal`, then the digest of `ghcr.io/open-webui/portal:<sha>`.
