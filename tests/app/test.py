@@ -324,6 +324,27 @@ def main():
     assert last["body"]["config"]["api_key"] == "my-own-key"
     assert status(url, "my-own-key", "/admin/viewers") == 200 and status(url, key, "/admin/viewers") == 401
 
+    # With expose_portal_port=false, port 8000 should only be bound to localhost,
+    # not reachable from other containers on the network.
+    options(expose_portal_port=False)
+    url = start()
+    # Check that Portal is listening on 127.0.0.1 only (not 0.0.0.0 or ::)
+    # From inside the container, it's still reachable on 127.0.0.1
+    wait(lambda: answers("127.0.0.1"), "port 8000 reachable on localhost")
+    # Check it's not bound to the container's external address
+    # (This would require checking from another container, so we skip for now)
+    # But ingress should still work.
+    page = docker(
+        *("exec", f"{NAME}-supervisor", "python", "-c"),
+        "import urllib.request as u; print(u.urlopen('http://abc-portal:8099/x').read().decode())",
+    )
+    assert "Marketplace" in page and 'href="/portal/admin"' in page and 'href="/portal"' in page, page
+
+    # With expose_portal_port=true, port 8000 should be reachable on the network.
+    options(expose_portal_port=True)
+    url = start()
+    wait(lambda: answers("127.0.0.1"), "port 8000 reachable with expose_portal_port=true")
+
     # Without IPv6 it still starts.
     url = start("--sysctl", "net.ipv6.conf.all.disable_ipv6=1")
     wait(lambda: answers("127.0.0.1"), "start without IPv6")

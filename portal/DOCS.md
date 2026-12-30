@@ -22,10 +22,12 @@ To use another Portal server, stop the app before you add the integration. If yo
 
 - **Admin key:** manages all of Portal. Home Assistant uses it for you, also on Portal's Admin page. Without one, the app makes a key, which you find in **Settings** > **Devices & services** > **Open WebUI Portal** > **Configure**. Or set your own here. Home Assistant learns the new key by itself.
 - **Trusted proxies:** if screens open Portal through a reverse proxy with HTTPS, enter the proxy's address. Otherwise pairing is blocked.
+- **Expose Portal port:** allows direct access to Portal on port 8000 for API key authentication (default: on). When disabled, Portal is only reachable through Home Assistant (Admin at `/portal/admin`, screens at `/portal`).
 
 ## Good to know
 
 - **Open Web UI** opens Admin at your Home Assistant address, followed by `/portal/admin`. It only opens on your home network, for a Home Assistant administrator who is signed in. You don't need the admin key. It also links to the viewer, to use that browser as a screen.
+- **Direct Portal access.** By default, Portal's port 8000 is exposed on your network. Other apps and agents can connect directly using an API key (the admin key or one you create in **Admin > API Keys**). Use `http://<portal-ip>:8000` with the `X-API-Key` header. Disable **Expose Portal port** in the app's options to only allow access through Home Assistant.
 - Anyone on your network can open Portal and ask to be added, but sees nothing until you approve the code.
 - The app can read your Home Assistant configuration, to see whether the integration is there, and can send a notification. It can't change your configuration. Portal itself runs as a separate user without that access.
 - AppArmor limits what the app can do. In your configuration it can only read two files of the integration, and Portal can only write its own data. Chromium, which draws screens as pictures for devices without a browser, runs as another user and can read none of this.

@@ -12,9 +12,9 @@
 
 - App: Portal can draw a screen as a picture, for devices without a browser such as ESP32 and e-ink displays: __Add device__ > __Image link__ in Portal's Admin page. This is a first step: a device cannot load the picture yet, because the app is not reachable on your network. The app now includes Chromium for this, so it is a download of about 375 MB, instead of 47 MB, and takes about 1 GB of disk space.
 - App: security: an AppArmor profile limits what the app can do.
-- App: security: port 8000 is gone, also from the app's network settings. Screens open `/portal` at your Home Assistant address. A screen that opens port 8000 directly has to move there and be added again.
-- Security: Portal's Admin page needs a Home Assistant administrator's login, in __Open Web UI__ and at `/portal/admin`. You no longer type the admin key there, because Home Assistant adds it. Restart Home Assistant after this update.
-- __The integration now comes from the Marketplace,__ and the app no longer installs or updates it. If the app installed yours, install it from the Marketplace once, over the one you have: a notification has the link. Your screens and dashboards stay. Home Assistant then asks for restarts by itself.
+- App: port 8000 is exposed again for direct API key access. A new option **Expose Portal port** (default: on) controls this. When disabled, Portal is only reachable through Home Assistant (Admin at `/portal/admin`, screens at `/portal`). Open Web UI's ingress page shows a link to Portal's direct port when reachable.
+- Security: Portal's Admin page needs a Home Assistant administrator's login, in **Open Web UI** and at `/portal/admin`. You no longer type the admin key there, because Home Assistant adds it. Restart Home Assistant after this update.
+- **The integration now comes from the Marketplace,** and the app no longer installs or updates it. If the app installed yours, install it from the Marketplace once, over the one you have: a notification has the link. Your screens and dashboards stay. Home Assistant then asks for restarts by itself.
 - Integration: it finds the app by itself, and asks you to confirm the connection.
 - App: it can no longer write to your Home Assistant configuration.
 - A shorter guide, in three steps: install the app, set up a screen, and connect Claude, ChatGPT, Gemini or Open WebUI.
