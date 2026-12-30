@@ -1,3 +1,5 @@
+**This is a test build of develop.** Install the integration from `develop` too, not from the Marketplace page: see [how to test develop](https://github.com/zmnatz/ha-owui-portal/blob/develop/docs/development.md#test-develop-in-home-assistant).
+
 # Open WebUI Portal
 
 **Describe a display. AI makes it and puts it on a screen in your home, with live values from Home Assistant.**

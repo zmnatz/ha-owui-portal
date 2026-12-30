@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.3.0.27
+## 0.3.0.28
 
-Test build of develop at b4594bd. Not released yet:
+Test build of develop at 5431c62. Not released yet:
 
+- docs: install the integration from develop, through the Marketplace (#76)
 - test: browser tests for Admin's sign-in and key fill-in (#75)
 - docs: say what Portal and this repository are, and lead with prompts (#72)
 - feat: live cameras on screens, as a pop-up or in a page (#73)

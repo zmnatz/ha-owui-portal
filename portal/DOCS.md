@@ -1,3 +1,5 @@
+**This is a test build of develop.** Install the integration from `develop` too, not from the Marketplace page: see [how to test develop](https://github.com/zmnatz/ha-owui-portal/blob/develop/docs/development.md#test-develop-in-home-assistant).
+
 # Open WebUI Portal
 
 Describe a display to your AI, and it appears on a tablet or another screen, with live values from Home Assistant. This app runs [Portal](https://github.com/open-webui/portal), the server that shows the displays. The Open WebUI Portal integration, from the Marketplace, connects it to Home Assistant.
