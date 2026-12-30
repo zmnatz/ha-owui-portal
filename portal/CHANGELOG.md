@@ -1,11 +1,19 @@
 # Changelog
 
-## 0.3.0.34
+## 0.3.0.35
 
-Test build of develop at 39bc6cb. Not released yet:
+Test build of develop at 9911093. Not released yet:
 
+- Fix camera picture backoff, log filtering, and browser video-to-picture transition
+- Fix camera picture backoff and log filtering
+- Integration: give screens a Portal tag for their area (#83)
+- Fix CI issues: syntax errors, camera picture caching, log filtering
 - Remove CI tests for Portal 0.4.3
+- Update CHANGELOG for Portal 0.8.0 release
+- update changelog
+- feature: Add camera entity to devices
 - feat: draw screens for devices without a browser, in the app (issue #80) (#88)
+- feat: serve image screens at Home Assistant's address, as pictures
 - fix: open the viewer from Portal's Admin, instead of Home Assistant (#87)
 - feat: move to Portal 0.8.0, with a skill for the next upgrade (#85)
 - fix: set git identity in the prerelease job (#78)
