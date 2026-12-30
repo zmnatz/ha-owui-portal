@@ -2,9 +2,9 @@
 
 ## Test
 
-`./test.sh` runs the tests against a real Portal server, which it starts with `uvx`. Set `PORTAL_COMMAND='uvx oportal@0.4.3'` to use another version. The test harness trails Home Assistant by a release or two.
+`./test.sh` runs the tests against a real Portal server, which it starts with `uvx`. It is the version in `requirements-portal.txt`, the only one that is supported. Set `PORTAL_COMMAND` to try another. The test harness trails Home Assistant by a release or two, so it can be older than the 2026.12 that the integration needs.
 
-`./test.sh --browser` runs the browser tests of Admin, of cards and of image screens, in `tests/browser_*.py`. The first time, it downloads Chromium and Home Assistant's own frontend. CI runs both, on both versions of Portal.
+`./test.sh --browser` runs the browser tests of Admin, of cards and of image screens, in `tests/browser_*.py`. The first time, it downloads Chromium and Home Assistant's own frontend. CI runs both.
 
 `tests/screenshots.py` takes the screenshots of the use cases again. The top of the file says how.
 

@@ -331,7 +331,7 @@ async def camera_on(portal, viewer, entity_id="camera.front_door"):
     return (await portal.data(viewer))["states"][entity_id]["camera"]
 
 
-async def test_an_image_screen_gets_a_picture(hass, portal, has_devices, setup, add):
+async def test_an_image_screen_gets_a_picture(hass, portal, setup, add):
     """Portal draws it on the server, where a page cannot load anything from Home Assistant."""
     tablet = await portal.connect("Kitchen")
     frame = await frame_with(hass, portal, setup, add, Streaming())
@@ -344,7 +344,7 @@ async def test_an_image_screen_gets_a_picture(hass, portal, has_devices, setup, 
     assert kinds(await camera_on(portal, tablet)) == ["hls", "mjpeg"]
 
 
-async def test_a_new_picture_follows(hass, portal, has_devices, setup, add, monkeypatch):
+async def test_a_new_picture_follows(hass, portal, setup, add, monkeypatch):
     monkeypatch.setattr(cameras, "PICTURE_AGE", 0)
     camera = Doorbell()
     frame = await frame_with(hass, portal, setup, add, camera)
@@ -358,7 +358,7 @@ async def test_a_new_picture_follows(hass, portal, has_devices, setup, add, monk
     await portal.values(frame, lambda s: encoded in s["camera.front_door"]["camera"]["image"])
 
 
-async def test_pictures_are_made_to_fit(hass, portal, has_devices, setup, add, monkeypatch):
+async def test_pictures_are_made_to_fit(hass, portal, setup, add, monkeypatch):
     """Portal takes 64 KiB of values for a screen, for all cameras together."""
     sizes = []
 
@@ -377,7 +377,7 @@ async def test_pictures_are_made_to_fit(hass, portal, has_devices, setup, add, m
 
 
 async def test_a_camera_that_fails_for_a_moment(
-    hass, portal, has_devices, setup, add, monkeypatch
+    hass, portal, setup, add, monkeypatch
 ):
     monkeypatch.setattr(cameras, "PICTURE_AGE", 0)
     camera, tries = Doorbell(), []
@@ -400,7 +400,7 @@ async def test_a_camera_that_fails_for_a_moment(
 
 @pytest.mark.parametrize("camera", [Sharp, Broken])
 async def test_an_address_when_there_is_no_picture_that_fits(
-    hass, portal, has_devices, setup, add, monkeypatch, camera
+    hass, portal, setup, add, monkeypatch, camera
 ):
     monkeypatch.setattr(
         "homeassistant.components.camera.img_util.scale_jpeg_camera_image",
@@ -411,7 +411,7 @@ async def test_an_address_when_there_is_no_picture_that_fits(
     assert found["image"].startswith("/api/camera_proxy/camera.front_door?") and not found["video"]
 
 
-async def test_popup_with_a_picture(hass, portal, has_devices, setup, add, popups):
+async def test_popup_with_a_picture(hass, portal, setup, add, popups):
     tablet = await portal.connect("Kitchen")
     frame, _ = await portal.image_screen("Frame")
     await setup()

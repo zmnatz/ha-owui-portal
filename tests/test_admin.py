@@ -83,7 +83,7 @@ async def test_page(browser, hass_access_token):
 @pytest.mark.parametrize(
     ("method", "path"),
     [
-        *(("GET", "/events"), ("GET", "/portal/history/events"), ("GET", "/admin/viewers")),
+        *(("GET", "/events"), ("GET", "/portal/history/events"), ("GET", "/admin/devices")),
         *(("GET", "/_app/version.json"), ("GET", "/files/a.png"), ("GET", "/proxy")),
         *(("GET", "/page-x/files/a.png"), ("POST", "/admin/keys"), ("DELETE", "/portal/history")),
         ("PATCH", "/stores/x"),
@@ -147,15 +147,15 @@ async def test_a_card_does_not_open_admin(browser, hass_access_token):
     value = response.cookies[f"{DOMAIN}_card"].value
     for name in ("card", "admin"):
         cookie = {"Cookie": f"{DOMAIN}_{name}={value}"}
-        assert (await visitor.get("/admin/viewers", {**OWN, **cookie})).status == 401
+        assert (await visitor.get("/admin/devices", {**OWN, **cookie})).status == 401
 
 
 @pytest.mark.parametrize("key", [KEY, OWN])
 async def test_admin_manages_portal(portal, browser, hass_access_token, key):
     admin = await browser(hass_access_token)
     viewer, _ = await portal.pair("Hall")
-    path = f"/admin/viewers/{viewer}"
-    response = await admin.get("/admin/viewers", key)
+    path = f"/admin/devices/{viewer}"
+    response = await admin.get("/admin/devices", key)
     text = await response.text()
     assert (await response.json())["paired"][0]["name"] == "Hall"
     assert ADMIN not in f"{response.headers} {text}"
@@ -167,11 +167,11 @@ async def test_admin_manages_portal(portal, browser, hass_access_token, key):
         assert stream.status == 200 and await stream.content.readline()
     stream.close()
     assert (await admin.request("DELETE", path, key)).status < 300
-    assert not (await portal.call("GET", "/admin/viewers"))["paired"]
+    assert not (await portal.call("GET", "/admin/devices"))["paired"]
 
 
-async def test_admin_manages_devices(portal, has_devices, browser, hass_access_token):
-    """With the names that Portal's own Admin uses from 0.7."""
+async def test_admin_manages_devices(portal, browser, hass_access_token):
+    """With the names that Portal's own Admin uses."""
     admin = await browser(hass_access_token)
 
     async def ask(method, path, body=None):
@@ -193,8 +193,6 @@ async def test_admin_manages_devices(portal, has_devices, browser, hass_access_t
 
 
 async def test_admin_adds_a_store(portal, browser, hass_access_token):
-    if "data" in await portal.call("GET", "/portal"):
-        pytest.skip("Portal 0.4 has no stores")
     admin = await browser(hass_access_token)
     response = await admin.request("POST", "/stores", OWN, json={"name": "Shopping"})
     assert response.status == 201, await response.text()
@@ -202,7 +200,7 @@ async def test_admin_adds_a_store(portal, browser, hass_access_token):
 
 
 async def test_add_device_shows_home_assistants_address(
-    has_devices, browser, hass_access_token
+    browser, hass_access_token
 ):
     """Portal only knows its own address, which screens may not reach."""
     admin = await browser(hass_access_token)
@@ -217,7 +215,7 @@ async def test_add_device_shows_home_assistants_address(
 
 
 async def test_image_links_have_home_assistants_address(
-    portal, has_devices, browser, hass_access_token
+    portal, browser, hass_access_token
 ):
     """Made in Admin, a link works on a device that only reaches Home Assistant."""
     admin = await browser(hass_access_token)
@@ -266,13 +264,11 @@ async def test_image_screens_reach_portal(browser, hass_access_token, method, pa
 @pytest.mark.parametrize(
     "path",
     [
-        *("/admin/viewers", "/admin/keys", "/admin/stores", "/events", "/portal/history"),
+        *("/admin/devices", "/admin/keys", "/admin/stores", "/events", "/portal/history"),
         *("/files/secret.png", "/stores/x"),
     ],
 )
 async def test_portal_still_wants_its_key(portal, browser, hass_access_token, path):
-    if "stores" in path and "data" in await portal.call("GET", "/portal"):
-        pytest.skip("Portal 0.4 has no stores")
     admin = await browser(hass_access_token)
     for headers in ({}, {"X-API-Key": "wrong"}):
         response = await admin.get(path, headers)
@@ -289,7 +285,7 @@ async def test_a_limited_key_is_not_lent(portal, setup, hass_client_no_auth, has
     await admin.login(hass_access_token)
     assert '"home-assistant"' not in await (await admin.get("/admin")).text()
     assert (await admin.get("/portal/history", OWN)).status == 401
-    assert (await admin.get("/admin/viewers", KEY)).status == 200
+    assert (await admin.get("/admin/devices", KEY)).status == 200
 
 
 async def test_previews_only_reach_their_files(browser, hass_access_token):
@@ -302,7 +298,7 @@ async def test_previews_only_reach_their_files(browser, hass_access_token):
     for key in ({}, OWN, KEY):
         response = await admin.get(f"{address}/files/a.png", key)
         assert response.status == 401 and "X-Login-Needed" not in response.headers
-    for path in ("/admin", "/admin/viewers", "/events", "/portal/history"):
+    for path in ("/admin", "/admin/devices", "/events", "/portal/history"):
         assert (await admin.get(address + path, OWN)).status == 404
 
 
@@ -328,7 +324,7 @@ async def test_other_sites_and_networks(browser, hass_access_token):
     assert response.status == 403
     for name, value in (("is_local", False), ("is_cloud_connection", True)):
         with patch(f"custom_components.{DOMAIN}.screen.{name}", return_value=value):
-            for path in ("/admin", "/admin/viewers"):
+            for path in ("/admin", "/admin/devices"):
                 response = await admin.get(path, OWN)
                 assert response.status == 403 and "home network" in await response.text()
             assert (await admin.login(hass_access_token)).status == 403
@@ -349,7 +345,7 @@ async def test_the_end_of_a_login(hass, portal, browser, no_ban, hass_access_tok
     else:
         await hass.auth.async_deactivate_user(token.user)
 
-    assert (await admin.get("/admin/viewers", OWN)).status == 401
+    assert (await admin.get("/admin/devices", OWN)).status == 401
     assert (await admin.get("/admin")).headers["X-Login-Needed"]
     assert (await admin.login(refresh=token.token)).status in (401, 403)
     # What is open gets nothing more.
@@ -362,8 +358,8 @@ async def test_a_login_that_cannot_be_renewed(hass, browser, no_ban, hass_access
     """As one from a trusted network, on another network."""
     admin = await browser(hass_access_token)
     with patch.object(hass.auth, "async_validate_refresh_token", side_effect=InvalidAuthError):
-        assert (await admin.get("/admin/viewers", OWN)).status == 401
-    assert (await admin.get("/admin/viewers", OWN)).status == 200
+        assert (await admin.get("/admin/devices", OWN)).status == 401
+    assert (await admin.get("/admin/devices", OWN)).status == 200
 
 
 async def test_not_connected(hass, hass_client_no_auth, hass_access_token):

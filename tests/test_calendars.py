@@ -45,8 +45,6 @@ class Family(CalendarEntity):
 
 @pytest.fixture
 async def family(hass, portal):
-    if "data" in await portal.call("GET", "/portal"):
-        pytest.skip("Portal 0.4 has no stores")
     for store in await portal.call("GET", "/stores"):
         await portal.call("DELETE", f"/admin/stores/{store['id']}")
     assert await async_setup_component(hass, "calendar", {})

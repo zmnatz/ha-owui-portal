@@ -38,7 +38,7 @@ def screen_of(url):
 
 
 @pytest.fixture
-async def entry(hass, setup, has_devices):
+async def entry(hass, setup):
     hass.config.internal_url = "http://ha.local:8123"
     return await setup()
 

@@ -87,7 +87,7 @@ data:
 
 ## Voice timers
 
-On Home Assistant 2026.12 or later, a timer that you set on a voice satellite counts down on the screen in the same area. It appears over the bottom corner of the dashboard, shows several timers together, says "Done" for 20 seconds when one finishes, and then goes away.
+A timer that you set on a voice satellite counts down on the screen in the same area. It appears over the bottom corner of the dashboard, shows several timers together, says "Done" for 20 seconds when one finishes, and then goes away.
 
 - **Both need an area.** Give the satellite's device and the screen the same area. Without that, nothing is shown. An area set on the timer list itself counts instead of the device's.
 - **A screen that shows another app's page is left alone.** Timers only go over dashboards from Home Assistant, and over empty screens.

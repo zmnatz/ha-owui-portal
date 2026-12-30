@@ -48,10 +48,7 @@ _ROUTES = {
     "POST": re.compile(rf"/pairings|/viewers/{NAME}"),
 }
 # Cards take no clicks, and this button covers the page until the viewer is idle.
-# Portal 0.7 changed its label.
-_HIDE_SETTINGS = """<style>
-  button:is([aria-label="Viewer settings"], [aria-label="Device settings"]) { display: none }
-</style>"""
+_HIDE_SETTINGS = '<style>button[aria-label="Device settings"] { display: none }</style>'
 
 
 class CardLoginView(HomeAssistantView):

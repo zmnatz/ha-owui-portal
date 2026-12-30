@@ -7,7 +7,7 @@
     ./test.sh tests/screenshots.py
 
 The first line makes the environment. A normal test run skips this file, because
-of its name. It needs Portal 0.5.0 or later, for the calendar. Every home,
+of its name. Every home,
 person and event in it is made up.
 
 There is no model here. `tools` makes the calls that a conversation agent would

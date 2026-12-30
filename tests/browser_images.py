@@ -55,7 +55,7 @@ def chromium(playwright, folder):
 
 
 @pytest.fixture
-async def drawing(hass, portal, has_devices, tmp_path):
+async def drawing(hass, portal, tmp_path):
     """Connect Home Assistant to a Portal that can draw. Return it, and a browser to look with."""
     async with async_playwright() as playwright:
         with serve(tmp_path, chromium=chromium(playwright, tmp_path)) as url:
@@ -172,7 +172,7 @@ async def test_a_limited_key_learns_that_it_is_an_image_screen(
 
 
 async def test_a_link_from_admin(
-    hass, portal, has_devices, unconnected_home, login, tmp_path, hass_client_no_auth  # noqa: F811
+    hass, portal, unconnected_home, login, tmp_path, hass_client_no_auth  # noqa: F811
 ):
     """Copied from its dialog, it works on a device that only reaches Home Assistant."""
     async with async_playwright() as playwright:

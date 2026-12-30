@@ -1,7 +1,7 @@
 """Voice timers, shown over the screens in the same room.
 
-Home Assistant 2026.12 keeps the timers of a voice satellite in a `timer_list`
-entity. Older versions have none, so nothing here imports that integration: it
+Home Assistant keeps the timers of a voice satellite in a `timer_list` entity. It
+only loads that integration when something needs it, so nothing here imports it: it
 is found in `hass.data` once it is there, and without it nothing happens.
 """
 

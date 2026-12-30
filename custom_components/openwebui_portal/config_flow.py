@@ -278,7 +278,7 @@ class PortalOptionsFlow(OptionsFlowWithReload):
             and self.config_entry.runtime_data.coordinator.client.is_admin
         ):
             options.append("image_screen")
-        # Home Assistant only has voice timers to show since 2026.12.
+        # Only there once Home Assistant has something that keeps timers.
         if "timer_list" in self.hass.config.components:
             options.append("timers")
         if len(options) > 1:
