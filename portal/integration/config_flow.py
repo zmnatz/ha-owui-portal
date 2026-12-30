@@ -27,6 +27,7 @@ from homeassistant.helpers.selector import (
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 from homeassistant.helpers.storage import Store
 
+from .admin import SHORT_URL as ADMIN_URL
 from .api import (
     PendingScreen,
     PortalAuthError,
@@ -38,7 +39,6 @@ from .api import (
 )
 from .const import CONF_APP, CONF_TIMERS, DOMAIN
 from .mcp import PortalMcpView
-from .screen import ADMIN_SHORT_URL
 
 _URL = TextSelector(TextSelectorConfig(type=TextSelectorType.URL))
 _KEY = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
@@ -265,16 +265,16 @@ class PortalOptionsFlow(OptionsFlowWithReload):
         return self.async_create_entry(data=dict(self.config_entry.options))
 
     async def async_step_admin(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Show the app's admin key, and where to use it."""
+        """Show the way into Admin, and the app's admin key."""
         if user_input is not None:
             return self._async_close()
         return self.async_show_form(
             step_id="admin",
             description_placeholders={
                 "key": self.config_entry.data[CONF_API_KEY],
-                "path": ADMIN_SHORT_URL,
+                "path": ADMIN_URL,
                 # Without a target, Home Assistant looks for a page of its own.
-                "link": f'<a href="{ADMIN_SHORT_URL}" target="_blank">Admin</a>',
+                "link": f'<a href="{ADMIN_URL}" target="_blank">Admin</a>',
             },
         )
 
