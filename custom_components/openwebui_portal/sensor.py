@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from homeassistant.components.image import ImageEntity
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -20,7 +21,7 @@ async def async_setup_entry(
     """Set up the sensors."""
     async_add_per_viewer(entry, async_add_entities, DashboardSensor)
     async_add_per_viewer(
-        entry, async_add_entities, PictureSensor, fits=lambda viewer: viewer.image
+        entry, async_add_entities, PictureImage, fits=lambda viewer: viewer.image
     )
 
 
@@ -36,24 +37,38 @@ class DashboardSensor(PortalEntity, SensorEntity):
         return dashboard.name if dashboard else None
 
 
-class PictureSensor(PortalEntity, SensorEntity):
-    """The address of an image screen's picture, which a device without a browser loads."""
+class PictureImage(PortalEntity, ImageEntity):
+    """The picture of an image screen, for a device without a browser."""
 
     key = "picture"
-    _attr_device_class = SensorDeviceClass.ENUM
-    _attr_entity_registry_visible_default = False
+    _attr_content_type = "image/jpeg"
+
+    def __init__(self, entry: PortalConfigEntry, viewer: Viewer) -> None:
+        """Initialize the picture image."""
+        super().__init__(entry, viewer)
+        ImageEntity.__init__(self, self.hass)
+        self._attr_unique_id = f"{viewer.id}_picture"
+        self._attr_image_last_updated = None
 
     @property
-    def native_value(self) -> str:
-        """Return a JPG, which is smaller than a PNG."""
-        return "jpg"
-
-    @property
-    def extra_state_attributes(self) -> dict[str, str]:
-        """Return the addresses of the picture, with the secret that is its login."""
+    def image_url(self) -> str | None:
+        """Return the URL of the picture."""
         try:
             home = get_url(self.hass, allow_cloud=False)
         except NoURLAvailableError:
-            home = ""
-        base = f"{home}/portal/screen/{self.viewer_id}"
-        return {"picture": f"{base}.jpg", "picture_png": f"{base}.png"}
+            return None
+        return f"{home}/portal/screen/{self.viewer_id}.jpg"
+
+    async def async_image(self) -> bytes | None:
+        """Return the image bytes."""
+        url = self.image_url
+        if not url:
+            return None
+        session = self.hass.helpers.aiohttp_client.async_get_clientsession()
+        try:
+            async with session.get(url) as resp:
+                if resp.status == 200:
+                    return await resp.read()
+        except Exception:
+            return None
+        return None
