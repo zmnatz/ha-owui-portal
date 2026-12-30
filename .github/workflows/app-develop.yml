@@ -4,7 +4,7 @@ name: app-develop
 on:
   push:
     branches: [develop]
-  workflow_dispatch: # after a change on app-next, or to retry
+  workflow_dispatch: # to retry
 permissions:
   contents: write
 concurrency:
@@ -23,4 +23,4 @@ jobs:
           GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
           GIT_COMMITTER_NAME: github-actions[bot]
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
-        run: .github/scripts/app-develop.sh
+        run: .github/scripts/app-build.sh app-develop

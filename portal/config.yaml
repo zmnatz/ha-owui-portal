@@ -1,0 +1,34 @@
+name: Open WebUI Portal
+version: "0.3.0"
+slug: portal
+description: Live dashboards on your tablets and screens, made by your assistant
+url: https://github.com/zmnatz/ha-owui-portal
+stage: experimental
+arch:
+  - amd64
+  - aarch64
+homeassistant: 2026.11.0
+startup: services
+ports:
+  # Not published: screens come through Home Assistant.
+  8000/tcp: null
+ports_description:
+  8000/tcp: Portal's own address. Not needed, leave empty
+# Open Web UI goes to Admin at Home Assistant's own address. See ingress.py.
+ingress: true
+panel_icon: mdi:monitor-dashboard
+discovery:
+  - openwebui_portal
+# Only for notifications: to restart after installing the integration, or that it is too old.
+homeassistant_api: true
+map:
+  - type: homeassistant_config
+    read_only: false
+    # In a folder that only root can open. Portal does not run as root.
+    path: /private/homeassistant
+options:
+  install_integration: true
+schema:
+  install_integration: bool
+  admin_api_key: password?
+  trusted_proxies: str?

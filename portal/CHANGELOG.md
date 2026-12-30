@@ -1,0 +1,44 @@
+# Changelog
+
+## Unreleased
+
+- Security: an AppArmor profile limits what the app can do.
+- Security: port 8000 is no longer published. Screens open `/portal` at your Home Assistant address. A screen that opens port 8000 directly has to move there and be added again.
+
+## 0.3.0
+
+- Integration 0.3.0:
+  - A **Portal** card to show dashboards in Home Assistant, and to describe or change them in the card's editor. Each dashboard is also a device you can delete.
+  - Weather forecasts on tiles, interactive to-do and shopping lists, and voice timers in the same room (Home Assistant 2026.12+).
+  - A **Frozen** sensor and **Speaker** for announcements on each screen, Portal's Admin at `/portal/admin`, and live dashboards over MCP.
+- **Open Web UI** opens Portal's Admin page at your Home Assistant address, instead of the viewer on port 8000. It also has links to open Admin in a new tab, and to use the browser as a screen.
+- Fix: the app no longer asks for a restart when an update only changes the integration's version.
+
+## 0.2.3
+
+- The app and the integration now share one version number.
+- Portal 0.5.2.
+- A screen that stops waiting to be approved drops off the list after about 20 seconds, instead of five minutes.
+- Shared stores hold up to 10 MiB.
+- Portal's Admin page shows live previews of every screen, and **Show** there keeps a screen's stores.
+
+## 0.1.3
+
+- Portal 0.5.0. Screens stay approved. Restart Home Assistant after this update, then reload the screens that are open once. Later updates reload them by themselves.
+- Calendars show their events, as an agenda or in a page of your own.
+- One browser can be several screens, with `/portal?screen=left` and so on.
+
+## 0.1.2
+
+- Each screen has a **Show** list, to pick a dashboard or a page that Portal saved. Restart Home Assistant after this update.
+
+## 0.1.1
+
+- Screens open at your Home Assistant address, followed by `/portal`.
+- Portal is connected to Home Assistant without a form.
+- A notification when the integration from the Marketplace is too old for the app.
+- Fix: screens could not open Portal when `homeassistant.local` led to an IPv6 address.
+
+## 0.1.0
+
+- First version, with Portal 0.4.3.
