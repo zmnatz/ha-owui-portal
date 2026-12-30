@@ -90,6 +90,9 @@
     "sensor": {
       "dashboard": {
         "name": "Portal"
+      },
+      "picture": {
+        "name": "Picture"
       }
     }
   },
