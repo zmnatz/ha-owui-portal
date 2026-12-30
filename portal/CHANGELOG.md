@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.3.0.19
+## 0.3.0.20
 
-Test build of develop at 0cf3c5d. Not released yet:
+Test build of develop at c60e057. Not released yet:
 
+- chore(deps): bump actions/checkout from 5.1.0 to 7.0.1 (#63)
 - ci: pin actions to commits (#62)
 - refactor: keep the app and the integration on one branch (#59)
 - docs: how to branch and label app and integration work (#58)
