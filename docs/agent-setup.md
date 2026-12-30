@@ -16,7 +16,7 @@ The user already runs Home Assistant OS. If they turn out to run Home Assistant 
 
 Tell the user that this is alpha software: it can break, and a screen is no way to check that a door is locked. They must be a Home Assistant administrator. Then ask them:
 
-1. **Which AI app will make the displays?** Claude, ChatGPT, Gemini, Open WebUI or another one that supports MCP. It is probably the one you are. ChatGPT and Gemini are untested with Portal, so say that it may not work.
+1. **Which AI app will make the displays?** Claude, ChatGPT, Gemini, Open WebUI or another one that supports MCP. It is probably the one you are.
 2. **Which version is in Settings > About?** Read out the installation method and the Core version.
 3. **Can they open Home Assistant away from home, at an `https://` address with a domain name?** Claude, ChatGPT and Gemini connect from the internet, and Claude needs the standard port, 443. If not, help them choose a way of [remote access](https://www.home-assistant.io/docs/configuration/remote/) first.
 4. **Which device will be the screen?** Any tablet, phone, computer or TV with a browser works, on their home network.

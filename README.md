@@ -101,8 +101,6 @@ Connect the AI app you already use to Home Assistant, over MCP:
 
 **[Claude](docs/ai-apps.md#add-it-to-claude) · [ChatGPT](docs/ai-apps.md#add-it-to-chatgpt) · [Gemini](docs/ai-apps.md#add-it-to-gemini) · [Open WebUI](docs/ai-apps.md#add-it-to-open-webui-with-oauth) · [other AI apps](docs/ai-apps.md#other-ai-apps)**
 
-ChatGPT and Gemini are untested.
-
 Then choose what it may show, in **Settings** > **Voice assistants** > **Expose**, under **Assist**. You don't need a voice assistant for this. Home Assistant exposes lights and door sensors by itself, for example, but not locks or the weather.
 
 **Try it** in your AI app:
