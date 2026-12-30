@@ -6,11 +6,11 @@ Issues are tracked in GitHub Issues on `zmnatz/ha-owui-portal`, via the `gh` CLI
 
 ### Branching and labels
 
-Read `docs/agents/branching.md` before you branch, open a pull request or file an issue: app work goes through `app-next`, integration work through `develop`.
+Read `docs/agents/branching.md` before you branch, open a pull request or file an issue: app and integration work both go through `develop`, and `app` and `app-develop` are generated.
 
 ### Branching and labels
 
-Read `docs/agents/branching.md` before you branch, open a pull request or file an issue: app work goes through `app-next`, integration work through `develop`.
+Read `docs/agents/branching.md` before you branch, open a pull request or file an issue: app and integration work both go through `develop`, and `app` and `app-develop` are generated.
 
 ### Triage labels
 
