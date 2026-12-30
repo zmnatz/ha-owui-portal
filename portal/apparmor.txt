@@ -36,6 +36,7 @@ profile portal flags=(attach_disconnected,mediate_deleted) {
   /etc/{hosts,host.conf,resolv.conf,nsswitch.conf,passwd,group,localtime} r,
   /etc/hosts w,
   /usr/share/zoneinfo/** r,
+  /etc/ssl/{,**} r,
   # Read by Python, also just after it switched to Portal's user.
   @{PROC}/@{pid}/fd/ r,
   owner @{PROC}/@{pid}/{mounts,status,stat,cgroup} r,
@@ -77,6 +78,7 @@ profile portal flags=(attach_disconnected,mediate_deleted) {
     /app/.venv/** m,
     /etc/{hosts,host.conf,resolv.conf,nsswitch.conf,passwd,group,localtime,mime.types} r,
     /usr/share/zoneinfo/** r,
+    /etc/ssl/{,**} r,
     owner @{PROC}/@{pid}/{fd/,mounts,status,stat,cgroup,maps} r,
 
     /data/portal/{,**} rwk,
@@ -96,5 +98,6 @@ profile portal flags=(attach_disconnected,mediate_deleted) {
     /usr/local/bin/python3* rix,
     /usr/local/{,**} r,
     /usr/local/lib/** m,
+    /etc/{hosts,host.conf,resolv.conf,nsswitch.conf,passwd,group} r,
   }
 }

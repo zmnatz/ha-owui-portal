@@ -91,7 +91,7 @@ def load_profile(shell):
     if shell:
         end = "  /app/.venv/bin/oportal cx -> server,\n"
         assert end in profile
-        profile = profile.replace(end, f"  /bin/busybox rix,\n  /tmp/** rw,\n{end}")
+        profile = profile.replace(end, f"  /bin/busybox rix,\n  /tmp/** rw,\n  @{{PROC}}/{{,**}} r,\n  ptrace (read),\n{end}")
     command = ["sudo", "apparmor_parser", "--replace"]
     subprocess.run(command, input=profile, text=True, check=True)
 
