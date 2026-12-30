@@ -10,7 +10,7 @@ concurrency:
   group: merge-back
 jobs:
   merge-back:
-    uses: zmnatz/github-workflows/.github/workflows/gitflow-merge-back.yml@v1
+    uses: zmnatz/github-workflows/.github/workflows/gitflow-merge-back.yml@94e3505a6babee8b58a9e1be3fc05e524d52abfb # v1
     with:
       version-command: jq -r .version custom_components/openwebui_portal/manifest.json
     secrets:
