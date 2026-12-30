@@ -4,7 +4,7 @@ name: app-develop
 on:
   push:
     branches: [develop]
-  workflow_dispatch: # after a change on the app branch, or to retry
+  workflow_dispatch: # after a change on app-next, or to retry
 permissions:
   contents: write
 concurrency:
