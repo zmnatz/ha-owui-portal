@@ -19,18 +19,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: ./test.sh -q
-  browser:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        # Admin's sign-in relies on Portal's own form, so on both versions too.
-        portal: ["current", "0.4.3"]
-    env:
-      PORTAL_COMMAND: ${{ matrix.portal != 'current' && format('uvx oportal@{0}', matrix.portal) || '' }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # Here too on both versions: Admin's sign-in fills in Portal's own form.
       - run: ./test.sh --browser -q
   app:
     strategy:

@@ -64,6 +64,12 @@ class Tab:
         await self.page.get_by_role("textbox", name="Password").fill(PASSWORD)
         await self.page.get_by_role("button", name="Log in").click()
 
+    async def sign_out(self):
+        """Sign out, which loads the page again."""
+        async with self.page.expect_event("load"):
+            await self.page.get_by_role("button", name="Sign out").click()
+        await expect(self.key).to_be_visible()
+
     def sent(self, path):
         """Return the requests to a path of Home Assistant."""
         return [request for request in self.requests if URL(request.url).path == path]
@@ -102,7 +108,7 @@ async def unconnected_home(hass, local_auth, hass_client_no_auth):
         local_auth.data.add_auth(name, PASSWORD)
     onboarding = "homeassistant.components.onboarding.async_is_user_onboarded"
     with patch(onboarding, return_value=True):
-        # Both before the server starts, which takes no more static files after that.
+        # All before the server starts, which takes no more static files after that.
         for component in ("frontend", "media_player", DOMAIN):
             assert await async_setup_component(hass, component, {})
         client = await hass_client_no_auth()
@@ -131,13 +137,19 @@ def reader_login(hass, hass_read_only_access_token):
     return hass.auth.async_validate_access_token(hass_read_only_access_token)
 
 
+@pytest.fixture
+async def admin(home, login):
+    """A browser where Admin is open, with an administrator's login."""
+    tab = await home.tab(login.token)
+    await tab.shows_admin()
+    return tab
+
+
 # Signing in
 
 
-async def test_a_login_that_the_browser_keeps(home, login):
-    tab = await home.tab(login.token)
-    await tab.shows_admin()
-    assert not tab.sent("/auth/authorize")
+async def test_a_login_that_the_browser_keeps(admin):
+    assert not admin.sent("/auth/authorize")
 
 
 async def test_the_button(home, login):
@@ -193,74 +205,85 @@ async def test_portal_restarts(hass, unconnected_home, portal, login, tmp_path):
         entry = await connect(hass, app(url))
         tab = await unconnected_home.tab(login.token)
         await tab.shows_admin()
-    # Without Portal, Admin goes back to its form.
-    await expect(tab.key).to_be_visible()
-    with serve(tmp_path, port=URL(url).port) as url:
-        await Portal(url, portal.session).pair("After the restart")
-        await expect(tab.page.get_by_text("After the restart").first).to_be_attached()
-        await tab.shows_admin()
+    try:
+        # Without Portal, Admin goes back to its form.
+        await expect(tab.key).to_be_visible()
+        with serve(tmp_path, port=URL(url).port) as url:
+            await Portal(url, portal.session).pair("After the restart")
+            await expect(tab.page.get_by_text("After the restart").first).to_be_attached()
+            await tab.shows_admin()
+    finally:
         await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_home_assistant_forgets_its_cookies(home, login):
-    tab = await home.tab(login.token)
-    await tab.shows_admin()
-    [cookie] = await tab.context.cookies(f"{home.url}{BASE}")
+async def test_home_assistant_forgets_its_cookies(home, admin):
+    [cookie] = await admin.context.cookies(f"{home.url}{BASE}")
     # After a restart, the browser has a cookie that Home Assistant does not know.
-    await tab.context.add_cookies([{**cookie, "value": "forgotten"}])
-    async with tab.page.expect_response(
+    await admin.context.add_cookies([{**cookie, "value": "forgotten"}])
+    async with admin.page.expect_response(
         lambda response: response.request.method == "POST" and response.url == home.url + BASE
     ) as answer:
         home.drop_connections()
     assert (await answer.value).status == 204
-    await tab.shows_admin()
-    assert [cookie] == await tab.context.cookies(f"{home.url}{BASE}")
+    await admin.shows_admin()
+    assert [cookie] == await admin.context.cookies(f"{home.url}{BASE}")
 
 
-async def test_the_login_is_revoked(hass, home, portal, login):
-    tab = await home.tab(login.token)
-    await tab.shows_admin()
+async def test_the_login_is_revoked(hass, portal, login, admin):
     hass.auth.async_remove_refresh_token(login)
     # Something for Portal to tell Admin, which ends its event stream.
     await portal.pair("Hall")
-    await tab.says(ENDED)
+    await admin.says(ENDED)
 
 
 # The key
 
 
-async def test_the_key_is_not_in_the_page(home, login):
-    tab = await home.tab(login.token)
-    await tab.shows_admin()
-    assert tab.keys() == {OWN["X-API-Key"]}
-    kept = await tab.page.evaluate("JSON.stringify([{ ...localStorage }, { ...sessionStorage }])")
-    assert ADMIN not in kept and ADMIN not in await tab.page.content()
+async def test_the_key_is_not_in_the_page(admin):
+    assert admin.keys() == {OWN["X-API-Key"]}
+    kept = await admin.page.evaluate("JSON.stringify([{ ...localStorage }, { ...sessionStorage }])")
+    assert ADMIN not in kept and ADMIN not in await admin.page.content()
 
 
-async def test_signing_out(home, login):
-    tab = await home.tab(login.token)
-    await tab.shows_admin()
-    await tab.page.clock.install()
-    await tab.page.get_by_role("button", name="Sign out").click()
-    await expect(tab.key).to_be_visible()
+async def test_signing_out(admin):
+    await admin.page.clock.install()
+    await admin.sign_out()
     # Long enough to fill in the key many times.
-    await tab.page.clock.run_for(10_000)
-    await expect(tab.key).to_be_visible()
-    await expect(tab.key).to_have_value("")
-    await tab.page.reload()
-    await tab.shows_admin()
+    await admin.page.clock.run_for(10_000)
+    await expect(admin.key).to_be_visible()
+    await expect(admin.key).to_have_value("")
+    await admin.page.reload()
+    await admin.shows_admin()
 
 
-async def test_a_typed_key(home, login):
-    tab = await home.tab(login.token)
-    await tab.shows_admin()
-    await tab.page.get_by_role("button", name="Sign out").click()
-    await expect(tab.key).to_be_visible()
-    tab.requests.clear()
-    await tab.key.press_sequentially(ADMIN)
-    await tab.key.press("Enter")
-    await tab.shows_admin()
-    assert tab.keys() == {ADMIN}
+async def test_a_typed_key(admin):
+    await admin.sign_out()
+    admin.requests.clear()
+    await admin.key.press_sequentially(ADMIN)
+    await admin.key.press("Enter")
+    await admin.shows_admin()
+    assert admin.keys() == {ADMIN}
+
+
+async def test_a_typed_key_is_left_alone(admin):
+    """When the form is back without signing out, and is being filled in."""
+    await admin.page.clock.install()
+    events = "**/portal/history/events?*"
+    await admin.page.route(events, lambda route: route.abort())
+    await admin.page.reload()
+    # The first try is over, and the next one is a few seconds away.
+    await expect(admin.page.get_by_text("Could not load saved screens")).to_be_visible()
+    await expect(admin.key).to_be_enabled()
+    await admin.key.press("ControlOrMeta+a")
+    await admin.key.press_sequentially(ADMIN)
+    # Long enough to fill in the key again.
+    await admin.page.clock.run_for(10_000)
+    await expect(admin.key).to_have_value(ADMIN)
+    await admin.page.unroute(events)
+    admin.requests.clear()
+    await admin.key.press("Enter")
+    await admin.shows_admin()
+    assert admin.keys() == {ADMIN}
 
 
 async def test_an_old_key_from_a_password_manager(home, login):
