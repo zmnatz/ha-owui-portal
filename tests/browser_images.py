@@ -14,6 +14,8 @@ from homeassistant.helpers import entity_registry as er
 from playwright.async_api import async_playwright, expect
 from yarl import URL
 
+from custom_components.openwebui_portal import cameras
+
 from .browser_admin import login, unconnected_home  # noqa: F401
 from .conftest import DOMAIN, Portal, serve
 from .test_app import app, connect
@@ -172,3 +174,20 @@ async def test_a_link_from_admin(
                 assert response.status == 200 and response.content_type == "image/jpeg"
             finally:
                 await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_a_page_that_goes_on_with_pictures(drawing):
+    """When Home Assistant learns that a screen is an image screen after the page was sent."""
+    _, page, _ = drawing
+    script = Path(cameras.__file__).with_name("pages") / "camera.js"
+    await page.set_content("<div id=box></div>")
+    await page.add_script_tag(content=script.read_text())
+    picture = f"data:image/png;base64,{base64.b64encode(GREEN).decode()}"
+    await page.evaluate("""() => {
+      window.source = { home: 'http://127.0.0.1:1', image: '/x', video: [{ type: 'mjpeg', url: '/x?a' }] };
+      haCamera(document.getElementById('box'), () => source);
+    }""")
+    await expect(page.locator("img")).to_have_attribute("src", re.compile("^http://127.0.0.1:1/x"))
+    await page.evaluate("(image) => { source = { home: null, image, video: [] }; }", picture)
+    await expect(page.locator("img")).to_have_attribute("src", picture, timeout=8000)
+    assert await page.locator("img").count() == 1

@@ -230,14 +230,15 @@ async def test_only_pictures_and_input(browser, passed_on, method, path):
     passed_on.assert_not_called()
 
 
-async def test_a_links_secret_is_not_in_the_log(browser, passed_on, caplog):
+async def test_a_links_secret_is_not_in_the_log(browser, passed_on, caplog, hass_access_token):
     for name in ("", "aiohttp.access"):
         caplog.set_level(logging.DEBUG, name)
     client = await browser()
     for query in ("", "?wait=1", "?x=../../etc", "?x=%09"):
         url = URL(f"{client.make_url('/')}portal/screen/{SECRET}.jpg{query}", encoded=True)
         await client.session.get(url, headers={"Referer": str(url)})
-    await client.post(f"/portal/screen/{SECRET}/input", json={})
+    headers = {"Authorization": f"Bearer {hass_access_token}"}
+    await client.post(f"/portal/screen/{SECRET}/input", json={}, headers=headers)
     assert "/portal/screen/" in caplog.text
     assert "aiohttp.access" in {record.name for record in caplog.records}
     assert SECRET not in caplog.text

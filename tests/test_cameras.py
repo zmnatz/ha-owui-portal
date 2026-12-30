@@ -376,6 +376,28 @@ async def test_pictures_are_made_to_fit(hass, portal, has_devices, setup, add, m
     assert sizes[:3] == [(800, 480), (400, 240), (200, 120)]
 
 
+async def test_a_camera_that_fails_for_a_moment(
+    hass, portal, has_devices, setup, add, monkeypatch
+):
+    monkeypatch.setattr(cameras, "PICTURE_AGE", 0)
+    camera, tries = Doorbell(), []
+    frame = await frame_with(hass, portal, setup, add, camera)
+
+    async def fails(width=None, height=None):
+        tries.append(1)
+
+    camera.async_camera_image = fails
+    # The last picture stays, and a camera that hangs is not asked again right away.
+    for _ in range(3):
+        await make(hass, frame, "Door", entities=["camera.front_door"])
+        assert (await camera_on(portal, frame))["image"] == PICTURE
+    assert len(tries) == 1
+    # It must not pass for a live one for long.
+    monkeypatch.setattr(cameras, "PICTURE_KEPT", 0)
+    await make(hass, frame, "Door", entities=["camera.front_door"])
+    assert (await camera_on(portal, frame))["image"].startswith("/api/camera_proxy/")
+
+
 @pytest.mark.parametrize("camera", [Sharp, Broken])
 async def test_an_address_when_there_is_no_picture_that_fits(
     hass, portal, has_devices, setup, add, monkeypatch, camera

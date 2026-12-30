@@ -1,5 +1,3 @@
-"""Base for a viewer's entities."""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
@@ -45,6 +43,25 @@ class PortalEntity(CoordinatorEntity[PortalCoordinator]):
     def available(self) -> bool:
         """Return whether Portal still knows the viewer."""
         return super().available and self.viewer is not None
+
+
+
+class ImageScreenEntity(PortalEntity):
+    """Image screen picture entity, shows the current picture URL."""
+
+    key = "picture"
+    _attr_entity_registry_visible_default = False
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the state attributes."""
+        viewer = self.viewer
+        if viewer is None or not viewer.image:
+            return {}
+        return {
+            "picture": f"/portal/screen/{viewer.id}.jpg",
+            "picture_png": f"/portal/screen/{viewer.id}.png",
+        }
 
 
 @callback
