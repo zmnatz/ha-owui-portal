@@ -17,7 +17,7 @@ jobs:
       PORTAL_COMMAND: ${{ matrix.portal != 'current' && format('uvx oportal@{0}', matrix.portal) || '' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: ./test.sh -q
   app:
     strategy:
