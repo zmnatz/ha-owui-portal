@@ -25,7 +25,7 @@ from .dashboards import DashboardManager
 from .describe import async_setup_describe
 from .frame import async_setup_cards, async_update_cards
 from .mcp import PortalMcpView
-from .screen import ScreenView, ShortUrlView
+from .screen import async_setup_screens
 from .services import async_setup_services
 from .timers import ScreenTimers
 
@@ -56,13 +56,9 @@ type PortalConfigEntry = ConfigEntry[PortalData]
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register what does not need Portal."""
     async_setup_services(hass)
-    for view in (
-        CameraVideoView(),
-        PortalMcpView(),
-        ScreenView(hass),
-        ShortUrlView(),
-    ):
+    for view in (CameraVideoView(), PortalMcpView()):
         hass.http.register_view(view)
+    async_setup_screens(hass)
     async_setup_admin(hass)
     await async_setup_cards(hass)
     async_setup_describe(hass)

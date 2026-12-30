@@ -28,6 +28,12 @@ from .const import DOMAIN, LOGGER, POLL_INTERVAL
 
 # Starts the identifier of a dashboard's device. Portal's viewer IDs have no colon.
 _DASHBOARD = "dashboard:"
+_IMAGE_MODEL = "Portal image screen"
+
+
+def model_of(viewer: Viewer) -> str:
+    """Return the model of a screen's device, which also tells what it was while offline."""
+    return _IMAGE_MODEL if viewer.image else "Portal viewer"
 
 
 @callback
@@ -119,7 +125,12 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
             dr.async_get(self.hass), self.config_entry.entry_id
         ):
             if viewer_id := viewer_of(device):
-                known[viewer_id] = Viewer(viewer_id, device.name or viewer_id, False)
+                known[viewer_id] = Viewer(
+                    viewer_id,
+                    device.name or viewer_id,
+                    False,
+                    image=device.model == _IMAGE_MODEL,
+                )
         return known
 
     async def _async_update_data(self) -> dict[str, Viewer]:
@@ -147,8 +158,10 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
 
         for viewer_id, viewer in viewers.items():
             device = self.device(viewer_id)
-            if device and device.name != viewer.name:
-                registry.async_update_device(device.id, name=viewer.name)
+            if device and (device.name, device.model) != (viewer.name, model_of(viewer)):
+                registry.async_update_device(
+                    device.id, name=viewer.name, model=model_of(viewer)
+                )
         pages = await asyncio.gather(*(self._async_library(viewer_id) for viewer_id in viewers))
         self.library = dict(zip(viewers, pages, strict=True))
         return viewers

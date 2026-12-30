@@ -10,13 +10,30 @@ Each screen is a device in Home Assistant. It has:
 | **Show** | [Picks another one](#pick-what-a-screen-shows) |
 | **Clear screen** | Clears it, and keeps the dashboard |
 | **Message** | Shows a message over the dashboard |
-| **Speaker** | Plays [announcements](#announcements) |
+| **Speaker** | Plays [announcements](#announcements). Not on [devices without a browser](#devices-without-a-browser) |
 
 To add one, see [Add screens](../README.md#2-set-up-a-screen).
 
 ## Several screens in one browser
 
 For frames side by side on a Home Assistant dashboard, for example, add a name of your choice to each address: `/portal?screen=left`, `/portal?screen=right`. Use lowercase letters and digits. Each is added as a screen of its own.
+
+## Devices without a browser
+
+An e-ink frame, an ESP32 display or a photo frame can show a screen as a picture, which Portal draws for it. Portal calls this an image screen. It needs a Portal of your own that has Chromium, such as its `:chromium` Docker image. The app cannot draw these yet.
+
+1. Open [Portal's Admin page](#open-portals-admin-page) at your Home Assistant address.
+2. Select **Devices** > **Add device** > **Image link**, and enter the size of the display.
+3. Copy the link into the device. It looks like `http://homeassistant.local:8123/portal/screen/<secret>.jpg`. For PNG, change `.jpg` to `.png`.
+
+The screen appears in Home Assistant by itself, and you put dashboards on it like on any other. Good to know:
+
+- **The link is the login.** Anyone with it who is on your home network can see the screen. The integration keeps it out of Home Assistant's log. To replace it, use **New link** in the device's menu in Admin.
+- **A camera is a picture** instead of live video. On a dashboard, a new one comes about every minute. Portal pages can't reach your home network when they are drawn, so Home Assistant sends the picture along. It is made smaller if needed, because Portal takes 64 KiB of values for a screen.
+- **Connected turns off after about two minutes without a request,** also if the device just waits longer between pictures. Its dashboard goes on getting values, so the next picture is up to date. Messages, cameras and voice timers that go over the dashboard only reach it while it is connected, and may be gone before a slow device asks again.
+- **Touch and buttons:** if you turn this on in Admin, the device can send what is tapped to `/portal/screen/<secret>/input`.
+
+[Portal's guide](https://github.com/open-webui/portal/blob/main/GUIDE.md#image-links) has an example for ESPHome, and more about the requests. In its links, put your Home Assistant address and `/portal` before `/screen/`.
 
 ## Pick what a screen shows
 

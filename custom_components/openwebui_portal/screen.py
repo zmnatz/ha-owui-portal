@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from collections.abc import Callable
 from http import HTTPStatus
@@ -12,7 +13,7 @@ import aiohttp
 from aiohttp import hdrs, web
 from homeassistant.components.http import KEY_HASS, HomeAssistantView
 from homeassistant.const import CONF_URL
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.network import is_cloud_connection
 from homeassistant.util.network import is_local
@@ -22,6 +23,9 @@ from .api import cookie_name
 from .const import DOMAIN
 
 SHORT_URL = "/portal"
+# Followed by what Portal has after /screen/, in the link of a device that can only
+# show pictures. A person may have to type it into that device.
+PICTURE_URL = f"{SHORT_URL}/screen"
 # A browser is one screen. With ?screen=<name> it can be several, each with a
 # cookie of its own, for frames next to each other on one page.
 _SCREEN = "[a-z0-9]{1,32}"
@@ -40,6 +44,10 @@ PAGE_FILE = re.compile(rf"/page-([\w-]+)({PAGE_FILES})")
 _ROUTES = {
     "GET": re.compile(rf"{VIEWER}|{PAGE_FILES}|/pairings/{NAME}"),
     "POST": re.compile(rf"/pairings|/viewers/{NAME}(?:/media)?"),
+}
+_PICTURE_ROUTES = {
+    "GET": re.compile(r"/[\w-]+\.(?:jpg|png)"),
+    "POST": re.compile(r"/[\w-]+/input"),
 }
 _REQUEST = (
     *("Accept", "Content-Length", "Content-Type", "If-Modified-Since", "If-None-Match"),
@@ -233,12 +241,14 @@ class PortalPageView(HomeAssistantView):
                     if name in upstream.headers
                 }
                 is_page = path == self.page
-                if upstream.status == HTTPStatus.OK and (is_page or rewrite):
+                changes = upstream.status == HTTPStatus.OK and (is_page or rewrite)
+                if changes or (rewrite and upstream.status == HTTPStatus.CREATED):
                     # These are about what Portal sent.
                     for name in ("Content-Length", "ETag", "Last-Modified"):
                         kept.pop(name, None)
                     if rewrite and not is_page:
-                        return web.Response(body=rewrite(await upstream.read()), headers=kept)
+                        body = rewrite(await upstream.read())
+                        return web.Response(status=upstream.status, body=body, headers=kept)
                     shim = _SHIM % (json.dumps(base), json.dumps(page_base or base))
                     page = (await upstream.text()).replace(
                         "<head>", "<head>" + shim + extra_head, 1
@@ -315,3 +325,65 @@ class ScreenView(PortalPageView):
         )
 
     post = get
+
+
+class PictureView(PortalPageView):
+    """Pictures of a screen, for a device without a browser, and what is tapped on it.
+
+    The secret in the link is all that such a device has, and Portal checks it.
+    """
+
+    name = f"{DOMAIN}:picture"
+    url = f"{PICTURE_URL}{{path:/.*}}"
+    # None of what this passes on is a page.
+    page = ""
+    response_headers = (*RESPONSE_HEADERS, "X-Content-Type-Options")
+
+    async def get(self, request: web.Request, path: str) -> web.StreamResponse:
+        """Pass on a picture, or an input."""
+        path = request.rel_url.raw_path.removeprefix(PICTURE_URL)
+        if not _PICTURE_ROUTES[request.method].fullmatch(path):
+            raise web.HTTPNotFound
+        if (refused := refuse_away(request)) is not None:
+            return refused
+        if request.method != "GET" and not same_origin(request):
+            raise web.HTTPForbidden
+        entries = request.app[KEY_HASS].config_entries.async_loaded_entries(DOMAIN)
+        if not entries:
+            return not_connected()
+        server = URL(entries[0].data[CONF_URL])
+        return await self._fetch(request, server, f"/screen{path}", base=PICTURE_URL)
+
+    post = get
+
+
+class _HideLinks(logging.Filter):
+    """Keep the links to pictures out of the log. Whoever has one can see the screen."""
+
+    _secret = re.compile(rf"({PICTURE_URL}/)[\w-]+")
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        """Take the secret out of a message, and let it through."""
+        message = record.getMessage()
+        if PICTURE_URL in message:
+            record.msg, record.args = self._secret.sub(r"\1...", message), ()
+        return True
+
+
+_HIDE_LINKS = _HideLinks()
+# Those that write the address of a request. A filter only sees what its own logger gets.
+_REQUEST_LOGGERS = (
+    "aiohttp.access",
+    "homeassistant.components.http.ban",
+    "homeassistant.components.http.security_filter",
+    "homeassistant.helpers.http",
+)
+
+
+@callback
+def async_setup_screens(hass: HomeAssistant) -> None:
+    """Register the addresses that screens use."""
+    for name in _REQUEST_LOGGERS:
+        logging.getLogger(name).addFilter(_HIDE_LINKS)
+    for view in (ScreenView(hass), ShortUrlView(), PictureView(hass)):
+        hass.http.register_view(view)

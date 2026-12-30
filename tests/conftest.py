@@ -43,8 +43,11 @@ def _portal_command() -> str:
 
 
 @contextlib.contextmanager
-def serve(folder, key=ADMIN, port=None, approval=True):
-    """Run Portal with its data in a folder, on a free port unless one is given."""
+def serve(folder, key=ADMIN, port=None, approval=True, chromium="/bin/false"):
+    """Run Portal with its data in a folder, on a free port unless one is given.
+
+    It can add image screens, but only draws them with a real Chromium.
+    """
     pytest_socket.enable_socket()
     if port is None:
         with socket.socket() as probe:
@@ -61,6 +64,7 @@ def serve(folder, key=ADMIN, port=None, approval=True):
             **os.environ,
             "PORTAL_FORWARDED_ALLOW_IPS": "127.0.0.1",
             "PORTAL_REQUIRE_APPROVAL": str(approval).lower(),
+            "PORTAL_CHROMIUM": chromium,
         },
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -145,6 +149,12 @@ class Portal:
             assert response.status < 300, await response.text()
         self.readers.append(asyncio.create_task(self._draw(viewer, client, stream, headers)))
         return viewer
+
+    async def image_screen(self, name, **options):
+        """Add a screen for a device without a browser. Return its ID and link."""
+        body = {"name": name, "image": {"width": 800, "height": 480, **options}}
+        made = await self.call("POST", "/admin/screens", body)
+        return made["id"], made["url"]
 
     async def _draw(self, viewer, client, stream, headers):
         """Answer pages that wait for one, as a browser does, unless it is frozen."""

@@ -8,6 +8,22 @@ window.haCamera = (box, latest) => {
     here.pathname.startsWith('/api/openwebui_portal/') ? here : latest().home ?? here).href;
   let index = -1, stop = () => {};
 
+  // Portal draws this page on a server, for a screen that only shows pictures. The next
+  // picture comes along with the values.
+  if (!latest().video.length) {
+    const element = document.createElement('img');
+    let shown;
+    const update = () => {
+      const image = latest()?.image;
+      if (image && image !== shown) element.src = at(shown = image);
+    };
+    element.style.cssText = 'display:block;width:100%;height:100%;object-fit:contain';
+    box.append(element);
+    update();
+    const timer = setInterval(update, 1000);
+    return () => { clearInterval(timer); element.remove(); };
+  }
+
   async function connect(address, video, signal) {
     const { configuration, dataChannel } = await (await fetch(address, { signal })).json();
     const peer = new RTCPeerConnection(configuration), media = new MediaStream(), early = [];

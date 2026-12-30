@@ -1,6 +1,7 @@
 """Portal's Admin at Home Assistant's address, for administrators who are signed in."""
 
 import asyncio
+import re
 from unittest.mock import patch
 
 import pytest
@@ -213,6 +214,36 @@ async def test_add_device_shows_home_assistants_address(
     other = await admin.request("GET", "/admin/screens", {**OWN, "Host": "other.example"})
     assert (await other.json())["qr"] != info["qr"]
     assert (await admin.get("/admin/screens", {"X-API-Key": "wrong"})).status == 401
+
+
+async def test_image_links_have_home_assistants_address(
+    portal, has_devices, browser, hass_access_token
+):
+    """Made in Admin, a link works on a device that only reaches Home Assistant."""
+    admin = await browser(hass_access_token)
+    headers = {**OWN, "Host": "ha.example:8123"}
+
+    async def ask(path, status, body=None):
+        response = await admin.request("POST", path, headers, json=body)
+        assert response.status == status, await response.text()
+        return await response.json()
+
+    image = {"width": 800, "height": 480}
+    made = await ask("/admin/screens", 201, {"name": "Frame", "image": image})
+    assert made["name"] == "Frame"
+    renewed = await ask(f"/admin/screens/{made['id']}/link", 200)
+    paths = []
+    for url in (made["url"], renewed["url"]):
+        start, path = url[: len("http://ha.example:8123")], url[len("http://ha.example:8123") :]
+        assert start == "http://ha.example:8123"
+        assert re.fullmatch(r"/portal/screen/[\w-]{43}\.jpg", path)
+        paths.append(path)
+    # Portal knows the new link, and cannot draw without Chromium. The old one is gone.
+    statuses = [(await admin.client.get(path)).status for path in paths]
+    assert statuses == [404, 503]
+    # What goes wrong is told as Portal tells it.
+    response = await admin.request("POST", "/admin/screens", headers, json={"name": "Frame"})
+    assert response.status == 422 and "detail" in await response.json()
 
 
 @pytest.mark.parametrize(

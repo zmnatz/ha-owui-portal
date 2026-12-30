@@ -14,14 +14,16 @@ from homeassistant.components.media_player import (
     MediaPlayerState,
     MediaType,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import PortalConfigEntry, pages
 from .api import Viewer
-from .const import SOUND_LIMIT
+from .const import DOMAIN, SOUND_LIMIT
 from .entity import PortalEntity, async_add_per_viewer
 
 _SPEECH = "/api/tts_proxy/"
@@ -33,7 +35,24 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the speakers."""
-    async_add_per_viewer(entry, async_add_entities, ScreenSpeaker)
+    async_add_per_viewer(
+        entry, async_add_entities, ScreenSpeaker, fits=lambda viewer: not viewer.image
+    )
+    coordinator = entry.runtime_data.coordinator
+    registry = er.async_get(hass)
+
+    @callback
+    def remove_from_image_screens() -> None:
+        """Remove speakers from before it was known that a screen only shows pictures."""
+        for viewer in coordinator.data.values():
+            unique_id = f"{viewer.id}_{ScreenSpeaker.key}"
+            if viewer.image and (
+                entity_id := registry.async_get_entity_id(Platform.MEDIA_PLAYER, DOMAIN, unique_id)
+            ):
+                registry.async_remove(entity_id)
+
+    remove_from_image_screens()
+    entry.async_on_unload(coordinator.async_add_listener(remove_from_image_screens))
 
 
 class ScreenSpeaker(PortalEntity, MediaPlayerEntity):

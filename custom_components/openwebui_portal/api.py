@@ -40,7 +40,10 @@ class PortalNotFoundError(PortalError):
 
 @dataclass(frozen=True, slots=True)
 class Viewer:
-    """A browser paired with Portal."""
+    """A browser paired with Portal, or a device that only shows pictures.
+
+    Portal draws those itself, and calls them image screens.
+    """
 
     id: str
     name: str
@@ -48,6 +51,7 @@ class Viewer:
     width: int | None = None
     height: int | None = None
     theme: str | None = None
+    image: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +94,20 @@ class Screen:
 
     content: str | None
     overlays: list[str]
+
+
+def _offline(item: dict[str, Any]) -> Viewer:
+    """Return a paired viewer, of which only the size of an image screen is known."""
+    # How Portal draws it, from 0.6.
+    image = item.get("image") or {}
+    return Viewer(
+        item["id"],
+        item["name"],
+        False,
+        image.get("width"),
+        image.get("height"),
+        image=bool(image),
+    )
 
 
 def cookie_name(server: URL) -> str:
@@ -205,7 +223,7 @@ class PortalClient:
             else:
                 complete = listing["required"]
                 paired = {
-                    item["id"]: Viewer(item["id"], item["name"], False)
+                    item["id"]: _offline(item)
                     for item in listing["paired"]
                     if item.get("screen", True)
                 }
@@ -223,6 +241,8 @@ class PortalClient:
                 item["width"],
                 item["height"],
                 item["theme"],
+                # New in Portal 0.6.
+                item.get("image", False),
             )
             for item in state["viewers"]
             # Not `screen`, which is also false while a browser has it turned off.

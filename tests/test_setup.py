@@ -330,3 +330,38 @@ async def test_attributes_that_are_not_json(hass, portal, setup):
     shown = (await portal.data(viewer))["states"]["climate.hall"]["attributes"]
     assert shown["modes"] == ["heat"] and shown["fine"] == odd["fine"] and shown["none"] is None
     assert shown["at"].startswith("2026-12-29T00:00") and shown["huge"] == str(2**70)
+
+
+async def test_an_image_screen_has_no_speaker(hass, portal, has_devices, setup):
+    tablet, _ = await portal.pair("Tablet")
+    frame, _ = await portal.image_screen("Frame")
+    registry = er.async_get(hass)
+
+    def speaker(viewer):
+        return registry.async_get_entity_id("media_player", DOMAIN, f"{viewer}_speaker")
+
+    entry = await setup()
+    assert speaker(tablet) and not speaker(frame)
+    assert device(hass, frame).name == "Frame"
+    assert state(hass, "binary_sensor", frame, "connected") == "off"
+
+    # One that an earlier version made goes away.
+    registry.async_get_or_create(
+        "media_player", DOMAIN, f"{frame}_speaker", config_entry=entry
+    )
+    assert speaker(frame)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert speaker(tablet) and not speaker(frame)
+
+
+async def test_a_limited_key_remembers_image_screens(hass, portal, has_devices, setup):
+    """It does not list screens that are offline, as an image screen often is."""
+    frame, _ = await portal.image_screen("Frame")
+    entry = await setup()
+    key = await portal.call("POST", "/admin/keys", {"name": "HA", "viewers": [frame]})
+    hass.config_entries.async_update_entry(entry, data={**entry.data, "api_key": key["key"]})
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert state(hass, "binary_sensor", frame, "connected") == "off"
+    assert state(hass, "media_player", frame, "speaker") is None

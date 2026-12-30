@@ -4,6 +4,7 @@
 
 - Portal 0.8.0, in which Portal's Admin calls screens devices. Restart Home Assistant after this update. Install the integration's update before the app's: with an older integration, Admin cannot manage screens, and a device without a screen stops the integration.
 - Portal's Admin page has **Add device**, with a QR code to open Portal on a tablet. You can give screens tags, so that AI apps can send a page to several at once.
+- Integration: screens for devices without a browser, such as an e-ink frame or an ESP32, work at your Home Assistant address. Make an [image link](https://github.com/zmnatz/ha-owui-portal/blob/main/docs/screens.md#devices-without-a-browser) in Portal's Admin page. This needs a Portal of your own with Chromium: the app cannot draw these yet. They show a camera as a picture, and no longer have a **Speaker**. Restart Home Assistant after this update.
 - Integration: fix: you can create stores in Portal's Admin page.
 - Integration: fix: **Open Portal** in Portal's Admin page opens Portal, instead of Home Assistant.
 - Integration: dev builds are now GitHub pre-releases. Testers can turn on **Include pre-releases** in the Marketplace to install and update them, instead of running an update action.

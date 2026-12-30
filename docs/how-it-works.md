@@ -49,8 +49,10 @@ Portal accepts 64 KiB of values for a screen. If a dashboard has more, the hourl
 
 Pictures and video don't go through Portal. The page gets the camera's addresses in Home Assistant along with the values, and the screen loads the video from there, or straight from the camera with WebRTC. Home Assistant only starts a stream when a page asks for it, which is when the video can be seen. The addresses change every five minutes.
 
+[Devices without a browser](screens.md#devices-without-a-browser) are the exception. Portal draws their pages on its server, where a page can't reach your home network. So Home Assistant takes a picture and sends that to Portal along with the values, at most every 10 seconds, and Portal keeps the latest one with them.
+
 ## What a screen may show
 
 - **A dashboard that an assistant made** only shows entities that are exposed to that assistant. If you stop exposing one, it shows as unavailable from the next time values are sent, which is within about a minute. The events of a calendar go at the next check for changes.
 - **A dashboard that an automation made** with `make_dashboard` can show any entity.
-- **Attributes that can hold credentials** are left out, such as access tokens. A camera is the exception: a page that may show it gets [addresses that work for ten minutes at most](#cameras).
+- **Attributes that can hold credentials** are left out, such as access tokens. A camera is the exception: a page that may show it gets [addresses that work for ten minutes at most, or a picture](#cameras).

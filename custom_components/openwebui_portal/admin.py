@@ -28,6 +28,7 @@ from .screen import (
     NAME,
     PAGE_FILE,
     PAGE_FILES,
+    PICTURE_URL,
     RESPONSE_HEADERS,
     PortalPageView,
     goes_up,
@@ -47,6 +48,8 @@ PAGE = "/admin"
 _DEVICES = "viewers|devices"
 # Where it says at which address a new screen finds Portal.
 _ADD_SCREEN = "/admin/screens"
+# Where it makes the link of a screen for a device without a browser.
+_MAKES_LINK = re.compile(rf"{_ADD_SCREEN}(?:/{NAME}/link)?")
 _ROUTES = {
     "GET": re.compile(
         rf"{PAGE}|/_app/(?:{NAME}/)*{NAME}|/pwa/{NAME}|/events|{PAGE_FILES}"
@@ -209,6 +212,15 @@ def _with_address(address: str, info: bytes) -> bytes:
     return json.dumps(json.loads(info) | {"url": address, "qr": qr}).encode()
 
 
+def _with_link(origin: URL, made: bytes) -> bytes:
+    """Have Admin show an image screen's link at Home Assistant's address."""
+    result = json.loads(made)
+    # A Google Cast device has no link to show.
+    if "url" in result:
+        result["url"] = f"{origin}{PICTURE_URL}/{URL(result['url']).name}"
+    return json.dumps(result).encode()
+
+
 class AdminShortUrlView(HomeAssistantView):
     """An address for Admin that is easy to type."""
 
@@ -332,6 +344,8 @@ class AdminView(PortalPageView):
         rewrite = None
         if request.method == "GET" and path == _ADD_SCREEN:
             rewrite = partial(_with_address, f"{request.url.origin()}{SCREEN_URL}")
+        elif request.method == "POST" and _MAKES_LINK.fullmatch(path):
+            rewrite = partial(_with_link, request.url.origin())
         return await self._fetch(
             request,
             URL(entries[0].data[CONF_URL]),

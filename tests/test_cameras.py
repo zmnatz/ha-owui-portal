@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from base64 import b64encode
 from datetime import timedelta
 
 import pytest
@@ -38,6 +39,20 @@ class Doorbell(Camera):
 
     async def async_camera_image(self, width=None, height=None):
         return b"picture"
+
+
+class Sharp(Doorbell):
+    """A camera with pictures that are too big for the values of a page."""
+
+    async def async_camera_image(self, width=None, height=None):
+        return b"x" * 200_000
+
+
+class Broken(Doorbell):
+    """A camera that gives no picture."""
+
+    async def async_camera_image(self, width=None, height=None):
+        return None
 
 
 class Streaming(Doorbell):
@@ -297,3 +312,92 @@ async def test_a_page_connects_to_the_camera(
 
     camera.broken = True
     assert (await client.post(url, data="the offer")).status == 502
+
+
+PICTURE = f"data:image/jpeg;base64,{b64encode(b'picture').decode()}"
+
+
+async def frame_with(hass, portal, setup, add, *cameras_):
+    """Show a dashboard with cameras on an image screen. Return the screen."""
+    frame, _ = await portal.image_screen("Frame")
+    await setup()
+    for camera in cameras_:
+        await add(camera)
+    await make(hass, frame, "Door", entities=[camera.entity_id for camera in cameras_])
+    return frame
+
+
+async def camera_on(portal, viewer, entity_id="camera.front_door"):
+    return (await portal.data(viewer))["states"][entity_id]["camera"]
+
+
+async def test_an_image_screen_gets_a_picture(hass, portal, has_devices, setup, add):
+    """Portal draws it on the server, where a page cannot load anything from Home Assistant."""
+    tablet = await portal.connect("Kitchen")
+    frame = await frame_with(hass, portal, setup, add, Streaming())
+    assert await camera_on(portal, frame) | {"home": None} == {
+        "home": None,
+        "image": PICTURE,
+        "video": [],
+    }
+    await make(hass, tablet, "Door", entities=["camera.front_door"])
+    assert kinds(await camera_on(portal, tablet)) == ["hls", "mjpeg"]
+
+
+async def test_a_new_picture_follows(hass, portal, has_devices, setup, add, monkeypatch):
+    monkeypatch.setattr(cameras, "PICTURE_AGE", 0)
+    camera = Doorbell()
+    frame = await frame_with(hass, portal, setup, add, camera)
+
+    async def newer(width=None, height=None):
+        return b"newer"
+
+    camera.async_camera_image = newer
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    encoded = b64encode(b"newer").decode()
+    await portal.values(frame, lambda s: encoded in s["camera.front_door"]["camera"]["image"])
+
+
+async def test_pictures_are_made_to_fit(hass, portal, has_devices, setup, add, monkeypatch):
+    """Portal takes 64 KiB of values for a screen, for all cameras together."""
+    sizes = []
+
+    def scale(image, width, height):
+        # Eight times as small each way at most, as Home Assistant does it.
+        sizes.append((width, height))
+        return image.content[: len(image.content) * width * height // (800 * 480)]
+
+    monkeypatch.setattr("homeassistant.components.camera.img_util.scale_jpeg_camera_image", scale)
+    doors = [Sharp("camera.front_door"), Sharp("camera.back_door")]
+    frame = await frame_with(hass, portal, setup, add, *doors)
+    for camera in doors:
+        image = (await camera_on(portal, frame, camera.entity_id))["image"]
+        assert image.startswith("data:image/jpeg;base64,eHh4")
+    assert sizes[:3] == [(800, 480), (400, 240), (200, 120)]
+
+
+@pytest.mark.parametrize("camera", [Sharp, Broken])
+async def test_an_address_when_there_is_no_picture_that_fits(
+    hass, portal, has_devices, setup, add, monkeypatch, camera
+):
+    monkeypatch.setattr(
+        "homeassistant.components.camera.img_util.scale_jpeg_camera_image",
+        lambda image, *_: image.content,
+    )
+    frame = await frame_with(hass, portal, setup, add, camera())
+    found = await camera_on(portal, frame)
+    assert found["image"].startswith("/api/camera_proxy/camera.front_door?") and not found["video"]
+
+
+async def test_popup_with_a_picture(hass, portal, has_devices, setup, add, popups):
+    tablet = await portal.connect("Kitchen")
+    frame, _ = await portal.image_screen("Frame")
+    await setup()
+    await add(Streaming())
+    # Without Chromium, Portal has nowhere to put it.
+    with pytest.raises(HomeAssistantError, match="Frame"):
+        await show(hass, tablet, frame)
+    seen = {tuple(kinds(source)): source["image"] for _, source in popups}
+    assert seen[()] == PICTURE
+    assert seen["hls", "mjpeg"].startswith("/api/camera_proxy/")
+    assert await overlays(portal, tablet) == {cameras.OVERLAY}
