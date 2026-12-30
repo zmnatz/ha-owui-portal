@@ -109,10 +109,10 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
         form, data = await self._async_form("user", user_input, {})
         return form or self.async_create_entry(title="Open WebUI Portal", data=data)
 
-    async def _async_find_app(self) -> bool:
-        """Use an app that runs and announced itself before the integration was here.
+    async def _async_find_app(self, slug: str | None = None) -> bool:
+        """Use an app that runs, or the one with this slug, as the Supervisor knows it now.
 
-        Home Assistant only discovers it again after a restart, but it opens this
+        Home Assistant only discovers an app again after a restart, but it opens this
         flow as soon as the integration is installed.
         """
         if not is_hassio(self.hass):
@@ -122,7 +122,7 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
         except SupervisorError:
             return False
         for message in found:
-            if message.service != DOMAIN:
+            if message.service != DOMAIN or slug not in (None, message.addon):
                 continue
             self._set_app(message.addon, message.config)
             if not await self._async_check(self._app):
@@ -144,6 +144,9 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
         """Change the address or key."""
         entry = self._get_reconfigure_entry()
         form, data = await self._async_form("reconfigure", user_input, entry.data)
+        if data and data[CONF_URL] != entry.data[CONF_URL]:
+            # Another server, so the app must not take its place at the next start.
+            data.pop(CONF_APP, None)
         return form or self.async_update_reload_and_abort(entry, data=data)
 
     async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
@@ -183,7 +186,9 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             if self._async_current_entries(include_ignore=False):
                 return self.async_abort(reason="single_instance_allowed")
-            if not (errors := await self._async_check(self._app)):
+            errors = await self._async_check(self._app)
+            # The app can have a new key since it was offered.
+            if not errors or await self._async_find_app(self._app[CONF_APP]):
                 # The app asks for the integration in a notification with this ID.
                 persistent_notification.async_dismiss(self.hass, DOMAIN)
                 return self.async_create_entry(title="Open WebUI Portal", data=self._app)

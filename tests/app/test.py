@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -47,6 +48,12 @@ def config(command):
     )
 
 
+def map_mode():
+    """Return how the Supervisor mounts the configuration folder: read-only unless told otherwise."""
+    text = (ROOT / "portal" / "config.yaml").read_text()
+    return "rw" if re.search(r"^\s*read_only: false$", text, re.M) else "ro"
+
+
 def start(*extra):
     docker("rm", "-f", NAME, check=False)
     if APPARMOR:
@@ -55,7 +62,7 @@ def start(*extra):
         *("run", "-d", "--init", "--name", NAME, "--hostname", "abc-portal"),
         *("--network", NAME, "-e", "SUPERVISOR_TOKEN=supervisor-token"),
         *("-p", "127.0.0.1::8000", "-v", f"{NAME}-data:/data"),
-        *("-v", f"{NAME}-config:/private/homeassistant:ro", *extra, IMAGE),
+        *("-v", f"{NAME}-config:/private/homeassistant:{map_mode()}", *extra, IMAGE),
     )
     port = docker("port", NAME, "8000").split(":")[-1]
     return f"http://127.0.0.1:{port}"
@@ -148,7 +155,7 @@ def main():
     assert viewers(url, key) == 200 and viewers(url, "wrong") == 401
     message = second["body"]["message"]
     assert "add the integration from the Marketplace](https://my.home-assistant.io/" in message
-    assert not config("ls /config"), "wrote to Home Assistant's configuration"
+    assert map_mode() == "ro" and not config("ls /config"), "wrote to Home Assistant's configuration"
     assert key not in docker("logs", NAME)
 
     # Names like homeassistant.local can lead to either.
@@ -160,7 +167,7 @@ def main():
         *("exec", f"{NAME}-supervisor", "python", "-c"),
         "import urllib.request as u; print(u.urlopen('http://abc-portal:8099/x').read().decode())",
     )
-    assert 'href="/portal/admin"' in page and 'href="/portal"' in page, page
+    assert "Marketplace" in page and 'href="/portal/admin"' in page and 'href="/portal"' in page, page
     owner = sh("for p in /proc/[0-9]*; do grep -qa '[i]ngress.py' $p/cmdline"
                " && echo $(stat -c %u $p) $(tr -d '\\0' < $p/environ | grep -c SUPERVISOR); done")
     assert owner == "10001 0", owner

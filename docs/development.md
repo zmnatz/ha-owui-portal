@@ -12,7 +12,7 @@ Every push to `develop` builds the app, on the generated [`app-develop`](https:/
 
 1. Back up Home Assistant.
 2. If you have the released app, stop it and turn off **Start on boot**.
-3. Delete the **Open WebUI Portal** entry in **Settings** > **Devices & services**, and uninstall the integration in the Marketplace.
+3. Delete the **Open WebUI Portal** entry in **Settings** > **Devices & services**, and uninstall the integration in the Marketplace. If `/config/custom_components/openwebui_portal` is still there, delete it.
 4. Add the app repository:
 
    [![Add the develop app repository to your Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fzmnatz%2Fha-owui-portal%23app-develop)

@@ -16,7 +16,7 @@ Then ask it for something: see [prompts to copy](https://github.com/zmnatz/ha-ow
 
 If an earlier version of the app installed the integration, install it from the Marketplace once, over the one you have. Your screens and dashboards stay.
 
-If you already connected the integration to another Portal server, the app leaves that alone. Delete the integration's entry first to use the app instead. Screens and saved pages do not move over.
+To use another Portal server, stop the app before you add the integration. If you already connected the integration to another server, the app leaves that alone. Delete the integration's entry first to use the app instead. Screens and saved pages do not move over.
 
 ## Options
 

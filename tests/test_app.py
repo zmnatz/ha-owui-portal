@@ -8,7 +8,7 @@ import aiohttp
 import pytest
 from aiohasupervisor import SupervisorError
 from homeassistant.components import persistent_notification
-from homeassistant.config_entries import SOURCE_HASSIO, SOURCE_USER
+from homeassistant.config_entries import SOURCE_HASSIO, SOURCE_RECONFIGURE, SOURCE_USER
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
@@ -231,6 +231,37 @@ async def test_adding_the_integration_while_the_app_is_offered(hass, portal, sup
     assert result["type"] == "create_entry"
     assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)
     await hass.config_entries.async_unload(result["result"].entry_id)
+
+
+async def test_new_key_while_the_app_is_offered(hass, portal, supervisor):
+    form = await discover(hass, app(portal.url, "old-key"))
+    configure = hass.config_entries.flow.async_configure
+    supervisor.append(known_app(portal.url, slug="other"))
+    result = await configure(form["flow_id"], {})
+    assert result["errors"] == {"base": "invalid_auth"}
+    supervisor.append(known_app(portal.url))
+    result = await configure(form["flow_id"], {})
+    assert result["type"] == "create_entry" and result["data"]["api_key"] == ADMIN
+    assert result["data"]["app"] == "abc_portal"
+    await hass.async_block_till_done()
+    await hass.config_entries.async_unload(result["result"].entry_id)
+
+
+async def test_app_does_not_replace_a_server_chosen_later(hass, portal, tmp_path):
+    entry = await connect(hass, app(portal.url))
+    (tmp_path / "other").mkdir()
+    with serve(tmp_path / "other") as other:
+        form = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id}
+        )
+        result = await hass.config_entries.flow.async_configure(
+            form["flow_id"], {"url": other, "api_key": ADMIN}
+        )
+        assert result["reason"] == "reconfigure_successful"
+        await hass.async_block_till_done()
+        result = await discover(hass, app(portal.url))
+        assert result["reason"] == "single_instance_allowed" and entry.data["url"] == other
+        await hass.config_entries.async_unload(entry.entry_id)
 
 
 @pytest.mark.parametrize("known", [[], ["down"], [known_app("http://127.0.0.1:1")]])
