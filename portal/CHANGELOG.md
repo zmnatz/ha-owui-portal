@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.3.0.25
+## 0.3.0.26
 
-Test build of develop at 0be9bbd. Not released yet:
+Test build of develop at 6f7f010. Not released yet:
 
+- docs: say what Portal and this repository are, and lead with prompts (#72)
 - feat: live cameras on screens, as a pop-up or in a page (#73)
 - feat: one changelog for the app and the integration (#70)
 - feat: require a Home Assistant login for Portal's Admin (#66)

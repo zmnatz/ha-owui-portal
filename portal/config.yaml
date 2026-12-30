@@ -1,7 +1,7 @@
 name: Open WebUI Portal (develop)
-version: "0.3.0.25"
+version: "0.3.0.26"
 slug: portal
-description: Live dashboards on your tablets and screens, made by your assistant
+description: Describe a display, and AI puts it on your tablets and screens, with live values
 url: https://github.com/zmnatz/ha-owui-portal
 stage: experimental
 arch:
@@ -14,16 +14,12 @@ ingress: true
 panel_icon: mdi:monitor-dashboard
 discovery:
   - openwebui_portal
-# Only for notifications: to restart after installing the integration, or that it is too old.
+# Only for a notification, to add the integration from the Marketplace.
 homeassistant_api: true
 map:
   - type: homeassistant_config
-    read_only: false
-    # In a folder that only root can open. Portal does not run as root.
+    # To see whether the integration is there. In a folder that only root can open. Portal does not run as root.
     path: /private/homeassistant
-options:
-  install_integration: true
 schema:
-  install_integration: bool
   admin_api_key: password?
   trusted_proxies: str?

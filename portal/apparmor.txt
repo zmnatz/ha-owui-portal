@@ -32,7 +32,6 @@ profile portal flags=(attach_disconnected,mediate_deleted) {
   /app/{,**} r,
   /private/ r,
   /private/run.py r,
-  /private/integration/{,**} r,
   /etc/{hosts,host.conf,resolv.conf,nsswitch.conf,passwd,group,localtime} r,
   /etc/hosts w,
   /usr/share/zoneinfo/** r,
@@ -46,10 +45,8 @@ profile portal flags=(attach_disconnected,mediate_deleted) {
   /data/admin_key rw,
   /data/portal/ rw,
 
-  # Of Home Assistant's configuration, only the integration.
-  /private/homeassistant/ r,
-  /private/homeassistant/custom_components/ rw,
-  /private/homeassistant/custom_components/{openwebui_portal,.openwebui_portal.new,.openwebui_portal.old}/{,**} rw,
+  # Of Home Assistant's configuration, only whether the integration is there.
+  /private/homeassistant/custom_components/openwebui_portal/{manifest.json,.portal_app} r,
 
   /app/.venv/bin/oportal cx -> server,
   /opt/ingress.py cx -> ingress,
