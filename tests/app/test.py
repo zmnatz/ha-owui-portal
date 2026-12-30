@@ -87,7 +87,7 @@ def wait(check, what, seconds=30):
     sys.exit(f"Timed out: {what}\n{docker('logs', NAME)}")
 
 
-def get(url, key, path):
+def status(url, key, path):
     """Return the status that Portal answers an administrator with."""
     request = urllib.request.Request(url + path, headers={"X-API-Key": key})
     try:
@@ -215,7 +215,7 @@ def main():
     assert (address["host"], address["port"]) == ("abc-portal", 8000), address
     key = address["api_key"]
     assert second["path"].endswith("persistent_notification/create") and second["ok"], second
-    assert get(url, key, "/admin/viewers") == 200 and get(url, "wrong", "/admin/viewers") == 401
+    assert status(url, key, "/admin/viewers") == 200 and status(url, "wrong", "/admin/viewers") == 401
     message = second["body"]["message"]
     assert "add the integration from the Marketplace](https://my.home-assistant.io/" in message
     assert map_mode() == "ro", "may write to Home Assistant's configuration"
@@ -253,11 +253,13 @@ def main():
     assert picture(url, screen["url"]) == ((640, 360), (0x0A, 0x80, 0x40))
 
     # Admin also looks for Google Cast devices then. It finds none on the app's own network.
-    assert get(url, key, "/admin/screens/cast") == 200
+    assert status(url, key, "/admin/screens/cast") == 200
 
     # Chromium runs as a user of its own, who cannot read what is private, Portal's key included.
-    found = processes("[c]hromium-headless-shell")
-    assert found and {owner for owner, *_ in found} == {str(CHROMIUM_USER)}, found
+    chromium = processes("[c]hromium-headless-shell")
+    assert chromium and {owner for owner, *_ in chromium} == {str(CHROMIUM_USER)}, chromium
+    sh("echo readable > /tmp/control.txt")
+    assert sh("cat /tmp/control.txt", user=str(CHROMIUM_USER)) == "readable"
     secrets = {
         "/data/portal/access/viewers.json": 10001,
         "/data/admin_key": 0,
@@ -270,27 +272,24 @@ def main():
         size = docker("run", "--rm", "--user", "0", *volumes, IMAGE, "stat", "-c", "%s", path)
         assert int(size), f"nothing to read in {path}"
         assert not sh(f"head -c 9 {path} 2>/dev/null", user=str(CHROMIUM_USER)), path
-    assert not sh(f"head -c 9 /proc/{portal}/environ 2>/dev/null", user=str(CHROMIUM_USER))
+    environ = f"/proc/{portal}/environ"
+    assert not sh(f"head -c 9 {environ} 2>/dev/null", user=str(CHROMIUM_USER))
 
     if APPARMOR:
-        assert {label for *_, label in found} == {f"{CHROMIUM_PROFILE} (enforce)"}, found
+        assert {label for *_, label in chromium} == {f"{CHROMIUM_PROFILE} (enforce)"}, chromium
         # Portal turns Chromium's own sandbox off if it does not start with it.
         assert not sh("grep -la '[-]-no-sandbox' /proc/[0-9]*/cmdline 2>/dev/null"), "no sandbox"
         # Nor could it as another user. First, that this way of asking works.
         assert not denials(), "\n".join(denials())
-        sh("echo readable > /tmp/control.txt")
         assert "readable" in chromium_reads("/tmp/control.txt", 0)
-        for path, owner in secrets.items():
+        for path, owner in (secrets | {environ: 10001}).items():
             shown = chromium_reads(path, owner)
             assert "ERR_ACCESS_DENIED" in shown, f"{path}: {shown[-900:]}"
         # These were on purpose.
         subprocess.run(["sudo", "dmesg", "--clear"], check=True)
 
-        labels = sh(
-            "for p in /proc/[0-9]*; do grep -qaE '[o]portal|[i]ngress.py' $p/cmdline"
-            " && cat $p/attr/current; done"
-        )
-        assert set(labels.splitlines()) == {
+        labels = {label for *_, label in processes("[o]portal|[i]ngress.py")}
+        assert labels == {
             "portal//server (enforce)",
             "portal//ingress (enforce)",
         }, labels
@@ -323,7 +322,7 @@ def main():
     url = start()
     last = wait(lambda: len(sent()) > count and sent()[count], "own key")
     assert last["body"]["config"]["api_key"] == "my-own-key"
-    assert get(url, "my-own-key", "/admin/viewers") == 200 and get(url, key, "/admin/viewers") == 401
+    assert status(url, "my-own-key", "/admin/viewers") == 200 and status(url, key, "/admin/viewers") == 401
 
     # Without IPv6 it still starts.
     url = start("--sysctl", "net.ipv6.conf.all.disable_ipv6=1")

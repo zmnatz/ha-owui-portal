@@ -96,7 +96,7 @@ profile portal flags=(attach_disconnected,mediate_deleted) {
       capability setgid,
       capability setuid,
 
-      signal (receive) peer={,*_}portal{,//server},
+      signal (receive) peer={,*_}portal,
       signal (receive) peer={unconfined,runc,crun},
 
       /usr/local/bin/portal-chromium mr,
@@ -117,14 +117,15 @@ profile portal flags=(attach_disconnected,mediate_deleted) {
 
         deny capability sys_ptrace,
 
-        # Portal passes its requests on, and refuses private addresses.
+        # For Portal's proxy, which refuses private addresses. AppArmor cannot
+        # hold it to that address.
         network inet stream,
         network netlink raw,
         network unix stream,
         network unix seqpacket,
 
         signal (send, receive) peer={,*_}portal//server//launcher//chromium,
-        signal (receive) peer={,*_}portal{,//server},
+        signal (receive) peer={,*_}portal,
         signal (receive) peer={unconfined,runc,crun},
 
         /usr/lib/chromium/{,**} mr,
