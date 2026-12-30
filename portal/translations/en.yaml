@@ -14,5 +14,3 @@ configuration:
     description: >-
       Addresses of your reverse proxy, separated by commas, if screens open
       Portal through one.
-network:
-  8000/tcp: Portal's own address. Not needed, leave empty
