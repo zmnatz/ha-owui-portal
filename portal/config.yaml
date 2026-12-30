@@ -20,7 +20,6 @@ map:
   - type: homeassistant_config
     # To see whether the integration is there. In a folder that only root can open. Portal does not run as root.
     path: /private/homeassistant
-options: {}
 schema:
   admin_api_key: password?
   trusted_proxies: str?
