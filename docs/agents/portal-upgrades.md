@@ -17,6 +17,8 @@ All 261 tests that existed passed on 0.8.0 without a change. None of what is und
 - **Features:** image links for ESP32 and e-ink: [#80](https://github.com/zmnatz/ha-owui-portal/issues/80) for the app, which lacks Chromium, and [#81](https://github.com/zmnatz/ha-owui-portal/issues/81) for the integration, which passes the pictures on since then, at `/portal/screen/<secret>.jpg`. Google Cast: [#84](https://github.com/zmnatz/ha-owui-portal/issues/84).
 - **Done in #81:** with a Portal of your own that has Chromium, an image screen is a screen in Home Assistant, marked with `image`. It has no **Speaker**, and gets a camera's picture instead of video, because Portal's Chromium can only load public addresses. It counts as disconnected after two minutes in which nothing fetched a picture (tried, with a shorter time). Its dashboard gets values all the same, so that was left as it is.
 - **Nothing to do:** the `:chromium` image. The app stays on the normal one, so Admin says there that it cannot draw image screens.
+- **Features:** image links for ESP32 and e-ink: [#80](https://github.com/zmnatz/ha-owui-portal/issues/80) for the app, which has used the `:chromium` image since then, for everyone, because a second app would have its own key and data, and [#81](https://github.com/zmnatz/ha-owui-portal/issues/81) for the integration, which does not pass the pictures on. Google Cast: [#84](https://github.com/zmnatz/ha-owui-portal/issues/84).
+- **Nothing to do, for now:** with a Portal of your own that has Chromium, an image screen is a screen in Home Assistant like any other. Its **Speaker** cannot work, and from the code it counts as disconnected after two minutes in which nothing fetched a picture (not tried). Both are in #81.
 
 ### 0.7.0
 

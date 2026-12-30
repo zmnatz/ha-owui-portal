@@ -30,7 +30,7 @@ Compare the diff with each **contract**, which is everything here that relies on
 | Addresses that Portal builds from its own host, which screens may not reach | `_with_address` in `admin.py` | `base_url` in `oportal/` |
 | `window.portal` in pages | `pages/` | `src/lib/portal.html` |
 | MCP tools and headers | `mcp.py` | `oportal/mcp_server.py` |
-| The image: user, paths, programs it starts, settings | `portal/Dockerfile`, `portal/run.py`, `portal/apparmor.txt` | `Dockerfile`, `oportal/env.py` |
+| The image: user, paths, programs it starts, settings | `portal/Dockerfile`, `portal/run.py`, `portal/apparmor.txt` | `Dockerfile`, `docker/chromium.c`, `oportal/env.py`, `oportal/renderer.py` |
 
 Sort each change into the log, under its version:
 
@@ -51,11 +51,11 @@ Done when each **Broke** entry names a test that failed before its fix.
 
 ## 4. Update the app
 
-Images are tagged by commit. Get the digest of the multi-platform index, not of one platform:
+Images are tagged by commit. The app uses the one with Chromium, for image links. Get the digest of the multi-platform index, not of one platform:
 
 ```bash
 sha="$(git -C <clone> rev-parse 'v<version>^{commit}')"
-docker buildx imagetools inspect "ghcr.io/open-webui/portal:$sha" --format '{{.Manifest.Digest}}'
+docker buildx imagetools inspect "ghcr.io/open-webui/portal:$sha-chromium" --format '{{.Manifest.Digest}}'
 ```
 
 Put it in `portal/Dockerfile`, with the version in the comment.
@@ -85,6 +85,6 @@ PORTAL_COMMAND='uvx oportal@<older>' ./test.sh --browser -q
 python3 tests/app/test.py
 ```
 
-The first run after a change to `requirements-test.txt` updates the environment they share, so let one finish first. The app test needs Docker, and only checks AppArmor in CI.
+The first run after a change to `requirements-test.txt` updates the environment they share, so let one finish first. The app test needs Docker, and only checks AppArmor in CI. A newer Chromium may need something that `portal/apparmor.txt` refuses: the test then prints what was denied.
 
 Done when all five pass. Name what you could not run in the pull request.

@@ -14,6 +14,7 @@ Portal's Admin page has **Add device**, with a QR code to open Portal on a table
 
 - Integration: cameras play live on screens. The new `show_camera` action shows one over whatever is on a screen for a while, such as when someone rings the doorbell. A page of your own can show one with `data-camera`. Restart Home Assistant after this update.
 
+- App: Portal can draw a screen as a picture, for devices without a browser such as ESP32 and e-ink displays: **Add device** > **Image link** in Portal's Admin page. This is a first step: a device cannot load the picture yet, because the app is not reachable on your network. The app now includes Chromium for this, so it is a download of about 375 MB, instead of 47 MB, and takes about 1 GB of disk space.
 - App: security: an AppArmor profile limits what the app can do.
 
 - App: security: port 8000 is gone, also from the app's network settings. Screens open `/portal` at your Home Assistant address. A screen that opens port 8000 directly has to move there and be added again.
