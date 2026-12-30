@@ -1,4 +1,6 @@
-from __future__ import annotations
+# Changelog
+
+## Unreleased
 
 - Portal 0.8.0, in which Portal's Admin calls screens devices. Restart Home Assistant after this update. Install the integration's update before the app's: with an older integration, Admin cannot manage screens, and a device without a screen stops the integration.
 - Portal's Admin page has __Add device__, with a QR code to open Portal on a tablet. You can give screens tags, so that AI apps can send a page to several at once.
