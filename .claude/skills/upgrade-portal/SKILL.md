@@ -24,7 +24,7 @@ Compare the diff with each **contract**, which is everything here that relies on
 | Contract | Here | In Portal |
 | --- | --- | --- |
 | Requests and answers of the REST API | `api.py`, `calendars.py` | `oportal/main.py`, `access.py`, `viewer.py`, `routers/` |
-| Every path that Admin asks for: the proxy has a list, and answers 404 to the rest | `_ROUTES` in `admin.py` | all `fetch`, `EventSource` and `api(` calls in `src/routes/admin/` |
+| Every path that Admin asks for: the proxy has a list, and answers 404 to the rest | `_ROUTES` in `admin.py` | all `fetch`, `EventSource` and `api(` calls, and plain links (`href="/`), in `src/routes/admin/` |
 | Every path that the viewer asks for | `_ROUTES` in `screen.py`, `frame.py` | the same in `src/routes/+page.svelte`, `src/lib/` |
 | Labels, ids and page text that our scripts and styles look for | `_FILL_IN` in `admin.py`, `_HIDE_SETTINGS` in `frame.py`, `_SHIM` in `screen.py` | `src/` |
 | Addresses that Portal builds from its own host, which screens may not reach | `_with_address` in `admin.py` | `base_url` in `oportal/` |

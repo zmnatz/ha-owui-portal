@@ -15,6 +15,7 @@ All 261 tests that existed passed on 0.8.0 without a change. None of what is und
 - **Broke:** Admin's **Add screen** asks for `/admin/screens`, which our proxy refused. Once let through, it showed an address and QR code with Portal's own host. With the app, that is an internal name with a closed port. Our proxy now puts in Home Assistant's address, followed by `/portal`. The QR code needs a new requirement, `segno`, which Portal uses too.
 - **Tests:** `test_add_device_shows_home_assistants_address`, `test_image_screens_reach_portal`, and `test_adding_devices` in the browser.
 - **Features:** image links for ESP32 and e-ink: [#80](https://github.com/zmnatz/ha-owui-portal/issues/80) for the app, which lacks Chromium, and [#81](https://github.com/zmnatz/ha-owui-portal/issues/81) for the integration, which does not pass the pictures on. Google Cast: [#84](https://github.com/zmnatz/ha-owui-portal/issues/84).
+- **Nothing to do, for now:** with a Portal of your own that has Chromium, an image screen is a screen in Home Assistant like any other. Its **Speaker** cannot work, and from the code it counts as disconnected after two minutes in which nothing fetched a picture (not tried). Both are in #81.
 - **Nothing to do:** the `:chromium` image. The app stays on the normal one, so Admin says there that it cannot draw image screens.
 
 ### 0.7.0
@@ -25,7 +26,9 @@ Viewers are now called devices.
 - **Broke:** Admin uses `/admin/devices`, which our proxy refused. Approving, renaming and deleting screens in Admin failed.
 - **Broke:** the button **Viewer settings** became **Device settings**. Cards hide it by that label, so it showed up over dashboards.
 - **Tests:** `test_devices_without_a_screen_are_not_screens`, `test_admin_manages_devices`, and `tests/browser_cards.py`, the first browser test of a card.
-- **Features:** devices without a screen in Home Assistant: [#82](https://github.com/zmnatz/ha-owui-portal/issues/82).
+- **Features:** devices without a screen in Home Assistant: [#82](https://github.com/zmnatz/ha-owui-portal/issues/82). That includes a key on a device that does have a screen, for a button beside a tablet.
+- **Nothing to do:** what Admin shows of devices without a screen, their state and when they last checked in, comes over routes that it already had.
+- **Nothing to do:** keys, events and webhooks also say `devices` now. The integration does not read those.
 - **Nothing to do:** the old names in the REST API. Portal still takes `viewer` and `/admin/viewers`, and answers with `viewers` over HTTP. We keep using them, because 0.4.3 only knows those. Pages can still use `portal.viewer`. MCP only answers with `devices`, and our proxy does not read that.
 
 ### 0.8.0
@@ -37,3 +40,4 @@ Viewers are now called devices.
 ### Found on the way
 
 - Creating a store in Admin never worked through our proxy, since Portal 0.5.0: `POST /stores` was not on its list. Fixed, with `test_admin_adds_a_store`.
+- **Open Portal** in Admin is a plain link to `/`, which at our address is Home Assistant and not the viewer. This was so on 0.5.2 too. Not fixed.

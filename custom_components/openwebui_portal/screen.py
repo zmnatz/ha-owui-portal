@@ -198,8 +198,8 @@ class PortalPageView(HomeAssistantView):
 
         The browser finds Portal at `base`, and the files of the pages it shows
         at `page_base`. `extra_head` is added to the page itself. `rewrite` changes
-        any other answer that is not an error. The answer ends once `may_go_on`
-        says no.
+        a successful answer that is not the page. The answer ends once
+        `may_go_on` says no.
         """
         query = request.rel_url.raw_query_string
         if path == "/events":
@@ -237,7 +237,7 @@ class PortalPageView(HomeAssistantView):
                     # These are about what Portal sent.
                     for name in ("Content-Length", "ETag", "Last-Modified"):
                         kept.pop(name, None)
-                    if rewrite:
+                    if rewrite and not is_page:
                         return web.Response(body=rewrite(await upstream.read()), headers=kept)
                     shim = _SHIM % (json.dumps(base), json.dumps(page_base or base))
                     page = (await upstream.text()).replace(
