@@ -42,8 +42,7 @@ The rest of this page is about the **Portal** server. You sign in with OAuth, so
 
 ## Before you add it to Claude, ChatGPT or Gemini
 
-> [!NOTE]
-> Claude has been tried with Portal, and works. **ChatGPT and Gemini are untested:** the maintainer has no subscription for either, so their steps come from each app's own documentation, checked in December 2026. If one doesn't work, please [open an issue](https://github.com/zmnatz/ha-owui-portal/issues/new).
+Claude, ChatGPT and Gemini have all been tried with Portal. If the steps don't match what you see, please [open an issue](https://github.com/zmnatz/ha-owui-portal/issues/new).
 
 These apps connect from the internet, not from your home network. So you also need [remote access](https://www.home-assistant.io/docs/configuration/remote/) to Home Assistant, at an `https://` address with a domain name. Claude also needs the standard port, 443. Screens still only open on your home network.
 
@@ -70,8 +69,6 @@ See also [Claude's documentation](https://claude.com/docs/connectors/custom/remo
 
 ## Add it to ChatGPT
 
-**Untested.**
-
 Use ChatGPT on the web. Its documentation names no plans, but a workspace can restrict custom servers.
 
 1. Go to [chatgpt.com/plugins](https://chatgpt.com/plugins), select the plus button, then **Add custom MCP server**.
@@ -85,8 +82,6 @@ Use ChatGPT on the web. Its documentation names no plans, but a workspace can re
 See also [ChatGPT's documentation](https://developers.openai.com/api/docs/guides/developer-mode).
 
 ## Add it to Gemini
-
-**Untested, and it may not work.** Google's documentation [says that it needs dynamic client registration](https://developers.google.com/connected-apps/mcp/oauth), which Home Assistant doesn't have, even for servers with client ID metadata documents, which it does have. [Another page](https://developers.google.com/connected-apps/gpc/perform-the-steps) says that Google checks for those documents first.
 
 You must be 18 or over and in the US, use Gemini in English with a personal Google Account, and have **History** on. You add the app on the web. After that it is in the mobile app too.
 
