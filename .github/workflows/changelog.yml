@@ -1,0 +1,22 @@
+name: changelog
+# A pull request that changes the app or the integration adds a line to
+# CHANGELOG.md, or has the label skip-changelog.
+on:
+  pull_request:
+    branches: [develop]
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+permissions:
+  contents: read
+concurrency:
+  group: changelog-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  changelog:
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-changelog') }}
+    runs-on: ubuntu-latest
+    steps:
+      # The pull request merged into develop, and develop before it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - run: .github/scripts/changelog.sh check HEAD^1
