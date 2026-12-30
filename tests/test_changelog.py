@@ -1,5 +1,6 @@
 """The one changelog, as releases, the app build and pull requests use it."""
 
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -69,6 +70,17 @@ class Repo:
         """Check the last commit as a pull request."""
         self.commit()
         return self.script("changelog", "check", "HEAD^")
+
+    def build(self, branch, monkeypatch):
+        """Build an app branch, and fetch it from an origin of its own."""
+        origin = str(self.path.parent / "origin")
+        self.git("init", "-q", "--bare", origin)
+        self.git("remote", "add", "origin", origin)
+        self.git("push", "-q", "origin", "develop:main")
+        monkeypatch.setenv("BUILD", "57")
+        build = self.script("app-build", branch)
+        assert build.returncode == 0, build.stderr
+        self.git("fetch", "-q", "origin")
 
 
 @pytest.fixture
@@ -151,27 +163,46 @@ def test_a_hotfix_gets_an_empty_section_to_fill_in(repo):
     assert repo.script("changelog", "notes", "9.9.9").returncode != 0
 
 
-def test_the_app_gets_a_copy(repo, tmp_path):
-    repo.git("init", "-q", "--bare", str(tmp_path / "origin"))
-    repo.git("remote", "add", "origin", str(tmp_path / "origin"))
-    build = repo.script("app-build", "app")
-    assert build.returncode == 0, build.stderr
-    repo.git("fetch", "-q", "origin")
+def test_the_app_gets_a_copy(repo, monkeypatch):
+    repo.build("app", monkeypatch)
     assert repo.git("show", "origin/app:portal/CHANGELOG.md") == LOG
     assert "CHANGELOG.md" not in repo.git("ls-tree", "--name-only", "origin/app").splitlines()
 
 
-def test_the_app_comes_without_the_integration(repo, tmp_path, monkeypatch):
-    repo.git("init", "-q", "--bare", str(tmp_path / "origin"))
-    repo.git("remote", "add", "origin", str(tmp_path / "origin"))
-    repo.git("push", "-q", "origin", "develop:main")
-    monkeypatch.setenv("BUILD", "57")
-    build = repo.script("app-build", "app-develop")
-    assert build.returncode == 0, build.stderr
-    repo.git("fetch", "-q", "origin")
+def test_the_app_comes_without_the_integration(repo, monkeypatch):
+    repo.build("app-develop", monkeypatch)
     files = repo.git("ls-tree", "-r", "--name-only", "origin/app-develop").splitlines()
     assert "portal/run.py" in files and not [name for name in files if "manifest.json" in name]
     config = (repo.path / "portal" / "config.yaml").read_text()
     released = next(line for line in config.splitlines() if line.startswith("version: "))
     built = repo.git("show", "origin/app-develop:portal/config.yaml").splitlines()
     assert released.removesuffix('"') + '.57"' in built
+
+
+@pytest.mark.parametrize("branch", ["app", "app-develop"])
+@pytest.mark.parametrize("installed", [False, True])
+def test_a_test_build_asks_for_the_integration_from_develop(
+    repo, tmp_path, monkeypatch, branch, installed
+):
+    repo.build(branch, monkeypatch)
+    built = tmp_path / "built_run.py"
+    built.write_text(repo.git("show", f"origin/{branch}:portal/run.py"))
+    spec = importlib.util.spec_from_file_location("built_run", built)
+    app = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(app)
+
+    app.CONFIG = tmp_path / "config"
+    if installed:  # by an earlier version of the app
+        folder = app.CONFIG / "custom_components" / app.DOMAIN
+        folder.mkdir(parents=True)
+        (folder / "manifest.json").write_text("{}")
+        (folder / app.MARKER).touch()
+    notice = app.missing_integration()
+    steps = "docs/development.md#test-develop-in-home-assistant"
+    assert (steps in notice) == (branch == "app-develop")
+    # The Marketplace's own page only offers releases.
+    assert (app.MARKETPLACE in notice) == (branch == "app")
+    for page in ("README.md", "DOCS.md"):
+        text = repo.git("show", f"origin/{branch}:portal/{page}")
+        assert (steps in text) == (branch == "app-develop")
+        assert text.endswith((repo.path / "portal" / page).read_text())

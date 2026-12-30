@@ -31,6 +31,17 @@ MARKETPLACE = (
     "?owner=zmnatz&repository=ha-owui-portal&category=integration"
 )
 GUIDE = "https://github.com/zmnatz/ha-owui-portal#1-install-the-app"
+# app-build.sh turns this on for app-develop. The Marketplace's page only offers
+# releases, so a test build links to how to install the integration from develop.
+TEST_BUILD = False
+TEST_GUIDE = (
+    "https://github.com/zmnatz/ha-owui-portal/blob/develop/docs/development.md"
+    "#test-develop-in-home-assistant"
+)
+TEST_NOTICE = (
+    f"This is a test build of Portal. It needs the integration from develop too, which the "
+    f"Marketplace's page does not offer: [how to install it]({TEST_GUIDE})."
+)
 
 
 class Stopped(BaseException):
@@ -60,12 +71,16 @@ def missing_integration() -> str | None:
     folder = CONFIG / "custom_components" / DOMAIN
     if not (folder / "manifest.json").is_file():
         log("Home Assistant does not have the integration yet.")
+        if TEST_BUILD:
+            return TEST_NOTICE
         return (
             f"Portal is running. To connect it, [add the integration from the Marketplace]"
             f"({MARKETPLACE}), then confirm the connection. [Steps]({GUIDE})"
         )
     if (folder / MARKER).is_file():
         log("An earlier version of the app installed the integration. It gets no more updates.")
+        if TEST_BUILD:
+            return TEST_NOTICE
         return (
             f"The app no longer updates the integration. To keep getting updates, [install it "
             f"from the Marketplace]({MARKETPLACE}), over the one you have. Your screens and "
