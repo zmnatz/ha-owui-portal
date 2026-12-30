@@ -1,9 +1,12 @@
 # Changelog
 
-## 0.3.0.35
+## 0.3.0.36
 
-Test build of develop at 9911093. Not released yet:
+Test build of develop at 6c950b6. Not released yet:
 
+- Fix: add /data/portal_lan_ip permission to AppArmor profile
+- Fix: remove ingress_port, add LAN IP timeout and fallback
+- Re-enable direct Portal port 8000 access with API key
 - Fix camera picture backoff, log filtering, and browser video-to-picture transition
 - Fix camera picture backoff and log filtering
 - Integration: give screens a Portal tag for their area (#83)

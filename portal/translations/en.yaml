@@ -9,3 +9,9 @@ configuration:
     description: >-
       Addresses of your reverse proxy, separated by commas, if screens open
       Portal through one.
+  expose_portal_port:
+    name: Expose Portal port
+    description: >-
+      Allow direct access to Portal on port 8000 for API key authentication.
+      When disabled, Portal is only reachable through Home Assistant (Admin at
+      /portal/admin, screens at /portal).

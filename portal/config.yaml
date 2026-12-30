@@ -1,5 +1,5 @@
 name: Open WebUI Portal (develop)
-version: "0.3.0.35"
+version: "0.3.0.36"
 slug: portal
 description: Describe a display, and AI puts it on your tablets and screens, with live values
 url: https://github.com/zmnatz/ha-owui-portal
@@ -20,6 +20,13 @@ map:
   - type: homeassistant_config
     # To see whether the integration is there. In a folder that only root can open. Portal does not run as root.
     path: /private/homeassistant
+ports:
+  8000/tcp: 8000
+  8099/tcp: 8099
 schema:
   admin_api_key: password?
   trusted_proxies: str?
+  expose_portal_port:
+    type: bool
+    default: true
+    description: "Expose Portal's native port (8000) for direct API key access. Disable to only allow access through Home Assistant."
