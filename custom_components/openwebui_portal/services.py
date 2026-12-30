@@ -5,13 +5,14 @@ from __future__ import annotations
 from typing import Any
 
 import probatio
-from homeassistant.const import ATTR_DEVICE_ID
+from homeassistant.const import ATTR_DEVICE_ID, ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 
-from .const import DOMAIN
+from . import cameras
+from .const import CAMERA_LIMIT, CAMERA_SECONDS, DOMAIN
 from .coordinator import viewer_of
 from .dashboards import Dashboard
 from .screens import find_entities
@@ -70,6 +71,14 @@ async def _delete(call: ServiceCall) -> None:
         raise ServiceValidationError(f"No dashboard named {call.data['name']}")
 
 
+async def _show_camera(call: ServiceCall) -> None:
+    coordinator = _data(call.hass).coordinator
+    viewers = _viewers(call.hass, call)
+    await cameras.async_pop_up(
+        coordinator, call.data[ATTR_ENTITY_ID], viewers, call.data["seconds"]
+    )
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the actions."""
@@ -93,4 +102,20 @@ def async_setup_services(hass: HomeAssistant) -> None:
         "delete_dashboard",
         _delete,
         probatio.Schema({probatio.Required("name"): cv.string}),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "show_camera",
+        _show_camera,
+        probatio.Schema(
+            {
+                probatio.Required(ATTR_ENTITY_ID): cv.entity_domain("camera"),
+                probatio.Required(ATTR_DEVICE_ID): probatio.All(
+                    cv.ensure_list, [cv.string], probatio.Length(min=1)
+                ),
+                probatio.Optional("seconds", default=CAMERA_SECONDS): probatio.All(
+                    probatio.Coerce(int), probatio.Range(min=1, max=CAMERA_LIMIT)
+                ),
+            }
+        ),
     )

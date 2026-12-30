@@ -25,6 +25,7 @@ A Home Assistant custom integration that puts live dashboards on [Portal](https:
 - **Calendars show their events,** as an agenda or in a design of your own. This needs Portal 0.5.0.
 - **To-do and shopping lists can be ticked off** on the screen, and stay in step with Home Assistant.
 - **Voice timers count down** on the screen in the same room as the voice satellite. This needs Home Assistant 2026.12.
+- **Cameras play live,** in [a pop-up when someone rings](#cameras-and-doorbells) or in a page of your own.
 - **An assistant can only show what it can see:** the entities exposed to Assist.
 - **Screens are shared.** Before each update the integration checks that its own page is still showing. When another agent has put up a page, it stops.
 
@@ -211,7 +212,7 @@ Both delete it for good, and clear the screens and cards that show it. This need
 
 ## Automations
 
-`openwebui_portal.make_dashboard`, `show_dashboard` and `delete_dashboard` do the same from automations. They can use any entity, exposed or not.
+`openwebui_portal.make_dashboard`, `show_dashboard` and `delete_dashboard` do the same from automations, and `show_camera` [shows a camera for a while](#cameras-and-doorbells). They can use any entity, exposed or not.
 
 ```yaml
 action: openwebui_portal.show_dashboard
@@ -264,6 +265,57 @@ ha.onUpdate(states => {
 ```
 
 Each item has `uid`, `summary`, `status` (`needs_action` or `completed`) and maybe `due`. `item.can_tick` says whether `ha.tick` does anything. A screen gets up to 100 items of a list, those still to do first. One that was ticked on a screen stays there for ten minutes, so that a slip can be undone.
+
+### Cameras and doorbells
+
+`openwebui_portal.show_camera` shows a camera's live video over whatever is on a screen, and takes it away after some seconds: 30 unless you say otherwise, and at most 300. What was on the screen is still there. For a doorbell:
+
+```yaml
+alias: Show who is at the door
+triggers:
+  - trigger: state
+    entity_id: event.front_door_ding
+    not_from: unavailable
+    not_to: unavailable
+actions:
+  - action: openwebui_portal.show_camera
+    data:
+      entity_id: camera.front_door
+      device_id:
+        - <the kitchen tablet's device>
+        - <the hall tablet's device>
+      seconds: 45
+```
+
+It can't be tapped away. If a screen is not connected, the others still show the camera, and the action then fails and names that screen.
+
+For a look of your own, put an empty element with `data-camera` in a page, and add the camera to `entities`. The video plays while the element can be seen, and stops when it, or what is around it, gets `display: none`:
+
+```html
+<div id="door" style="display: none; position: fixed; inset: 10vmin">
+  <div data-camera="camera.front_door" style="width: 100%; height: 100%"></div>
+</div>
+<script>
+let rang, hide;
+ha.onUpdate(states => {
+  const bell = states['event.front_door_ding'];
+  if (!bell || bell.state === 'unavailable') return;
+  if (rang !== undefined && bell.state !== rang) {
+    door.style.display = 'block';
+    clearTimeout(hide);
+    hide = setTimeout(() => door.style.display = 'none', 30000);
+  }
+  rang = bell.state;
+});
+</script>
+```
+
+Good to know:
+
+- **The video is the one that Home Assistant has for the camera:** WebRTC, HLS or, if the camera or the screen's browser has neither, a series of pictures. The camera's own settings, such as its orientation, apply here too. There is no sound.
+- **It comes from Home Assistant or the camera, not from Portal.** Portal stores no pictures or video. It only gets addresses, which stop working after ten minutes at most. Anyone who can use Portal's API for that screen can read them.
+- **Open the screen at [your Home Assistant address](#add-screens).** At Portal's own address, the screen must also be able to reach the address set in **Settings** > **System** > **Network**. A page at `https://` can't load video from `http://`.
+- **Video needs more of a tablet and your network than a page does,** so only show it when there is something to see.
 
 ## Notice a frozen screen
 

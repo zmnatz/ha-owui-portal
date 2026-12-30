@@ -6,3 +6,5 @@ home-assistant-intents
 # What Home Assistant's own tts needs.
 mutagen
 ha-ffmpeg
+# What Home Assistant's own camera needs.
+PyTurboJPEG

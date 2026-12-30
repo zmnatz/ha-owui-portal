@@ -127,6 +127,16 @@ Say it to the voice satellite in the kitchen. The countdown appears on the kitch
 
 **Needs:** Home Assistant 2026.12 or later, a voice satellite, and a screen in [the same area](../README.md#voice-timers).
 
+## The doorbell camera when someone rings
+
+Ask Home Assistant's assistant for a page that does it:
+
+> Add a pop-up to House with the live video of the front door camera. Show it for 30 seconds when someone presses the front doorbell.
+
+**Needs:** the camera and the doorbell's button or event entity, both exposed to Assist, and a page that the assistant designed, such as [House](#a-page-that-looks-like-your-house).
+
+The video only plays while the pop-up is there. To show the camera over anything that is on a screen, also a page from another app, use [an automation](../README.md#cameras-and-doorbells) instead.
+
 ## Ask another AI app
 
 Type this one in Claude, ChatGPT, Open WebUI or another app, not in Home Assistant:
@@ -198,8 +208,12 @@ The state of a weather entity only has the current conditions. So the integratio
 
 Portal accepts 64 KiB of values for a screen. If a dashboard has more, the hourly forecasts are left out first, and then the daily ones.
 
+### Cameras
+
+Pictures and video don't go through Portal. The page gets the camera's addresses in Home Assistant along with the values, and the screen loads the video from there, or straight from the camera with WebRTC. Home Assistant only starts a stream when a page asks for it, which is when the video can be seen. The addresses change every five minutes.
+
 ### What a screen may show
 
 - **A dashboard that an assistant made** only shows entities that are exposed to that assistant. If you stop exposing one, it shows as unavailable from the next time values are sent, which is within about a minute. The events of a calendar go at the next check for changes.
 - **A dashboard that an automation made** with `make_dashboard` can show any entity.
-- **Attributes that can hold credentials** are left out, such as access tokens and links to camera pictures.
+- **Attributes that can hold credentials** are left out, such as access tokens. A camera is the exception: a page that may show it gets [addresses that work for ten minutes at most](#cameras).
