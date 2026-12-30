@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Build an app branch from the checked-out commit: portal/, with copies of the
-# integration and the changelog in it, as Home Assistant only uses that folder.
-#   app-build.sh app          the release, from its tag
+# Build an app branch from the checked-out commit: portal/, with a copy of the
+# integration in it, as Home Assistant builds the app from that folder alone.
+#   app-build.sh app          the release, from its tag, with the changelog
 #   app-build.sh app-develop  a test build. Needs BUILD, a number that rises.
 # Needs a full clone that can push.
 set -euo pipefail
@@ -20,7 +20,6 @@ trap 'rm -rf "$tree"' EXIT
 git archive "$source" portal | tar x -C "$tree"
 mkdir "$tree/portal/integration"
 git archive "$source:custom_components/openwebui_portal" | tar x -C "$tree/portal/integration"
-git show "$source:CHANGELOG.md" > "$tree/portal/CHANGELOG.md"
 cp .github/app/repository.yaml .github/app/README.md "$tree/"
 manifest="$tree/portal/integration/manifest.json"
 version="$(jq -r .version "$manifest")"
@@ -47,6 +46,8 @@ By hand, add the repository \`https://github.com/zmnatz/ha-owui-portal#app-devel
 
 Generated from [\`develop\`](https://github.com/zmnatz/ha-owui-portal/tree/develop). Don't edit this branch: every push to \`develop\` replaces what is here.
 README
+else
+  git show "$source:CHANGELOG.md" > "$tree/portal/CHANGELOG.md"
 fi
 
 # The tree, through an index of its own, so that the checkout stays as it is.

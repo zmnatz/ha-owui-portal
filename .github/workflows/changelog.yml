@@ -4,7 +4,7 @@ name: changelog
 on:
   pull_request:
     branches: [develop]
-    types: [opened, reopened, synchronize, labeled, unlabeled]
+    types: [opened, edited, reopened, synchronize, labeled, unlabeled]
 permissions:
   contents: read
 concurrency:
