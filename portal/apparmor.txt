@@ -81,6 +81,74 @@ profile portal flags=(attach_disconnected,mediate_deleted) {
     /sys/fs/cgroup/cpu.max r,
     /data/portal/{,**} rwk,
     /tmp/{,**} rwk,
+
+    # The two profiles in here are found by path. By name, the parser looks for
+    # them in the wrong place, because it leaves out the outer profile.
+    /usr/local/bin/portal-chromium cx,
+    # The Python that starts it tries to save compiled modules. Not needed.
+    deny /usr/local/lib/python3*/** w,
+    # To look for libraries, of which it has no list.
+    deny /sbin/ldconfig x,
+
+    # Starts Chromium as a user of its own, for pictures of a screen. Setuid
+    # root, so all it may do is switch to that user, and become Chromium.
+    profile launcher /usr/local/bin/portal-chromium flags=(attach_disconnected,mediate_deleted) {
+      capability setgid,
+      capability setuid,
+
+      signal (receive) peer={,*_}portal{,//server},
+      signal (receive) peer={unconfined,runc,crun},
+
+      /usr/local/bin/portal-chromium mr,
+      /dev/null rw,
+      /usr/lib/chromium/chromium-headless-shell cx,
+
+      # Draws pages that AI wrote. Of the app's data it may read nothing.
+      profile chromium /usr/lib/chromium/chromium-headless-shell flags=(attach_disconnected,mediate_deleted) {
+        #include <abstractions/base>
+
+        # For its own sandbox. It has these only inside a user namespace that it
+        # makes itself, because it does not run as root.
+        capability setgid,
+        capability setuid,
+        capability sys_admin,
+        capability sys_chroot,
+        owner @{PROC}/@{pid}/{setgroups,uid_map,gid_map} w,
+
+        deny capability sys_ptrace,
+
+        # Portal passes its requests on, and refuses private addresses.
+        network inet stream,
+        network netlink raw,
+        network unix stream,
+        network unix seqpacket,
+
+        signal (send, receive) peer={,*_}portal//server//launcher//chromium,
+        signal (receive) peer={,*_}portal{,//server},
+        signal (receive) peer={unconfined,runc,crun},
+
+        /usr/lib/chromium/{,**} mr,
+        /usr/lib/chromium/chromium-headless-shell ix,
+        /usr/share/** r,
+        /dev/ r,
+        # Sound, which a picture does not have.
+        deny /etc/pulse/** r,
+        deny /dev/shm/{,**} rw,
+        /etc/fonts/{,**} r,
+        /etc/{hosts,host.conf,resolv.conf,nsswitch.conf,passwd,group,localtime} r,
+        /var/cache/fontconfig/{,**} r,
+        deny /var/cache/fontconfig/{,**} w,
+        # Not only its own: files of a sandboxed process belong to root. Without
+        # environ, which has Portal's key.
+        @{PROC}/@{pid}/{fd/,task/,stat,statm,status,maps,cgroup,mountinfo,cmdline} r,
+        @{PROC}/@{pid}/task/[0-9]*/{stat,status} r,
+        @{PROC}/@{pid}/oom_score_adj rw,
+        @{PROC}/ r,
+        @{PROC}/sys/** r,
+        /sys/devices/system/** r,
+        owner /tmp/{,**} rwkl,
+      }
+    }
   }
 
   # What Open Web UI opens. It sends one page.

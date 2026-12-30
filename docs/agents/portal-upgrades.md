@@ -16,7 +16,7 @@ All 261 tests that existed passed on 0.8.0 without a change. None of what is und
 - **Tests:** `test_add_device_shows_home_assistants_address`, `test_image_screens_reach_portal`, and `test_adding_devices` in the browser.
 - **Features:** image links for ESP32 and e-ink: [#80](https://github.com/zmnatz/ha-owui-portal/issues/80) for the app, which lacks Chromium, and [#81](https://github.com/zmnatz/ha-owui-portal/issues/81) for the integration, which does not pass the pictures on. Google Cast: [#84](https://github.com/zmnatz/ha-owui-portal/issues/84).
 - **Nothing to do, for now:** with a Portal of your own that has Chromium, an image screen is a screen in Home Assistant like any other. Its **Speaker** cannot work, and from the code it counts as disconnected after two minutes in which nothing fetched a picture (not tried). Both are in #81.
-- **Nothing to do:** the `:chromium` image. The app stays on the normal one, so Admin says there that it cannot draw image screens.
+- **Nothing to do:** the `:chromium` image. The app stayed on the normal one at first. Since #80 it uses this one, for everyone: a second app would have its own key and data, so every screen would have to be added again.
 
 ### 0.7.0
 
