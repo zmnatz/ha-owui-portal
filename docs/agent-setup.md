@@ -71,7 +71,7 @@ Setup is complete. If they want one of these, open its guide:
 
 - **Show a display inside Home Assistant:** [cards](https://github.com/zmnatz/ha-owui-portal/blob/main/docs/cards.md)
 - **Voice timers and announcements:** [screens](https://github.com/zmnatz/ha-owui-portal/blob/main/docs/screens.md)
-- **Change displays at set times:** [automations](https://github.com/zmnatz/ha-owui-portal/blob/main/docs/automations.md)
+- **Change displays at set times, or show a camera when someone rings the doorbell:** [automations](https://github.com/zmnatz/ha-owui-portal/blob/main/docs/automations.md)
 - **Ask by voice, with Home Assistant's own assistant:** [advanced](https://github.com/zmnatz/ha-owui-portal#4-let-your-assistant-use-it). It needs an AI service in Home Assistant, which often needs an API key and can cost money.
 
 ## If something goes wrong

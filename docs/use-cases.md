@@ -86,6 +86,16 @@ Their tiles are green when closed or locked, and orange when open or unlocked. O
 
 The message goes away after some seconds, and what was there is still there. To choose how long, say so: "for two minutes".
 
+### The doorbell camera when someone rings
+
+First make a page, such as [House](#a-page-that-looks-like-your-house). Then:
+
+> Add a pop-up to House with the live video of the front door camera. Show it for 30 seconds when someone presses the front doorbell.
+
+**Needs:** the camera and the doorbell's button or event entity, both exposed to Assist, and a page that AI designed.
+
+The video only plays while the pop-up is there. To show the camera over anything that is on a screen, also a page from another app, use [an automation](automations.md#cameras-and-doorbells) instead.
+
 ### Another dashboard at bedtime
 
 First make the dashboard:

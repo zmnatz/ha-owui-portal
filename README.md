@@ -49,6 +49,7 @@ AI only makes the page. After that, Home Assistant [keeps the values live](docs/
 - **Tick off to-do and shopping lists** on the screen.
 - **See [voice timers](docs/screens.md#voice-timers)** count down in the room where you set them.
 - **Send [messages](docs/use-cases.md#a-message-over-the-screen) and [announcements](docs/screens.md#announcements)** to a screen.
+- **See who is at the door:** [live cameras](docs/automations.md#cameras-and-doorbells), as a pop-up when someone rings or in a page of your own.
 - **[Automate it](docs/automations.md),** such as another display at bedtime.
 
 ## Set up
@@ -215,7 +216,7 @@ Copy `custom_components/openwebui_portal` to `/config/custom_components/` and re
 - [Screens](docs/screens.md): announcements, timers, frozen screens and Portal's Admin page
 - [Dashboards on a card](docs/cards.md)
 - [Connect Claude, ChatGPT, Gemini or Open WebUI](docs/ai-apps.md)
-- [Automations and your own pages](docs/automations.md)
+- [Automations, cameras and your own pages](docs/automations.md)
 - [How values reach a screen](docs/how-it-works.md)
 - [Develop, test and release](docs/development.md)
 - [Changelog](CHANGELOG.md)

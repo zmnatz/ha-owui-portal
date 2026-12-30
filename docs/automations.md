@@ -1,6 +1,6 @@
-# Automations and your own pages
+# Automations, cameras and your own pages
 
-Automations can make, show and delete dashboards with `openwebui_portal.make_dashboard`, `show_dashboard` and `delete_dashboard`. They can use any entity, exposed to Assist or not.
+Automations can make, show and delete dashboards with `openwebui_portal.make_dashboard`, `show_dashboard` and `delete_dashboard`, and [show a camera for a while](#cameras-and-doorbells) with `show_camera`. They can use any entity, exposed to Assist or not.
 
 ```yaml
 action: openwebui_portal.show_dashboard
@@ -55,3 +55,54 @@ ha.onUpdate(states => {
 ```
 
 Each item has `uid`, `summary`, `status` (`needs_action` or `completed`) and maybe `due`. `item.can_tick` says whether `ha.tick` does anything. A screen gets up to 100 items of a list, those still to do first. One that was ticked on a screen stays there for ten minutes, so that a slip can be undone.
+
+## Cameras and doorbells
+
+`openwebui_portal.show_camera` shows a camera's live video over whatever is on a screen, and takes it away after some seconds: 30 unless you say otherwise, and at most 300. What was on the screen is still there. For a doorbell:
+
+```yaml
+alias: Show who is at the door
+triggers:
+  - trigger: state
+    entity_id: event.front_door_ding
+    not_from: unavailable
+    not_to: unavailable
+actions:
+  - action: openwebui_portal.show_camera
+    data:
+      entity_id: camera.front_door
+      device_id:
+        - <the kitchen tablet's device>
+        - <the hall tablet's device>
+      seconds: 45
+```
+
+It can't be tapped away. If a screen is not connected, the others still show the camera, and the action then fails and names that screen.
+
+For a look of your own, put an empty element with `data-camera` in a page, and add the camera to `entities`. The video plays while the element can be seen, and stops when it, or what is around it, gets `display: none`:
+
+```html
+<div id="door" style="display: none; position: fixed; inset: 10vmin">
+  <div data-camera="camera.front_door" style="width: 100%; height: 100%"></div>
+</div>
+<script>
+let rang, hide;
+ha.onUpdate(states => {
+  const bell = states['event.front_door_ding'];
+  if (!bell || bell.state === 'unavailable') return;
+  if (rang !== undefined && bell.state !== rang) {
+    door.style.display = 'block';
+    clearTimeout(hide);
+    hide = setTimeout(() => door.style.display = 'none', 30000);
+  }
+  rang = bell.state;
+});
+</script>
+```
+
+Good to know:
+
+- **The video is the one that Home Assistant has for the camera:** WebRTC, HLS or, if the camera or the screen's browser has neither, a series of pictures. The camera's own settings, such as its orientation, apply here too. There is no sound.
+- **It comes from Home Assistant or the camera, not from Portal.** Portal stores no pictures or video. It only gets addresses, which stop working after ten minutes at most. Anyone who can use Portal's API for that screen can read them.
+- **Open the screen at [your Home Assistant address](../README.md#2-set-up-a-screen).** At Portal's own address, the screen must also be able to reach the address set in **Settings** > **System** > **Network**. A page at `https://` can't load video from `http://`.
+- **Video needs more of a tablet and your network than a page does,** so only show it when there is something to see.
