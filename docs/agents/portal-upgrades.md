@@ -26,7 +26,7 @@ Viewers are now called devices.
 - **Broke:** Admin uses `/admin/devices`, which our proxy refused. Approving, renaming and deleting screens in Admin failed.
 - **Broke:** the button **Viewer settings** became **Device settings**. Cards hide it by that label, so it showed up over dashboards.
 - **Tests:** `test_devices_without_a_screen_are_not_screens`, `test_admin_manages_devices`, and `tests/browser_cards.py`, the first browser test of a card.
-- **Features:** devices without a screen in Home Assistant: [#82](https://github.com/zmnatz/ha-owui-portal/issues/82), closed. They work with Portal at its own address, on port 8000, and the integration still leaves them out. That includes a key on a device that does have a screen, for a button beside a tablet.
+- **Nothing to do:** devices without a screen, such as buttons, and a key on a device that does have one. They work at Portal's own address, and the integration leaves them out. We filed [#82](https://github.com/zmnatz/ha-owui-portal/issues/82) to have them in Home Assistant, which was turned down for that reason. What stood in the way was that the app had closed port 8000.
 - **Nothing to do:** what Admin shows of devices without a screen, their state and when they last checked in, comes over routes that it already had.
 - **Nothing to do:** keys, events and webhooks also say `devices` now. The integration does not read those.
 - **Done later:** the old names in the REST API. Portal still takes `viewer` and `/admin/viewers`, but only to keep older agents working. We kept them for 0.4.3, and moved to `device` when support for it ended. Pages can still use `portal.viewer`. MCP only answers with `devices`, and our proxy does not read that.
@@ -41,3 +41,13 @@ Viewers are now called devices.
 
 - Creating a store in Admin never worked through our proxy, since Portal 0.5.0: `POST /stores` was not on its list. Fixed, with `test_admin_adds_a_store`.
 - **Open Portal** in Admin is a plain link to `/`, which at our address is Home Assistant and not the viewer. This was so on 0.5.2 too, and also for **Open Portal to connect a device** in the list of devices. Fixed: a script of ours in Admin has links to `/` open `/portal`, with `test_the_logo_opens_the_viewer` and `test_the_list_of_devices_opens_the_viewer` in the browser.
+
+### Afterwards
+
+What a review of the work that followed found. The skill has since changed to prevent these.
+
+- **Built more than was needed.** An option of our own opened and closed port 8000, where the Supervisor's **Network** setting already does that. The Supervisor refused the whole app over it, and turning it off would have cut off Home Assistant too. CI was green.
+- **Met the criteria, missed the point.** #83 asked that a screen's tag follows its area. It did, as `ha:area:kitchen`, so sending to `kitchen` still reached nothing.
+- **Split by component.** #80 drew pictures in the app and #81 let devices load them. Neither was of use alone, and each left text behind that said the other was missing.
+- **Kept too much.** Support for 0.4.3 shaped the code, the tests and the docs of this upgrade, and was removed the same day.
+- **Not caught by a test:** the MJPEG stream that restarted every second. A test covered that code, but its stream failed at once, which hid the fault.

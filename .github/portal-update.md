@@ -8,8 +8,8 @@ Move the integration and the app from Portal @CURRENT@ to @VERSION@. Follow the 
 
 ## Done when
 
-- [ ] Each version after @CURRENT@ has its entries in `docs/agents/portal-upgrades.md`: what broke, the tests added, the features filed as issues, and what needs nothing.
+- [ ] Each version after @CURRENT@ has its entries in `docs/agents/portal-upgrades.md`: what broke, the tests added, what of ours Portal now does itself, the features that need work here, and what needs nothing.
 - [ ] Every check of the skill's last step passes on Portal @VERSION@.
-- [ ] The pull request into `develop` is open, with anything not tested named.
+- [ ] The pull request into `develop` is open, with a list of what to try in Home Assistant, and anything not tested named.
 
 Leave releasing to the maintainer: don't merge into `main`.
