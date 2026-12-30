@@ -7,6 +7,7 @@
     "sensor": { "dashboard": { "default": "mdi:monitor-dashboard" } }
   },
   "services": {
+    "create_image_screen": { "service": "mdi:image-plus" },
     "delete_dashboard": { "service": "mdi:delete" },
     "make_dashboard": { "service": "mdi:monitor-edit" },
     "show_camera": { "service": "mdi:doorbell-video" },

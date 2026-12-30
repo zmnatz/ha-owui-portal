@@ -12,6 +12,7 @@ from homeassistant.components import persistent_notification
 from homeassistant.components.hassio import get_supervisor_client
 from homeassistant.config_entries import (
     ConfigEntry,
+    ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlowWithReload,
@@ -40,7 +41,7 @@ from .api import (
     PortalNotFoundError,
     normalize_url,
 )
-from .const import CONF_APP, CONF_TIMERS, DOMAIN
+from .const import CONF_APP, CONF_TIMERS, DOMAIN, IMAGE_HEIGHT, IMAGE_WIDTH
 from .mcp import PortalMcpView
 
 _URL = TextSelector(TextSelectorConfig(type=TextSelectorType.URL))
@@ -247,7 +248,7 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class PortalOptionsFlow(OptionsFlowWithReload):
-    """Show the way into Admin, how to add Portal to AI apps, and the voice timers' switch.
+    """Show the way into Admin and AI apps, add image screens, and switch voice timers.
 
     Home Assistant only opens this for administrators, and does not log or keep
     what it shows, such as the key.
@@ -266,9 +267,17 @@ class PortalOptionsFlow(OptionsFlowWithReload):
             return None
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Choose what to show. Only the app makes a key that the user has not seen."""
+        """Choose what to show. Only the app makes a key that the user has not seen.
+
+        Only an admin key can add image screens.
+        """
         options = ["admin"] if CONF_APP in self.config_entry.data else []
         options.append("ai_apps")
+        if (
+            self.config_entry.state is ConfigEntryState.LOADED
+            and self.config_entry.runtime_data.coordinator.client.is_admin
+        ):
+            options.append("image_screen")
         # Home Assistant only has voice timers to show since 2026.12.
         if "timer_list" in self.hass.config.components:
             options.append("timers")
@@ -288,6 +297,53 @@ class PortalOptionsFlow(OptionsFlowWithReload):
 
     def _async_close(self) -> ConfigFlowResult:
         return self.async_create_entry(data=dict(self.config_entry.options))
+
+    async def async_step_image_screen(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Add a screen for a device without a browser, and show its link."""
+        if self.config_entry.state is not ConfigEntryState.LOADED:
+            return self.async_abort(reason="cannot_connect")
+        coordinator = self.config_entry.runtime_data.coordinator
+        errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {}
+        try:
+            if user_input is None:
+                if reason := await coordinator.client.async_why_no_image_screens():
+                    return self.async_abort(
+                        reason="cannot_draw", description_placeholders={"reason": reason}
+                    )
+            elif name := user_input[CONF_NAME].strip():
+                viewer_id, url = await coordinator.async_add_image_screen(
+                    name, user_input["width"], user_input["height"]
+                )
+                return self.async_abort(
+                    reason="image_screen_created",
+                    description_placeholders={"name": name, "viewer_id": viewer_id, "url": url},
+                )
+            else:
+                errors[CONF_NAME] = "name_needed"
+        except PortalError as err:
+            # Portal says what is wrong, such as a name that is in use.
+            errors["base"] = "refused"
+            placeholders["error"] = str(err)
+        size = {
+            "width": (IMAGE_WIDTH, 800),
+            "height": (IMAGE_HEIGHT, 480),
+        }
+        fields: dict[Any, Any] = {probatio.Required(CONF_NAME): TextSelector()}
+        for key, (limits, default) in size.items():
+            fields[probatio.Required(key, default=default)] = probatio.All(
+                probatio.Coerce(int), probatio.Range(*limits)
+            )
+        return self.async_show_form(
+            step_id="image_screen",
+            data_schema=self.add_suggested_values_to_schema(
+                probatio.Schema(fields), user_input or {}
+            ),
+            errors=errors,
+            description_placeholders=placeholders,
+        )
 
     async def async_step_admin(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Show the way into Admin, and the app's admin key."""

@@ -31,6 +31,7 @@ from .api import (
     Viewer,
 )
 from .const import DOMAIN, LOGGER, POLL_INTERVAL
+from .screen import picture_link
 
 
 # Starts the identifier of a dashboard's device. Portal's viewer IDs have no colon.
@@ -279,6 +280,13 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
             LOGGER.debug("Synced area tag for %s: %s", viewer_id, sorted(current_tags))
         except PortalError as err:
             LOGGER.warning("Failed to sync area tag for %s: %s", viewer_id, err)
+
+    async def async_add_image_screen(self, name: str, width: int, height: int) -> tuple[str, str]:
+        """Add a screen for a device without a browser. Return its ID and picture link."""
+        viewer_id, link = await self.client.async_create_image_screen(name, width, height)
+        # So that its device is there right away.
+        await self.async_refresh()
+        return viewer_id, picture_link(self.hass, link)
 
     async def async_add_screen(self, screen: PendingScreen, name: str, area: str | None) -> None:
         """Approve a screen and make its device."""

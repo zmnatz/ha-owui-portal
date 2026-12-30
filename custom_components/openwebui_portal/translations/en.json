@@ -90,9 +90,6 @@
     "sensor": {
       "dashboard": {
         "name": "Portal"
-      },
-      "picture": {
-        "name": "Picture"
       }
     }
   },
@@ -103,7 +100,8 @@
         "menu_options": {
           "admin": "Open Portal's Admin page",
           "ai_apps": "Add Portal to an AI app",
-          "timers": "Voice timers"
+          "timers": "Voice timers",
+          "image_screen": "Create image screen"
         }
       },
       "admin": {
@@ -134,7 +132,30 @@
         "data_description": {
           "timers": "A timer set on a voice satellite counts down on the screen in the same area."
         }
+      },
+      "image_screen": {
+        "title": "Create image screen",
+        "description": "For a device without a browser, such as an e-ink frame or an ESP32, which shows a picture of the screen.",
+        "data": {
+          "name": "Name",
+          "width": "Width",
+          "height": "Height"
+        },
+        "data_description": {
+          "name": "The screen's name in Portal.",
+          "width": "In pixels.",
+          "height": "In pixels."
+        }
       }
+    },
+    "abort": {
+      "cannot_connect": "Portal is not connected. Try again later.",
+      "cannot_draw": "Portal cannot draw image screens: {reason}",
+      "image_screen_created": "{name} was created. Give your device this picture address:\n\n`{url}`\n\nCopy it now, because it is not shown again. Anyone on your home network who has it can see the screen."
+    },
+    "error": {
+      "name_needed": "Enter a name.",
+      "refused": "{error}"
     }
   },
   "services": {
@@ -207,6 +228,24 @@
         "name": {
           "name": "Name",
           "description": "The Portal to show."
+        }
+      }
+    },
+    "create_image_screen": {
+      "name": "Create image screen",
+      "description": "Creates an image screen for a device without a browser (e.g., ESP32, e-ink display).",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "The screen's name in Portal."
+        },
+        "width": {
+          "name": "Width",
+          "description": "Screen width in pixels."
+        },
+        "height": {
+          "name": "Height",
+          "description": "Screen height in pixels."
         }
       }
     }

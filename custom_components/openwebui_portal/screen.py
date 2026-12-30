@@ -15,7 +15,7 @@ from homeassistant.components.http import KEY_HASS, HomeAssistantView
 from homeassistant.const import CONF_URL
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
-from homeassistant.helpers.network import is_cloud_connection
+from homeassistant.helpers.network import NoURLAvailableError, get_url, is_cloud_connection
 from homeassistant.util.network import is_local
 from yarl import URL
 
@@ -355,6 +355,16 @@ class PictureView(PortalPageView):
         return await self._fetch(request, server, f"/screen{path}", base=PICTURE_URL)
 
     post = get
+
+
+@callback
+def picture_link(hass: HomeAssistant, link: str) -> str:
+    """Return Portal's picture link at Home Assistant's address, which devices can reach."""
+    try:
+        home = get_url(hass, allow_cloud=False)
+    except NoURLAvailableError:
+        home = ""
+    return f"{home}{PICTURE_URL}/{URL(link).name}"
 
 
 class _HideLinks(logging.Filter):
