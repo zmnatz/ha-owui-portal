@@ -27,4 +27,4 @@ First install and start this app, and restart Home Assistant when it asks. Then:
 6. In a chat, open the tools menu below the message box and select **Portal**. Sign in to Home Assistant when it asks.
 7. Turn on **Portal** in the same menu, and ask what is on your screens.
 
-Use your Home Assistant address, not the app's port 8000. For other AI apps, or if your Open WebUI has no public HTTPS address, see [the guide](https://github.com/zmnatz/ha-owui-portal#mcp).
+Use your Home Assistant address. For other AI apps, or if your Open WebUI has no public HTTPS address, see [the guide](https://github.com/zmnatz/ha-owui-portal#mcp).
