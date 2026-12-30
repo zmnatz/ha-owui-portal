@@ -4,6 +4,8 @@
 
 `./test.sh` runs the tests against a real Portal server, which it starts with `uvx`. Set `PORTAL_COMMAND='uvx oportal@0.4.3'` to use another version. The test harness trails Home Assistant by a release or two.
 
+`./test.sh --browser` runs the browser tests of Admin's sign-in, in `tests/browser_admin.py`. The first time, it downloads Chromium and Home Assistant's own frontend. CI runs both, on both versions of Portal.
+
 `tests/screenshots.py` takes the screenshots of the use cases again. The top of the file says how.
 
 ## Test develop in Home Assistant
