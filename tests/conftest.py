@@ -29,6 +29,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 DOMAIN = "openwebui_portal"
 ADMIN = "admin-key"
+FAKE_CAST = Path(__file__).parent / "fake_cast"
 _addresses = itertools.count()
 
 
@@ -43,10 +44,11 @@ def _portal_command() -> str:
 
 
 @contextlib.contextmanager
-def serve(folder, key=ADMIN, port=None, approval=True, chromium="/bin/false"):
+def serve(folder, key=ADMIN, port=None, approval=True, chromium="/bin/false", cast=False):
     """Run Portal with its data in a folder, on a free port unless one is given.
 
-    It can add image screens, but only draws them with a real Chromium.
+    It can add image screens, but only draws them with a real Chromium. With cast,
+    it finds the display in tests/fake_cast, which keeps what it does in the folder.
     """
     pytest_socket.enable_socket()
     if port is None:
@@ -65,6 +67,7 @@ def serve(folder, key=ADMIN, port=None, approval=True, chromium="/bin/false"):
             "PORTAL_FORWARDED_ALLOW_IPS": "127.0.0.1",
             "PORTAL_REQUIRE_APPROVAL": str(approval).lower(),
             "PORTAL_CHROMIUM": chromium,
+            **({"PYTHONPATH": str(FAKE_CAST), "FAKE_CAST": str(folder)} if cast else {}),
         },
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,

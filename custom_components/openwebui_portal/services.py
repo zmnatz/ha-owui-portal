@@ -94,6 +94,17 @@ async def _create_image_screen(call: ServiceCall) -> ServiceResponse:
     return {"viewer_id": viewer_id, "url": url}
 
 
+async def _cast(call: ServiceCall) -> None:
+    """Put a screen on a Google Cast display, with a dashboard if one is given."""
+    data = _data(call.hass)
+    dashboard = call.data.get("dashboard")
+    if dashboard and not data.manager.find(dashboard):
+        raise ServiceValidationError(f"No dashboard named {dashboard}")
+    viewer = await data.coordinator.async_cast(call.data["name"])
+    if dashboard:
+        await data.manager.async_show(viewer, dashboard)
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the actions."""
@@ -131,6 +142,19 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 probatio.Optional("seconds", default=CAMERA_SECONDS): probatio.All(
                     probatio.Coerce(int), probatio.Range(min=1, max=CAMERA_LIMIT)
                 ),
+            }
+        ),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "cast",
+        _cast,
+        probatio.Schema(
+            {
+                probatio.Required("name"): probatio.All(
+                    cv.string, str.strip, probatio.Length(min=1)
+                ),
+                probatio.Optional("dashboard"): cv.string,
             }
         ),
     )

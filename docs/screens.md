@@ -43,6 +43,27 @@ response_variable: screen
 
 Portal draws these screens with Chromium, which the app includes. A Portal of your own needs it too, and approval of new screens turned on. They have no **Speaker**, and show a camera as a picture.
 
+## Google Cast displays
+
+Portal can show a screen on a Nest Hub, Chromecast or Google TV, as a picture that follows the dashboard. **This does not work with the app:** the display loads the pictures straight from Portal, and cannot reach the app's internal network. It needs a Portal of your own that:
+
+- is on the same network as the display. In Docker, that takes `--network host`;
+- has Chromium and Google Cast support, as Portal's `:chromium` image does;
+- asks for approval of new screens, and is connected with a [key](../README.md#create-a-portal-key) for all of Portal.
+
+```yaml
+action: openwebui_portal.cast
+data:
+  name: Kitchen display
+  dashboard: Morning
+```
+
+`name` is the display's name in Google Home. The first time, this adds the display as a screen in Home Assistant, on which you can then [pick what it shows](#pick-what-a-screen-shows). Leave out `dashboard` to show what the screen had last.
+
+Portal stops when someone uses the display for something else, or stops it in Google Home. Nothing brings it back by itself, also not a new dashboard or a restart of Portal: use the action again. **Connected** tells whether Portal is showing on the display.
+
+Portal remembers the display's network address. If it gets another one and casting fails, delete the screen in [Portal's Admin page](#open-portals-admin-page) and use the action again.
+
 ## Pick what a screen shows
 
 Use the **Show** list on a Home Assistant dashboard, in a scene, or with `select.select_option`. It has:

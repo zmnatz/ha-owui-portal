@@ -49,6 +49,10 @@ CAMERA_LIMIT = 300
 # The sizes Portal draws image screens in.
 IMAGE_WIDTH = (64, 3840)
 IMAGE_HEIGHT = (64, 2160)
+# The size of a picture on a Google Cast display, the same as from Portal's Admin.
+CAST_SIZE = (1920, 1080)
+# How long Portal may take to find displays, draw the first picture and start one.
+CAST_SECONDS = 60
 # For one picture of a camera, on an image screen.
 PICTURE_SECONDS = 5
 # How long such a picture will do, on a dashboard where other things change more often.

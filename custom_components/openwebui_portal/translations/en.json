@@ -159,6 +159,20 @@
     }
   },
   "services": {
+    "cast": {
+      "name": "Cast to a display",
+      "description": "Shows a Portal screen as a picture on a Google Cast display, such as a Nest Hub or Chromecast, until the display is used for something else. This needs a Portal of your own on your home network, not the app.",
+      "fields": {
+        "name": {
+          "name": "Display",
+          "description": "The display's name in Google Home."
+        },
+        "dashboard": {
+          "name": "Portal",
+          "description": "The Portal to show on it. Leave empty for what the screen showed last."
+        }
+      }
+    },
     "delete_dashboard": {
       "name": "Delete Portal",
       "description": "Deletes a saved Portal and clears the screens that show it.",

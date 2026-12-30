@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Integration: show a dashboard on a Google Cast display, such as a Nest Hub or Chromecast, with the new `cast` action. It needs a [Portal of your own](https://github.com/zmnatz/ha-owui-portal/blob/main/docs/screens.md#google-cast-displays) on your home network, and does not work with the app. Restart Home Assistant after this update.
 - Screens for devices without a browser, such as an e-ink frame or an ESP32: Portal draws the screen, and the device loads it as a picture from your Home Assistant address. [Make one](https://github.com/zmnatz/ha-owui-portal/blob/main/docs/screens.md#devices-without-a-browser) in the integration's **Configure** dialog, with the new `create_image_screen` action, or with __Add device__ > __Image link__ in Portal's Admin page. You get the picture's address once. These screens show a camera as a picture, and have no __Speaker__. A Portal of your own needs Chromium for this. Restart Home Assistant after this update.
 - Integration: each screen gets a tag in Portal with the name of its area, so that Portal's own tools can send to a room. Tags that you set in Portal's Admin page stay.
 - Portal 0.8.0, in which Portal's Admin calls screens devices. **It now needs Home Assistant 2026.12 and Portal 0.8.0.** Update the app and the integration together, then restart Home Assistant: one does not work with an older version of the other. If you run a Portal of your own, update that too.

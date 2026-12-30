@@ -9,13 +9,14 @@ from dataclasses import replace
 
 from homeassistant.config_entries import SOURCE_INTEGRATION_DISCOVERY, ConfigEntry
 from homeassistant.core import Event, HomeAssistant, callback
-from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.exceptions import ConfigEntryAuthFailed, ServiceValidationError
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import discovery_flow
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import (
+    CastDisplay,
     PendingScreen,
     PortalAuthError,
     PortalClient,
@@ -25,7 +26,7 @@ from .api import (
     Viewer,
 )
 from .area_tags import AreaTags
-from .const import DOMAIN, LOGGER, POLL_INTERVAL
+from .const import CONF_APP, DOMAIN, LOGGER, POLL_INTERVAL
 from .screen import picture_link
 
 # Starts the identifier of a dashboard's device. Portal's viewer IDs have no colon.
@@ -233,6 +234,53 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
         # So that its device is there right away.
         await self.async_refresh()
         return viewer_id, picture_link(self.hass, link)
+
+    async def async_cast(self, name: str) -> str:
+        """Have Portal show its screen on a Google Cast display. Return the screen's ID.
+
+        Portal stops once the display is used for something else, and nothing here
+        starts it again.
+        """
+        if CONF_APP in self.config_entry.data:
+            # Portal would report success, with an address that the display cannot load.
+            raise ServiceValidationError(
+                "The Portal app cannot cast, because displays cannot reach its internal "
+                "network. This needs a Portal of your own on your home network"
+            )
+        display = await self._async_find_cast(name)
+        if display.screen:
+            viewer_id, error = display.screen, None
+            try:
+                await self.client.async_show_cast(viewer_id)
+            except PortalError as err:
+                error = str(err)
+        else:
+            viewer_id, error = await self.client.async_add_cast(
+                display, self.hass.config.time_zone
+            )
+        # So that its device is there right away, also when only casting failed.
+        await self.async_refresh()
+        if error:
+            raise PortalError(f"Portal could not cast to {display.name}: {error}")
+        return viewer_id
+
+    async def _async_find_cast(self, name: str) -> CastDisplay:
+        """Return the Google Cast display with a name."""
+        # Portal knows where those with a screen are, without a search.
+        for search in (self.client.async_added_casts, self.client.async_cast_displays):
+            found = await search()
+            for display in found:
+                if display.name.casefold() == name.casefold():
+                    return display
+        if found:
+            names = ", ".join(display.name for display in found)
+            raise ServiceValidationError(
+                f"Portal found no Google Cast display named {name}, only: {names}"
+            )
+        raise ServiceValidationError(
+            "Portal found no Google Cast displays. It must have Google Cast support, "
+            "and be on the same network as the displays"
+        )
 
     async def async_add_screen(self, screen: PendingScreen, name: str, area: str | None) -> None:
         """Approve a screen and make its device."""

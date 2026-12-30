@@ -11,9 +11,10 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.json import json_dumps
 from yarl import URL
 
-from .const import RESPONSE_SECONDS, SOUND_SECONDS, STORE_WAIT
+from .const import CAST_SECONDS, CAST_SIZE, RESPONSE_SECONDS, SOUND_SECONDS, STORE_WAIT
 
 TIMEOUT = aiohttp.ClientTimeout(total=15)
+CAST_TIMEOUT = aiohttp.ClientTimeout(total=CAST_SECONDS)
 STATE_KEY = "home_assistant"
 TICKS_KEY = "home_assistant_ticks"
 
@@ -76,6 +77,15 @@ class PendingScreen:
     name: str
     code: str
     browser: str
+
+
+@dataclass(frozen=True, slots=True)
+class CastDisplay:
+    """A Google Cast display, with the ID of its screen if Portal has one for it."""
+
+    id: str
+    name: str
+    screen: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -297,6 +307,40 @@ class PortalClient:
         body = {"name": name, "image": {"width": width, "height": height}}
         made = await self._request("POST", "/admin/screens", json=body)
         return made["id"], made["url"]
+
+    async def async_added_casts(self) -> list[CastDisplay]:
+        """Return the Google Cast displays that Portal has a screen for. Requires admin key."""
+        listing = await self._request("GET", "/admin/devices")
+        return [
+            CastDisplay(cast["id"], cast["name"], item["id"])
+            for item in listing["paired"]
+            if (cast := item["cast"])
+        ]
+
+    async def async_cast_displays(self) -> list[CastDisplay]:
+        """Search the network for Google Cast displays. Requires admin key.
+
+        This takes some seconds. Portal finds none if it lacks what it needs for it.
+        """
+        found = await self._request("GET", "/admin/screens/cast", timeout=CAST_TIMEOUT)
+        return [CastDisplay(item["id"], item["name"], item["device"]) for item in found]
+
+    async def async_add_cast(
+        self, display: CastDisplay, timezone: str
+    ) -> tuple[str, str | None]:
+        """Add a screen for a display from the last search, and show it there.
+
+        Return its ID, and what went wrong with showing it: the screen stays then.
+        """
+        width, height = CAST_SIZE
+        image = {"width": width, "height": height, "timezone": timezone}
+        body = {"name": display.name, "cast": display.id, "image": image}
+        made = await self._request("POST", "/admin/screens", json=body, timeout=CAST_TIMEOUT)
+        return made["id"], made.get("error")
+
+    async def async_show_cast(self, viewer: str) -> None:
+        """Show a screen on its Google Cast display again. Requires admin key."""
+        await self._request("POST", f"/admin/screens/{viewer}/show", timeout=CAST_TIMEOUT)
 
     async def async_screen(self, viewer: str) -> Screen:
         """Return what a viewer is showing."""

@@ -97,3 +97,14 @@ create_image_screen:
           max: 2160
           mode: box
           unit_of_measurement: px
+cast:
+  fields:
+    name:
+      required: true
+      example: Kitchen display
+      selector:
+        text:
+    dashboard:
+      example: Front door
+      selector:
+        text:
