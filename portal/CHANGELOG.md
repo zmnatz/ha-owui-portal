@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.3.0.30
+## 0.3.0.31
 
-Test build of develop at 546ac93. Not released yet:
+Test build of develop at 8fc58aa. Not released yet:
 
+- feat: move to Portal 0.8.0, with a skill for the next upgrade (#85)
 - fix: set git identity in the prerelease job (#78)
 - Publish develop merges as Marketplace pre-releases (#77)
 - docs: install the integration from develop, through the Marketplace (#76)

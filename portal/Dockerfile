@@ -1,5 +1,5 @@
-# Portal 0.5.2
-FROM ghcr.io/open-webui/portal@sha256:ee6e8a315c60189429867553ea530f40fd6bdce3f74a39af3c45b04e8b46720a
+# Portal 0.8.0
+FROM ghcr.io/open-webui/portal@sha256:b3f10fca6dc68124da61fa3de176e74155ace9edc40645a784de5fddc9db3b83
 USER root
 RUN install -d -m 700 /private
 # Not in /private, because it runs as Portal's user.
