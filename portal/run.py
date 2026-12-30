@@ -31,16 +31,16 @@ MARKETPLACE = (
     "?owner=zmnatz&repository=ha-owui-portal&category=integration"
 )
 GUIDE = "https://github.com/zmnatz/ha-owui-portal#1-install-the-app"
-# app-build.sh turns this on for app-develop. The Marketplace's page only offers
-# releases, so a test build links to how to install the integration from develop.
+# app-build.sh turns this on for app-develop. A test build points to how to
+# get the integration's pre-release from the Marketplace.
 TEST_BUILD = True
 TEST_GUIDE = (
     "https://github.com/zmnatz/ha-owui-portal/blob/develop/docs/development.md"
     "#test-develop-in-home-assistant"
 )
 TEST_NOTICE = (
-    f"This is a test build of Portal. It needs the integration from develop too, which the "
-    f"Marketplace's page does not offer: [how to install it]({TEST_GUIDE})."
+    f"This is a test build of Portal. It needs the integration's pre-release from "
+    f"develop too: [turn on pre-releases in the Marketplace]({TEST_GUIDE})."
 )
 
 

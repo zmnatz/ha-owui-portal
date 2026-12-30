@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.3.0.28
+## 0.3.0.29
 
-Test build of develop at 5431c62. Not released yet:
+Test build of develop at 63b3a89. Not released yet:
 
+- Publish develop merges as Marketplace pre-releases (#77)
 - docs: install the integration from develop, through the Marketplace (#76)
 - test: browser tests for Admin's sign-in and key fill-in (#75)
 - docs: say what Portal and this repository are, and lead with prompts (#72)

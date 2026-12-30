@@ -1,4 +1,4 @@
-**This is a test build of develop.** Install the integration from `develop` too, not from the Marketplace page: see [how to test develop](https://github.com/zmnatz/ha-owui-portal/blob/develop/docs/development.md#test-develop-in-home-assistant).
+**This is a test build of develop.** Turn on **Include pre-releases** in the Marketplace, and install the integration's pre-release too: see [how to test develop](https://github.com/zmnatz/ha-owui-portal/blob/develop/docs/development.md#test-develop-in-home-assistant).
 
 # Open WebUI Portal
 
