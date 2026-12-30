@@ -269,6 +269,8 @@ class PortalOptionsFlow(OptionsFlowWithReload):
         """Choose what to show. Only the app makes a key that the user has not seen."""
         options = ["admin"] if CONF_APP in self.config_entry.data else []
         options.append("ai_apps")
+        if CONF_APP in self.config_entry.data:
+            options.append("create_image_screen")
         # Home Assistant only has voice timers to show since 2026.12.
         if "timer_list" in self.hass.config.components:
             options.append("timers")
@@ -288,6 +290,43 @@ class PortalOptionsFlow(OptionsFlowWithReload):
 
     def _async_close(self) -> ConfigFlowResult:
         return self.async_create_entry(data=dict(self.config_entry.options))
+
+    async def async_step_create_image_screen(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Create an image screen for a device without a browser."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            entries = self.hass.config_entries.async_loaded_entries(DOMAIN)
+            if not entries:
+                return self.async_abort(reason="cannot_connect")
+            client = entries[0].runtime_data.manager.client
+            name = user_input[CONF_NAME].strip()
+            width = user_input["width"]
+            height = user_input["height"]
+            try:
+                viewer_id, url = await client.async_create_image_screen(name, width, height)
+            except PortalConflictError:
+                errors[CONF_NAME] = "name_in_use"
+            except PortalError:
+                errors["base"] = "cannot_connect"
+            else:
+                return self.async_abort(
+                    reason="image_screen_created",
+                    description_placeholders={"name": name, "viewer_id": viewer_id, "url": url},
+                )
+        fields = {
+            probatio.Required(CONF_NAME): TextSelector(),
+            probatio.Required("width"): probatio.All(probatio.Coerce(int), probatio.Range(min=1, max=4096)),
+            probatio.Required("height"): probatio.All(probatio.Coerce(int), probatio.Range(min=1, max=4096)),
+        }
+        return self.async_show_form(
+            step_id="create_image_screen",
+            data_schema=self.add_suggested_values_to_schema(
+                probatio.Schema(fields), user_input or {}
+            ),
+            errors=errors,
+        )
 
     async def async_step_admin(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Show the way into Admin, and the app's admin key."""

@@ -7,6 +7,7 @@
       "reconfigure_successful": "The connection was updated.",
       "screen_added": "{name} was added. It can show dashboards now.",
       "screen_expired": "This request expired. The screen shows a new code by itself. Wait for it to appear here again.",
+      "image_screen_created": "Image screen {name} was created (ID: {viewer_id}). Picture URL: {url}",
       "single_instance_allowed": "Home Assistant is already connected to a Portal server."
     },
     "error": {
@@ -103,6 +104,7 @@
         "menu_options": {
           "admin": "Open Portal's Admin page",
           "ai_apps": "Add Portal to an AI app",
+          "create_image_screen": "Create image screen",
           "timers": "Voice timers"
         }
       },
@@ -133,6 +135,20 @@
         },
         "data_description": {
           "timers": "A timer set on a voice satellite counts down on the screen in the same area."
+        }
+      },
+      "create_image_screen": {
+        "title": "Create image screen",
+        "description": "Creates an image screen for a device without a browser (e.g., ESP32, e-ink display). The screen will be available at your Home Assistant address under `/portal/screen/<secret>.jpg`.",
+        "data": {
+          "name": "Name",
+          "width": "Width (px)",
+          "height": "Height (px)"
+        },
+        "data_description": {
+          "name": "The screen's name in Portal.",
+          "width": "Screen width in pixels (1-4096).",
+          "height": "Screen height in pixels (1-4096)."
         }
       }
     }
