@@ -128,6 +128,28 @@ async def test_a_picture_with_a_camera(hass, drawing, add, hass_client_no_auth):
     await turns_green(page, client, path)
 
 
+async def test_a_screen_from_configure_draws_at_home_assistant(
+    hass, drawing, hass_client_no_auth
+):
+    _, page, entry = drawing
+    hass.config.internal_url = "http://ha.local:8123"
+    menu = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        menu["flow_id"], {"next_step_id": "image_screen"}
+    )
+    assert form["step_id"] == "image_screen"
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"], {"name": "Frame", "width": 320, "height": 240}
+    )
+    url = URL(result["description_placeholders"]["url"])
+    assert url.host == "ha.local"
+    # A device has no login.
+    client = await hass_client_no_auth()
+    response = await client.get(url.path)
+    assert response.status == 200 and response.content_type == "image/jpeg"
+    assert (await response.read())[:2] == b"\xff\xd8"
+
+
 async def test_a_limited_key_learns_that_it_is_an_image_screen(
     hass, drawing, hass_client_no_auth
 ):

@@ -271,7 +271,7 @@ async def test_turned_off(hass, portal, kitchen):
     await on(hass, portal, viewer)
     hass.config.components.add("timer_list")
     flow = await hass.config_entries.options.async_init(entry.entry_id)
-    assert flow["menu_options"] == ["ai_apps", "timers"]
+    assert flow["menu_options"] == ["ai_apps", "image_screen", "timers"]
     flow = await hass.config_entries.options.async_configure(
         flow["flow_id"], {"next_step_id": "timers"}
     )
@@ -353,7 +353,7 @@ async def test_nothing_without_timer_lists(hass, portal, kitchen, shown):
     viewer, entry = kitchen
     await quiet(hass)
     flow = await hass.config_entries.options.async_init(entry.entry_id)
-    assert flow["type"] == "form" and flow["step_id"] != "timers"
+    assert "timers" not in flow["menu_options"]
     assert not shown and DOMAIN in hass.config.components
 
 

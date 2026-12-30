@@ -207,7 +207,7 @@ Copy `custom_components/openwebui_portal` to `/config/custom_components/` and re
 - Screens have no Home Assistant login, so anyone who can touch one can tick and untick the lists on it. Ticking needs Portal 0.5.0 or later, with approval of new screens. Without these, lists are view only.
 - Portal can list a tablet as connected for a while after it drops off the network, and so can its connection sensor. When an assistant shows something, the integration checks that the screen responds, and [every two minutes](docs/screens.md#notice-a-frozen-screen) besides.
 - Tested with Portal 0.8.0, which the app includes, and 0.4.3. On 0.4.3, calendars only show their current or next event.
-- Portal can also have devices without a screen, such as buttons, and show screens as pictures on devices without a browser. The integration leaves the first out. The app can draw the second, but [a device cannot load the pictures through Home Assistant yet](https://github.com/zmnatz/ha-owui-portal/issues/81).
+- Portal can also have devices without a screen, such as buttons, and show screens as pictures on [devices without a browser](docs/screens.md#devices-without-a-browser). The integration leaves the first out.
 - With a limited key, calendar events and ticking need one that can write to all stores.
 - AI can only show what it can see: the entities exposed to Assist.
 - Screens are shared. When another AI app puts up a page, the integration leaves it alone.

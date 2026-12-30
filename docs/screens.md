@@ -18,6 +18,31 @@ To add one, see [Add screens](../README.md#2-set-up-a-screen).
 
 For frames side by side on a Home Assistant dashboard, for example, add a name of your choice to each address: `/portal?screen=left`, `/portal?screen=right`. Use lowercase letters and digits. Each is added as a screen of its own.
 
+## Devices without a browser
+
+An e-ink frame or an ESP32 can show a picture of a screen. To add one, you need a [Portal key](../README.md#create-a-portal-key) for all of Portal, as the app has:
+
+1. Open **Settings** > **Devices & services** > **Open WebUI Portal** > **Configure** (the gear) > **Create image screen**.
+2. Enter a name, and the size of the display in pixels: 64 to 3840 wide, and 64 to 2160 high.
+3. Copy the picture address into your device. It is not shown again, and anyone on your home network who has it can see the screen.
+
+The device loads the address from Home Assistant, on your home network only, and again whenever it wants a new picture. For a PNG instead, end the address in `.png`. If you lose the address, make a new link in [Portal's Admin page](#open-portals-admin-page). The old one then stops working.
+
+An administrator's script can do the same:
+
+```yaml
+action: openwebui_portal.create_image_screen
+data:
+  name: Hallway frame
+  width: 800
+  height: 480
+response_variable: screen
+```
+
+`screen.url` is the picture address, and `screen.viewer_id` is Portal's ID for the screen.
+
+Portal draws these screens with Chromium, which the app includes. A Portal of your own needs it too, and approval of new screens turned on. They have no **Speaker**, and show a camera as a picture.
+
 ## Pick what a screen shows
 
 Use the **Show** list on a Home Assistant dashboard, in a scene, or with `select.select_option`. It has:

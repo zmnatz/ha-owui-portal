@@ -275,21 +275,22 @@ class PortalClient:
             # Portal before 0.8 doesn't have /admin/devices or tags.
             pass
 
+    async def async_why_no_image_screens(self) -> str | None:
+        """Return why Portal cannot draw screens, if it cannot. Requires admin key."""
+        answer = await self._request("GET", "/admin/screens")
+        return None if answer["available"] else answer["reason"]
+
     async def async_create_image_screen(
         self, name: str, width: int, height: int
     ) -> tuple[str, str]:
-        """Create an image screen (for devices without a browser).
-        
-        Returns the viewer ID and the picture URL.
+        """Add a screen for a device without a browser. Requires admin key.
+
+        Return its ID and picture link, at Portal's own address. Portal only keeps
+        a hash of the secret in the link, so nothing can ask for it again.
         """
-        response = await self._request(
-            "POST", 
-            "/admin/screens", 
-            json={"name": name, "image": {"width": width, "height": height}}
-        )
-        viewer_id = response["id"]
-        url = response["url"]
-        return viewer_id, url
+        body = {"name": name, "image": {"width": width, "height": height}}
+        made = await self._request("POST", "/admin/screens", json=body)
+        return made["id"], made["url"]
 
     async def async_devices(self) -> dict[str, dict[str, Any]]:
         """Return all devices with their tags. Requires admin key."""

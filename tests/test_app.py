@@ -184,9 +184,17 @@ async def test_others_do_not_see_the_key(
     await hass.config_entries.async_unload(entry.entry_id)
 
 
+async def choose(hass, entry, step):
+    """Open Configure, and choose from its menu."""
+    menu = await hass.config_entries.options.async_init(entry.entry_id)
+    return await hass.config_entries.options.async_configure(
+        menu["flow_id"], {"next_step_id": step}
+    )
+
+
 async def test_key_that_the_user_entered_is_not_shown(hass, setup):
     entry = await setup()
-    form = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await choose(hass, entry, "ai_apps")
     assert form["type"] == "form" and ADMIN not in str(form)
 
 
@@ -429,7 +437,7 @@ async def test_configure_links_to_claude(hass, portal, setup):
     entry = await setup()
     hass.config.internal_url = "https://inside.example.com"
     hass.config.external_url = "https://home.example.com"
-    form = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await choose(hass, entry, "ai_apps")
     assert form["step_id"] == "ai_apps"
     shown = form["description_placeholders"]
     assert shown["server_url"] == "https://home.example.com/api/openwebui_portal/mcp"
@@ -444,7 +452,7 @@ async def test_configure_links_to_claude(hass, portal, setup):
 async def test_configure_has_no_claude_link_for_another_port(hass, portal, setup):
     entry = await setup()
     hass.config.external_url = "https://home.example.com:8123"
-    form = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await choose(hass, entry, "ai_apps")
     assert form["step_id"] == "other_port"
     shown = form["description_placeholders"]
     assert shown["server_url"] == "https://home.example.com:8123/api/openwebui_portal/mcp"
@@ -458,7 +466,7 @@ async def test_configure_needs_an_address_apps_can_reach(hass, portal, setup, ad
     entry = await setup()
     hass.config.internal_url = "https://inside.example.com"
     hass.config.external_url = address
-    form = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await choose(hass, entry, "ai_apps")
     assert form["step_id"] == "no_address"
     result = await hass.config_entries.options.async_configure(form["flow_id"], {})
     assert result["type"] == "create_entry"

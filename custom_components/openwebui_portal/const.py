@@ -46,6 +46,9 @@ MESSAGE_SECONDS = 15
 # How long a camera pops up. Its address works for at least five minutes.
 CAMERA_SECONDS = 30
 CAMERA_LIMIT = 300
+# The sizes Portal draws image screens in.
+IMAGE_WIDTH = (64, 3840)
+IMAGE_HEIGHT = (64, 2160)
 # For one picture of a camera, on an image screen.
 PICTURE_SECONDS = 5
 # How long such a picture will do, on a dashboard where other things change more often.

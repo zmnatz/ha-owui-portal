@@ -84,12 +84,16 @@ create_image_screen:
       example: 800
       selector:
         number:
-          min: 1
-          max: 4096
+          min: 64
+          max: 3840
+          mode: box
+          unit_of_measurement: px
     height:
       required: true
       example: 480
       selector:
         number:
-          min: 1
-          max: 4096
+          min: 64
+          max: 2160
+          mode: box
+          unit_of_measurement: px

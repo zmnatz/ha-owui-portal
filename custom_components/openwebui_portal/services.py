@@ -6,13 +6,20 @@ from typing import Any
 
 import probatio
 from homeassistant.const import ATTR_DEVICE_ID, ATTR_ENTITY_ID
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
+from homeassistant.core import (
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+    callback,
+)
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.service import async_register_admin_service
 
 from . import cameras
-from .const import CAMERA_LIMIT, CAMERA_SECONDS, DOMAIN
+from .const import CAMERA_LIMIT, CAMERA_SECONDS, DOMAIN, IMAGE_HEIGHT, IMAGE_WIDTH
 from .coordinator import viewer_of
 from .dashboards import Dashboard
 from .screens import find_entities
@@ -80,22 +87,10 @@ async def _show_camera(call: ServiceCall) -> None:
 
 
 async def _create_image_screen(call: ServiceCall) -> ServiceResponse:
-    """Create an image screen for a device without a browser (e.g., ESP32, e-ink)."""
-    coordinator = _data(call.hass).coordinator
-    client = coordinator.client
-    name = call.data["name"]
-    width = call.data["width"]
-    height = call.data["height"]
-    
-    try:
-        viewer_id, url = await client.async_create_image_screen(name, width, height)
-    except Exception as err:
-        raise ServiceValidationError(f"Failed to create image screen: {err}") from err
-    
-    # The viewer will be picked up by the coordinator's next poll
-    await coordinator.async_refresh()
-    
-    # Return the info so it can be used in automations
+    """Add a screen for a device without a browser."""
+    viewer_id, url = await _data(call.hass).coordinator.async_add_image_screen(
+        call.data["name"], call.data["width"], call.data["height"]
+    )
     return {"viewer_id": viewer_id, "url": url}
 
 
@@ -139,16 +134,25 @@ def async_setup_services(hass: HomeAssistant) -> None:
             }
         ),
     )
-    hass.services.async_register(
+    # Only for administrators: the link is a credential for the screen.
+    async_register_admin_service(
+        hass,
         DOMAIN,
         "create_image_screen",
         _create_image_screen,
         probatio.Schema(
             {
-                probatio.Required("name"): cv.string,
-                probatio.Required("width"): probatio.All(probatio.Coerce(int), probatio.Range(min=1, max=4096)),
-                probatio.Required("height"): probatio.All(probatio.Coerce(int), probatio.Range(min=1, max=4096)),
+                probatio.Required("name"): probatio.All(
+                    cv.string, str.strip, probatio.Length(min=1)
+                ),
+                probatio.Required("width"): probatio.All(
+                    probatio.Coerce(int), probatio.Range(*IMAGE_WIDTH)
+                ),
+                probatio.Required("height"): probatio.All(
+                    probatio.Coerce(int), probatio.Range(*IMAGE_HEIGHT)
+                ),
             }
         ),
-        supports_response=SupportsResponse.OPTIONAL,
+        # Required, because nothing shows the link again.
+        supports_response=SupportsResponse.ONLY,
     )
