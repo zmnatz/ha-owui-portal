@@ -29,26 +29,30 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 DOMAIN = "openwebui_portal"
 ADMIN = "admin-key"
+APP_SERVER = Path(__file__).parent.parent / "portal" / "portal_server.py"
 FAKE_CAST = Path(__file__).parent / "fake_cast"
 _addresses = itertools.count()
 
 
-def _portal_command() -> str:
+def _portal_command(app: bool) -> str:
     pins = Path(__file__).parent.parent / "requirements-portal.txt"
     version = next(
         line.removeprefix("oportal==")
         for line in pins.read_text().splitlines()
         if line.startswith("oportal==")
     )
+    if app:
+        return f"uvx --from oportal=={version} python {shlex.quote(str(APP_SERVER))}"
     return f"uvx oportal@{version}"
 
 
 @contextlib.contextmanager
-def serve(folder, key=ADMIN, port=None, approval=True, chromium="/bin/false", cast=False):
+def serve(folder, key=ADMIN, port=None, approval=True, chromium="/bin/false", cast=False, app=None):
     """Run Portal with its data in a folder, on a free port unless one is given.
 
     It can add image screens, but only draws them with a real Chromium. With cast,
     it finds the display in tests/fake_cast, which keeps what it does in the folder.
+    With app, it starts as in the app, with these settings from run.py.
     """
     pytest_socket.enable_socket()
     if port is None:
@@ -57,7 +61,7 @@ def serve(folder, key=ADMIN, port=None, approval=True, chromium="/bin/false", ca
             port = probe.getsockname()[1]
     process = subprocess.Popen(
         [
-            *shlex.split(os.environ.get("PORTAL_COMMAND") or _portal_command()),
+            *shlex.split(os.environ.get("PORTAL_COMMAND") or _portal_command(app is not None)),
             *("--isolated", "--host", "127.0.0.1", "--port", str(port)),
             *("--admin-api-key", key, "--cwd", str(folder)),
         ],
@@ -67,6 +71,12 @@ def serve(folder, key=ADMIN, port=None, approval=True, chromium="/bin/false", ca
             "PORTAL_FORWARDED_ALLOW_IPS": "127.0.0.1",
             "PORTAL_REQUIRE_APPROVAL": str(approval).lower(),
             "PORTAL_CHROMIUM": chromium,
+            # run.py also gives the app its key and folder like this.
+            **(
+                {}
+                if app is None
+                else {"PORTAL_ADMIN_API_KEY": key, "PORTAL_DATA": str(folder / "data"), **app}
+            ),
             **({"PYTHONPATH": str(FAKE_CAST), "FAKE_CAST": str(folder)} if cast else {}),
         },
         stdout=subprocess.DEVNULL,

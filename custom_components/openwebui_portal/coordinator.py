@@ -26,7 +26,7 @@ from .api import (
     Viewer,
 )
 from .area_tags import AreaTags
-from .const import CONF_APP, DOMAIN, LOGGER, POLL_INTERVAL
+from .const import DOMAIN, LOGGER, POLL_INTERVAL
 from .screen import picture_link
 
 # Starts the identifier of a dashboard's device. Portal's viewer IDs have no colon.
@@ -242,12 +242,6 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
         again. It cannot tell when something else uses the same app, Google's default
         media receiver.
         """
-        if CONF_APP in self.config_entry.data:
-            # Portal would report success, with an address that the display cannot load.
-            raise ServiceValidationError(
-                "The Portal app cannot cast, because displays cannot reach its internal "
-                "network. This needs a Portal of your own on your home network"
-            )
         display = await self._async_find_cast(name)
         if display.screen:
             viewer_id, error = display.screen, None

@@ -4,7 +4,6 @@ import pytest
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from .conftest import DOMAIN, serve
-from .test_app import app, connect
 from .test_setup import device
 
 
@@ -53,12 +52,3 @@ async def test_a_dashboard_that_is_not_there(hass, portal, display, setup):
     with pytest.raises(ServiceValidationError, match="No dashboard named Doors"):
         await cast(hass, dashboard="Doors")
     assert not (await portal.call("GET", "/admin/devices"))["paired"]
-
-
-async def test_the_app_cannot_cast(hass, portal, display):
-    """A display cannot load pictures from the app's own network."""
-    entry = await connect(hass, app(portal.url))
-    with pytest.raises(ServiceValidationError, match="app"):
-        await cast(hass)
-    assert not (await portal.call("GET", "/admin/devices"))["paired"]
-    await hass.config_entries.async_unload(entry.entry_id)
