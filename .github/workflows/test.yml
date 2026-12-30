@@ -1,9 +1,9 @@
 name: app
 on:
   push:
-    branches: [app]
+    branches: [app, app-next]
   pull_request:
-    branches: [app]
+    branches: [app, app-next]
 permissions:
   contents: read
 jobs:
