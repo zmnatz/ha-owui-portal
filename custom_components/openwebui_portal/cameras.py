@@ -24,7 +24,7 @@ from homeassistant.util.ulid import ulid
 
 from . import pages
 from .api import PortalError, Viewer
-from .const import DOMAIN, LOGGER, PICTURE_AGE, PICTURE_LIMIT, PICTURE_SECONDS
+from .const import DOMAIN, LOGGER, PICTURE_AGE, PICTURE_KEPT, PICTURE_LIMIT, PICTURE_SECONDS
 from .coordinator import PortalCoordinator
 from .screens import viewer_place
 
@@ -115,8 +115,10 @@ class Pictures:
     def __init__(self, hass: HomeAssistant) -> None:
         """Initialize without pictures."""
         self.hass = hass
-        # The latest of each camera, and when it was taken.
-        self._latest: dict[str, tuple[float, Image | None]] = {}
+        # The latest of each camera: (taken, image, last_failed_attempt).
+        # last_failed_attempt is the time of the last failed snapshot attempt,
+        # used to back off when a camera is failing.
+        self._latest: dict[str, tuple[float, Image | None, float | None]] = {}
 
     async def async_replace(
         self, sources: list[tuple[str, dict[str, Any]]], viewer: Viewer, room: int
@@ -130,10 +132,33 @@ class Pictures:
         await asyncio.gather(*(replace(*item) for item in sources))
 
     async def _async_latest(self, entity_id: str) -> Image | None:
-        taken, image = self._latest.get(entity_id, (None, None))
-        if taken is None or time.monotonic() - taken >= PICTURE_AGE:
+        entry = self._latest.get(entity_id)
+        if entry is None:
+            taken, image, last_failed_attempt = None, None, None
+        else:
+            taken, image, last_failed_attempt = entry
+        now = time.monotonic()
+        if taken is None:
             image = await _async_snapshot(self.hass, entity_id)
-            self._latest[entity_id] = (time.monotonic(), image)
+            self._latest[entity_id] = (now, image, None)
+        elif now - taken >= PICTURE_AGE:
+            # Check backoff: don't retry if last failed attempt was recent (within PICTURE_KEPT).
+            if last_failed_attempt is not None and now - last_failed_attempt < PICTURE_KEPT:
+                # In backoff period, return cached image.
+                pass
+            else:
+                fresh = await _async_snapshot(self.hass, entity_id)
+                if fresh is not None:
+                    image = fresh
+                    taken = now
+                    last_failed_attempt = None
+                elif image is None or now - taken >= PICTURE_KEPT:
+                    image = fresh  # None
+                    taken = now
+                    last_failed_attempt = None
+                else:
+                    last_failed_attempt = now
+            self._latest[entity_id] = (taken, image, last_failed_attempt)
         return image
 
 

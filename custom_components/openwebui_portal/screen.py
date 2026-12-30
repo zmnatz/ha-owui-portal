@@ -376,6 +376,7 @@ _REQUEST_LOGGERS = (
     "aiohttp.access",
     "homeassistant.components.http.ban",
     "homeassistant.components.http.security_filter",
+    "homeassistant.components.http.auth",
     "homeassistant.helpers.http",
 )
 
