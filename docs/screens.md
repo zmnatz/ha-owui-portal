@@ -43,6 +43,29 @@ response_variable: screen
 
 Portal draws these screens with Chromium, which the app includes. A Portal of your own needs it too, and approval of new screens turned on. They have no **Speaker**, and show a camera as a picture.
 
+## Google Cast displays
+
+Portal can show a screen on a Nest Hub, Chromecast or Google TV, as a picture that follows the dashboard. The display loads the pictures straight from Portal, on your home network.
+
+```yaml
+action: openwebui_portal.cast
+data:
+  name: Kitchen display
+  dashboard: Morning
+```
+
+`name` is the display's name in Google Home. The first time, this adds the display as a screen in Home Assistant, on which you can then [pick what it shows](#pick-what-a-screen-shows). Leave out `dashboard` to show what the screen had last.
+
+Portal stops when another app opens on the display, or someone stops casting in Google Home. Nothing brings it back by itself, also not a new dashboard or a restart of Portal: use the action again. **Connected** tells whether Portal is casting.
+
+**Media that Home Assistant plays on the display is an exception.** It often uses the same app on the display as Portal, Google's default media receiver. Portal then can't tell, and puts its picture back at the next change, or after four minutes. Use `media_player.turn_off` on the display's own media player first. That also stops Portal from an automation, but `media_player.media_stop` does not.
+
+**With the app,** the display loads the pictures from [Portal's own address](#portals-own-address), so the port must be open. The app looks up the address of your Home Assistant machine when it starts: if that changes, restart the app.
+
+**A Portal of your own** must be on the same network as the display, which takes `--network host` in Docker. It also needs Chromium and Google Cast support, as Portal's `:chromium` image has, approval of new screens turned on, and a [key](../README.md#create-a-portal-key) for all of Portal.
+
+Portal remembers the display's network address. If it gets another one and casting fails, delete the screen in [Portal's Admin page](#open-portals-admin-page) and use the action again. If the action says that the name is in use, rename the other screen there.
+
 ## Pick what a screen shows
 
 Use the **Show** list on a Home Assistant dashboard, in a scene, or with `select.select_option`. It has:
@@ -121,7 +144,7 @@ Home Assistant's checks don't apply at this address:
 - Anyone who can reach the port can ask to add a screen. It shows nothing until you approve it.
 - Keys are sent without encryption, so don't forward the port to the internet.
 
-To close it, clear port 8000 under **Network** in the app's **Configuration** tab, and restart the app. Another number there changes the port. Home Assistant, `/portal` and `/portal/admin` keep working either way.
+To close it, clear port 8000 under **Network** in the app's **Configuration** tab, and restart the app. Another number there changes the port. Home Assistant, `/portal` and `/portal/admin` keep working either way, but [Google Cast displays](#google-cast-displays) need it.
 
 ## Send to a room with Portal's own tools
 

@@ -21,7 +21,7 @@ from homeassistant.helpers.service import async_register_admin_service
 from . import cameras
 from .const import CAMERA_LIMIT, CAMERA_SECONDS, DOMAIN, IMAGE_HEIGHT, IMAGE_WIDTH
 from .coordinator import viewer_of
-from .dashboards import Dashboard
+from .dashboards import Dashboard, DashboardManager
 from .screens import find_entities
 
 _SHOW = {
@@ -65,10 +65,14 @@ async def _save(call: ServiceCall) -> None:
     )
 
 
+def _require(manager: DashboardManager, name: str) -> None:
+    if not manager.find(name):
+        raise ServiceValidationError(f"No dashboard named {name}")
+
+
 async def _show(call: ServiceCall) -> None:
     manager = _data(call.hass).manager
-    if not manager.find(call.data["name"]):
-        raise ServiceValidationError(f"No dashboard named {call.data['name']}")
+    _require(manager, call.data["name"])
     for viewer in _viewers(call.hass, call):
         await manager.async_show(viewer, call.data["name"])
 
@@ -92,6 +96,17 @@ async def _create_image_screen(call: ServiceCall) -> ServiceResponse:
         call.data["name"], call.data["width"], call.data["height"]
     )
     return {"viewer_id": viewer_id, "url": url}
+
+
+async def _cast(call: ServiceCall) -> None:
+    """Put a screen on a Google Cast display, with a dashboard if one is given."""
+    data = _data(call.hass)
+    dashboard = call.data.get("dashboard")
+    if dashboard:
+        _require(data.manager, dashboard)
+    viewer = await data.coordinator.async_cast(call.data["name"])
+    if dashboard:
+        await data.manager.async_show(viewer, dashboard)
 
 
 @callback
@@ -131,6 +146,19 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 probatio.Optional("seconds", default=CAMERA_SECONDS): probatio.All(
                     probatio.Coerce(int), probatio.Range(min=1, max=CAMERA_LIMIT)
                 ),
+            }
+        ),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "cast",
+        _cast,
+        probatio.Schema(
+            {
+                probatio.Required("name"): probatio.All(
+                    cv.string, str.strip, probatio.Length(min=1)
+                ),
+                probatio.Optional("dashboard"): cv.string,
             }
         ),
     )

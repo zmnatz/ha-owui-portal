@@ -48,7 +48,7 @@ profile portal flags=(attach_disconnected,mediate_deleted) {
   # Of Home Assistant's configuration, only whether the integration is there.
   /private/homeassistant/custom_components/openwebui_portal/{manifest.json,.portal_app} r,
 
-  /app/.venv/bin/oportal cx -> server,
+  /opt/portal_server.py cx -> server,
   /opt/ingress.py cx -> ingress,
 
   # Portal, which screens reach over the network. It may write its data only.
@@ -66,7 +66,8 @@ profile portal flags=(attach_disconnected,mediate_deleted) {
     signal (receive) peer={,*_}portal,
     signal (receive) peer={unconfined,runc,crun},
 
-    /app/.venv/bin/oportal r,
+    /opt/ r,
+    /opt/portal_server.py r,
     /app/.venv/bin/python* rix,
     /usr/local/bin/python3* rix,
     /usr/local/{,**} r,
