@@ -81,6 +81,7 @@ profile portal flags=(attach_disconnected,mediate_deleted) {
     /etc/ssl/{,**} r,
     owner @{PROC}/@{pid}/{fd/,mounts,status,stat,cgroup,maps} r,
 
+    /sys/fs/cgroup/cpu.max r,
     /data/portal/{,**} rwk,
     /tmp/{,**} rwk,
   }
