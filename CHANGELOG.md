@@ -8,6 +8,7 @@
 - App: fix: no restart notification when the integration asks for the restart itself, in **Settings** > **Updates**.
 - Integration: when a new version is installed, Home Assistant offers the restart in **Settings** > **Updates**. This needs Home Assistant 2026.11 or later.
 - A shorter guide, which explains what Portal is and how Claude, Open WebUI and other AI apps connect.
+- A setup guide for AI agents: paste a prompt from the guide, and your AI walks you through setup on Home Assistant OS.
 - The changelog now covers the app and the integration, and is also in the release notes on GitHub.
 
 ## 0.3.0
