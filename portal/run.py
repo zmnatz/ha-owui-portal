@@ -89,17 +89,41 @@ def missing_integration() -> str | None:
     return None
 
 
-def supervisor(path: str, body: dict) -> None:
+def supervisor(path: str, body: dict | None = None) -> dict:
+    """Send something to the Supervisor, or ask it something without a body."""
     request = urllib.request.Request(
         f"http://supervisor/{path}",
-        json.dumps(body).encode(),
+        None if body is None else json.dumps(body).encode(),
         {
             "Authorization": f"Bearer {os.environ['SUPERVISOR_TOKEN']}",
             "Content-Type": "application/json",
         },
     )
-    with urllib.request.urlopen(request, timeout=30):
-        pass
+    with urllib.request.urlopen(request, timeout=30) as response:
+        # What Home Assistant answers is not always an object, and never needed.
+        return json.load(response) if body is None else {}
+
+
+def reachable_at() -> dict[str, str]:
+    """Return where the network finds Portal, for portal_server.py.
+
+    That is the machine's IPv4 addresses, the main one first, and the port that
+    the user gave the app there, unless it is closed.
+    """
+    try:
+        port = supervisor("addons/self/info")["data"]["network"].get(f"{PORT}/tcp")
+        interfaces = supervisor("network/info")["data"]["interfaces"]
+        interfaces.sort(key=lambda item: not item["primary"])
+        addresses = [
+            address
+            for item in interfaces
+            if item["connected"] and item["ipv4"]
+            for address in item["ipv4"]["address"]
+        ]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as err:
+        log(f"Cannot cast to displays, because the machine's address is unknown: {err!r}")
+        return {}
+    return {"APP_PORT": str(port), "APP_ADDRESSES": " ".join(addresses)} if port else {}
 
 
 def tell(what: str, path: str, body: dict, tries: int = 1) -> bool:
@@ -158,11 +182,13 @@ def start_portal(options: dict, key: str) -> subprocess.Popen:
         "PYTHONUNBUFFERED": "1",
         "PORTAL_ADMIN_API_KEY": key,
         "PORTAL_DATA": str(folder),
+        **reachable_at(),
     }
     if proxies := (options.get("trusted_proxies") or "").strip():
         env["PORTAL_FORWARDED_ALLOW_IPS"] = proxies
     return subprocess.Popen(
-        ["oportal", "--isolated", "--host", listen_address(), "--port", str(PORT)],
+        # By name, for its AppArmor profile.
+        ["/opt/portal_server.py", "--isolated", "--host", listen_address(), "--port", str(PORT)],
         cwd=folder,
         env=env,
         user=PORTAL_USER,

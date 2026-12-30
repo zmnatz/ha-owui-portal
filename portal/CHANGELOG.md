@@ -1,9 +1,12 @@
 # Changelog
 
-## 0.3.0.38
+## 0.3.0.39
 
-Test build of develop at 6656ad3. Not released yet:
+Test build of develop at bbf5974. Not released yet:
 
+- App: cast to displays from the app too
+- Cast: say when Portal cannot tell that it lost the display
+- Integration: cast a dashboard to a Google Cast display
 - Require Home Assistant 2026.12 and Portal 0.8.0
 - Fix the app's port, area tags and MJPEG cameras
 - Changelog: drop the line about the Picture sensor
