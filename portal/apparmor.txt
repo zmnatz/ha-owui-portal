@@ -166,5 +166,6 @@ profile portal flags=(attach_disconnected,mediate_deleted) {
     /usr/local/{,**} r,
     /usr/local/lib/** m,
     /etc/{hosts,host.conf,resolv.conf,nsswitch.conf,passwd,group} r,
+    /data/portal_lan_ip r,
   }
 }
