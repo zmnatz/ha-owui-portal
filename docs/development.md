@@ -10,9 +10,11 @@
 
 ## Test develop in Home Assistant
 
-Every push to `develop` builds the app, on the generated [`app-develop`](https://github.com/zmnatz/ha-owui-portal/tree/app-develop) branch. Home Assistant sees it as a separate app, with its own key, screens and saved pages. Only run one of the two. The integration is not part of the app: the Marketplace installs it, from `develop` with an action, because its page only offers releases and pre-releases.
+Every push to `develop` builds the app on the generated [`app-develop`](https://github.com/zmnatz/ha-owui-portal/tree/app-develop) branch, and publishes a pre-release of the integration, such as `v0.3.1b27`. Home Assistant sees the develop app as a separate app, with its own key, screens and saved pages. Only run one of the two. The integration is not part of the app: the Marketplace installs it, from the pre-release when you opt in.
 
-If the develop app is already connected, and only the integration is not from `develop`, do steps 6 to 8.
+Pre-releases are marked as such on GitHub, so users who have not opted in keep seeing the latest release.
+
+If the develop app is already connected, and only the integration is not from a pre-release, do steps 6 and 7.
 
 1. Back up Home Assistant.
 2. If you have the released app, stop it and turn off **Start on boot**.
@@ -23,24 +25,12 @@ If the develop app is already connected, and only the integration is not from `d
 
    By hand, add `https://github.com/zmnatz/ha-owui-portal#app-develop`, including `#app-develop`, in the app store.
 5. Install **Open WebUI Portal (develop)** and start it.
-6. If the Marketplace doesn't have the integration installed, [install the release](https://my.home-assistant.io/redirect/marketplace_repository/?owner=zmnatz&repository=ha-owui-portal&category=integration) first. Don't connect it or restart yet.
-7. Replace it with `develop`: in the developer tools, open **Actions**, switch to YAML mode and run this. Use the entity ID of the integration's update entity, on its device page in **Settings** > **Devices & services** > **Marketplace**.
+6. [Open the repository in the Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=zmnatz&repository=ha-owui-portal&category=integration) and select **Include pre-releases** in its menu (three dots). On a device page, the same setting is the **Pre-release** switch entity in **Settings** > **Devices & services** > **Marketplace**: enable the entity, then turn it on.
+7. Install the integration, or update it to the latest pre-release, then restart Home Assistant. If it isn't connected yet, add **Open WebUI Portal** under **Discovered**.
 
-   ```yaml
-   action: update.install
-   target:
-     entity_id: update.open_webui_portal
-   data:
-     version: develop
-   ```
+New pushes to `develop` publish a newer pre-release, with the same `b<number>` as the develop app's build. It shows up under **Settings** > **Updates** with its release notes; restart Home Assistant after each update. The Marketplace checks the catalog every 6 hours (and GitHub every 48 hours for a repository added from a link), so a new pre-release can take a while to appear. Select **Check for updates**, or pick its version in **Install another version**, to get it at once.
 
-8. Restart Home Assistant. If it isn't connected yet, add **Open WebUI Portal** under **Discovered**.
-
-New builds of the app show up as updates, such as `0.2.3.57`. To get one at once, select **Check for updates** in the app store. When the integration changed, run the action again and restart.
-
-Home Assistant may offer the latest release as an update of the integration. Skip it: it replaces `develop` with the release.
-
-To go back, stop the develop app and turn off its **Start on boot**, and delete the entry. In the Marketplace, open the integration, select the three-dot menu > **Install another version**, and pick the latest release. Restart Home Assistant, then start the released app.
+To go back to the release, turn off **Include pre-releases** (or the **Pre-release** switch), open the integration in the Marketplace and select **Install another version** > latest release, then restart Home Assistant. Stop the develop app, turn off its **Start on boot**, delete its entry, and start the released app.
 
 ## Contribute and release
 

@@ -1,6 +1,6 @@
 name: app-develop
-# Builds the app from develop, on the app-develop branch,
-# to try it in Home Assistant before a release.
+# Builds the app from develop, on the app-develop branch, and publishes an
+# integration pre-release, to try both in Home Assistant before a release.
 on:
   push:
     branches: [develop]
@@ -24,3 +24,15 @@ jobs:
           GIT_COMMITTER_NAME: github-actions[bot]
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
         run: .github/scripts/app-build.sh app-develop
+  prerelease:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BUILD: ${{ github.run_number }}
+        run: .github/scripts/prerelease.sh

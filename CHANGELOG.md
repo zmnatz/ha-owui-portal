@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Integration: dev builds are now GitHub pre-releases. Testers can turn on **Include pre-releases** in the Marketplace to install and update them, instead of running an update action.
 - Integration: cameras play live on screens. The new `show_camera` action shows one over whatever is on a screen for a while, such as when someone rings the doorbell. A page of your own can show one with `data-camera`. Restart Home Assistant after this update.
 - App: security: an AppArmor profile limits what the app can do.
 - App: security: port 8000 is gone, also from the app's network settings. Screens open `/portal` at your Home Assistant address. A screen that opens port 8000 directly has to move there and be added again.

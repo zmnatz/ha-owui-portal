@@ -38,14 +38,14 @@ class Repo:
         self.git("init", "-q", "-b", "develop")
         self.commit()
 
-    def run(self, *command):
+    def run(self, *command, env=None):
         who = {
             f"GIT_{role}_{key}": value
             for role in ("AUTHOR", "COMMITTER")
             for key, value in (("NAME", "Test"), ("EMAIL", "test@example.com"))
         }
         # Without the settings of whoever runs the tests, such as signed commits.
-        env = os.environ | who | {"GIT_CONFIG_GLOBAL": os.devnull}
+        env = os.environ | (env or {}) | who | {"GIT_CONFIG_GLOBAL": os.devnull}
         return subprocess.run(
             command, cwd=self.path, env=env, capture_output=True, text=True, check=False
         )
@@ -181,7 +181,7 @@ def test_the_app_comes_without_the_integration(repo, monkeypatch):
 
 @pytest.mark.parametrize("branch", ["app", "app-develop"])
 @pytest.mark.parametrize("installed", [False, True])
-def test_a_test_build_asks_for_the_integration_from_develop(
+def test_a_test_build_points_to_the_integration_prerelease(
     repo, tmp_path, monkeypatch, branch, installed
 ):
     repo.build(branch, monkeypatch)
@@ -200,9 +200,12 @@ def test_a_test_build_asks_for_the_integration_from_develop(
     notice = app.missing_integration()
     steps = "docs/development.md#test-develop-in-home-assistant"
     assert (steps in notice) == (branch == "app-develop")
-    # The Marketplace's own page only offers releases.
+    assert ("pre-release" in notice) == (branch == "app-develop")
     assert (app.MARKETPLACE in notice) == (branch == "app")
     for page in ("README.md", "DOCS.md"):
         text = repo.git("show", f"origin/{branch}:portal/{page}")
         assert (steps in text) == (branch == "app-develop")
+        assert ("pre-release" in text) == (branch == "app-develop")
         assert text.endswith((repo.path / "portal" / page).read_text())
+    branch_readme = repo.git("show", f"origin/{branch}:README.md")
+    assert ("pre-release" in branch_readme) == (branch == "app-develop")

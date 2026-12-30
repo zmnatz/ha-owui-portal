@@ -11,7 +11,7 @@ A fix to the release is a hotfix from `main`, started by the release workflow.
 
 ## Generated branches
 
-Never commit to these. `.github/scripts/app-build.sh` writes them, from `portal/` alone. The integration comes from the Marketplace, which offers the GitHub releases. To test `develop`, [install it with an action](../development.md#test-develop-in-home-assistant).
+Never commit to these. `.github/scripts/app-build.sh` writes them, from `portal/` alone. The integration comes from the Marketplace, which offers the GitHub releases, and a pre-release of `develop` on every push. To test `develop`, [turn on pre-releases in the Marketplace](../development.md#test-develop-in-home-assistant).
 
 - `app`: the released app, built when a release is tagged.
 - `app-develop`: a test build, on every push to `develop`.
