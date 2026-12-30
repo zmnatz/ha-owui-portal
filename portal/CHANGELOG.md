@@ -3,7 +3,8 @@
 ## Unreleased
 
 - Security: an AppArmor profile limits what the app can do.
-- Security: port 8000 is no longer published. Screens open `/portal` at your Home Assistant address. A screen that opens port 8000 directly has to move there and be added again.
+- Security: port 8000 is gone, also from the app's network settings. Screens open `/portal` at your Home Assistant address. A screen that opens port 8000 directly has to move there and be added again.
+- Security: Portal's Admin page needs a Home Assistant administrator's login, in **Open Web UI** and at `/portal/admin`. You no longer type the admin key there, because Home Assistant adds it. Restart Home Assistant after this update.
 - Fix: no restart notification when the integration asks for the restart itself, in **Settings** > **Updates**.
 
 ## 0.3.0

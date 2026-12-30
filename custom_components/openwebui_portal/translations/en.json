@@ -105,7 +105,7 @@
       },
       "admin": {
         "title": "Portal's Admin page",
-        "description": "Open {link} and sign in with this admin key:\n\n```\n{key}\n```\n\nThe key manages all of Portal, so don't share it. The page only opens on your home network, at your Home Assistant address followed by `{path}`.\n\nTo choose your own key, set **Admin key** in the app's configuration and restart the app.",
+        "description": "Open {link}. It uses your Home Assistant login, so you don't need a key. The page only opens for administrators on your home network, at your Home Assistant address followed by `{path}`.\n\nThis is Portal's admin key, for other apps that need it:\n\n```\n{key}\n```\n\nIt manages all of Portal, so don't share it.\n\nTo choose your own key, set **Admin key** in the app's configuration and restart the app.",
         "submit": "Close"
       },
       "ai_apps": {
