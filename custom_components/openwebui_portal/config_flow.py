@@ -7,6 +7,9 @@ from typing import Any
 from urllib.parse import urlencode
 
 import probatio
+from aiohasupervisor import SupervisorError
+from homeassistant.components import persistent_notification
+from homeassistant.components.hassio import get_supervisor_client
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
@@ -16,6 +19,7 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_API_KEY, CONF_HOST, CONF_NAME, CONF_PORT, CONF_URL
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.hassio import is_hassio
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.selector import (
     AreaSelector,
@@ -25,7 +29,6 @@ from homeassistant.helpers.selector import (
 )
 
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
-from homeassistant.helpers.storage import Store
 
 from .admin import SHORT_URL as ADMIN_URL
 from .api import (
@@ -101,8 +104,39 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
         """Set up the server."""
         if self._async_current_entries(include_ignore=False):
             return self.async_abort(reason="single_instance_allowed")
+        if user_input is None and await self._async_find_app():
+            return await self.async_step_hassio_confirm()
         form, data = await self._async_form("user", user_input, {})
         return form or self.async_create_entry(title="Open WebUI Portal", data=data)
+
+    async def _async_find_app(self) -> bool:
+        """Use an app that runs and announced itself before the integration was here.
+
+        Home Assistant only discovers it again after a restart, but it opens this
+        flow as soon as the integration is installed.
+        """
+        if not is_hassio(self.hass):
+            return False
+        try:
+            found = await get_supervisor_client(self.hass).discovery.list()
+        except SupervisorError:
+            return False
+        for message in found:
+            if message.service != DOMAIN:
+                continue
+            self._set_app(message.addon, message.config)
+            if not await self._async_check(self._app):
+                # The same app can be offered under Discovered.
+                await self.async_set_unique_id(message.addon, raise_on_progress=False)
+                return True
+        return False
+
+    def _set_app(self, slug: str, config: Mapping[str, Any]) -> None:
+        self._app = {
+            CONF_URL: f"http://{config[CONF_HOST]}:{config[CONF_PORT]}",
+            CONF_API_KEY: config[CONF_API_KEY],
+            CONF_APP: slug,
+        }
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
@@ -126,12 +160,7 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_hassio(self, discovery_info: HassioServiceInfo) -> ConfigFlowResult:
         """Handle a Portal server that runs as an app."""
-        config = discovery_info.config
-        self._app = {
-            CONF_URL: f"http://{config[CONF_HOST]}:{config[CONF_PORT]}",
-            CONF_API_KEY: config[CONF_API_KEY],
-            CONF_APP: discovery_info.slug,
-        }
+        self._set_app(discovery_info.slug, discovery_info.config)
         for entry in self._async_current_entries(include_ignore=False):
             if entry.data.get(CONF_APP) == discovery_info.slug:
                 # The app has a new key or name.
@@ -144,18 +173,7 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_abort(reason="single_instance_allowed")
         await self.async_set_unique_id(discovery_info.slug)
         self._abort_if_unique_id_configured()
-        # Installing the app is asking for this, so it needs no confirmation. But
-        # Home Assistant announces an app again when its entry is deleted. Then
-        # it is only offered, or nobody could delete it.
-        store: Store[dict[str, list[str]]] = Store(self.hass, 1, f"{DOMAIN}.apps")
-        added = (await store.async_load() or {}).get("added", [])
-        if discovery_info.slug not in added and not await self._async_check(self._app):
-            await store.async_save({"added": [*added, discovery_info.slug]})
-            return self._async_create_app_entry()
         return await self.async_step_hassio_confirm()
-
-    def _async_create_app_entry(self) -> ConfigFlowResult:
-        return self.async_create_entry(title="Open WebUI Portal", data=self._app)
 
     async def async_step_hassio_confirm(
         self, user_input: dict[str, Any] | None = None
@@ -166,7 +184,9 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
             if self._async_current_entries(include_ignore=False):
                 return self.async_abort(reason="single_instance_allowed")
             if not (errors := await self._async_check(self._app)):
-                return self._async_create_app_entry()
+                # The app asks for the integration in a notification with this ID.
+                persistent_notification.async_dismiss(self.hass, DOMAIN)
+                return self.async_create_entry(title="Open WebUI Portal", data=self._app)
             errors = {"base": next(iter(errors.values()))}
         self._set_confirm_only()
         return self.async_show_form(step_id="hassio_confirm", errors=errors)

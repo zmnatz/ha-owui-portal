@@ -70,16 +70,36 @@ If it can't open links, paste the text of [the guide](docs/agent-setup.md) inste
 
 ### 1. Install the app
 
-For Home Assistant OS. It installs Portal and this integration, and connects them. If you run Home Assistant another way, or already have Portal, [install the integration only](#install-the-integration-only).
+For Home Assistant OS. If you run Home Assistant another way, or already have Portal, [use the integration only](#install-the-integration-only).
+
+**First the app,** which runs Portal:
 
 [![Add the app repository to your Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fzmnatz%2Fha-owui-portal%23app)
 
 1. Select the button. By hand, add the repository `https://github.com/zmnatz/ha-owui-portal#app`, including `#app`, in the app store.
 2. Install **Open WebUI Portal** and start it. The first install can take a few minutes.
-3. Restart Home Assistant when it asks.
-4. Portal is now connected, without an address or key.
+3. Home Assistant shows a notification that asks for the integration.
 
-   If you already have the integration from the Marketplace, update it there first. The app leaves that copy alone, and needs version 0.2.0 or later.
+<a id="add-it-from-the-marketplace"></a>
+
+**Then the integration,** from the Marketplace. You need a GitHub account.
+
+1. Select the button:
+
+   [![Open this repository in your Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=zmnatz&repository=ha-owui-portal&category=integration)
+
+   If it doesn't open the repository, add it by hand:
+   1. Go to **Settings** > **Marketplace** and select **Add from link** in the upper-right corner.
+   2. Under **GitHub link**, enter `https://github.com/zmnatz/ha-owui-portal`, then select **Add**. If it asks for a **Type**, choose the integration type and select **Add** again.
+   3. Open **Open WebUI Portal** in the list.
+2. The first time, Home Assistant asks you to accept a warning about community content, and to connect GitHub. Select **Continue**, open the GitHub link, and enter the code it shows.
+3. Select **Install**, check the version, and select **Install** again.
+4. Restart Home Assistant if it asks. The request is in **Settings** > **System** > **Repairs**.
+5. Home Assistant finds the app. Select **Submit** to connect to it. It needs no address or key.
+
+   If that page doesn't open, go to **Settings** > **Devices & services** > **Add integration** > **Open WebUI Portal**.
+
+If an earlier version of the app installed the integration for you, install it from the Marketplace once, over the one you have. Your screens and dashboards stay. Updates then come from the Marketplace.
 
 <a id="add-screens"></a>
 
@@ -150,25 +170,9 @@ It can show what you [expose](#3-connect-your-ai), and may also be able to contr
 
 ## Install the integration only
 
-Only if you don't use the app.
+Only if you don't use the app. You need a running [Portal](https://github.com/open-webui/portal) server that Home Assistant can reach.
 
-You also need a running [Portal](https://github.com/open-webui/portal) server that Home Assistant can reach.
-
-### Add it from the Marketplace
-
-You must be a Home Assistant administrator, with a GitHub account.
-
-1. Select the button:
-
-   [![Open this repository in your Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=zmnatz&repository=ha-owui-portal&category=integration)
-
-   If it doesn't open the repository, add it by hand:
-   1. Go to **Settings** > **Marketplace** and select **Add from link** in the upper-right corner.
-   2. Under **GitHub link**, enter `https://github.com/zmnatz/ha-owui-portal`, then select **Add**. If it asks for a **Type**, choose the integration type and select **Add** again.
-   3. Open **Open WebUI Portal** in the list.
-2. The first time, Home Assistant asks you to accept a warning about community content, and to connect GitHub. Select **Continue**, open the GitHub link, and enter the code it shows.
-3. Select **Install**, check the version, and select **Install** again.
-4. Restart Home Assistant if it asks. The request is in **Settings** > **System** > **Repairs**.
+[Add the integration from the Marketplace](#add-it-from-the-marketplace), up to step 4. Then:
 
 ### Create a Portal key
 
@@ -187,12 +191,12 @@ Enter Portal's address and the key. Each viewer, as Portal calls a paired screen
 
 ### Without the Marketplace
 
-Copy `custom_components/openwebui_portal` to `/config/custom_components/` and restart Home Assistant. Then [create a Portal key](#create-a-portal-key). To update, replace the folder, then restart as [below](#update-or-remove).
+Copy `custom_components/openwebui_portal` to `/config/custom_components/` and restart Home Assistant. Then [create a Portal key](#create-a-portal-key). To update, replace the folder and restart.
 
 ### Update or remove
 
-- **Update:** updates appear in **Settings** > **Updates**. Once the new version is installed, Home Assistant offers a restart there too, within a minute.
-- **Remove:** open the repository in the Marketplace, then select the three-dot menu > **Uninstall**.
+- **Update:** updates of the app and of the integration appear in **Settings** > **Updates**. Install both. After one of the integration, Home Assistant asks for a restart.
+- **Remove:** open the repository in the Marketplace, then select the three-dot menu > **Uninstall**. Uninstall the app on its own page.
 
 ## Limits
 

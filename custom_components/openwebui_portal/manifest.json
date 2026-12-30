@@ -1,7 +1,7 @@
 {
   "domain": "openwebui_portal",
   "name": "Open WebUI Portal",
-  "after_dependencies": ["assist_pipeline", "camera", "conversation", "frontend", "tts"],
+  "after_dependencies": ["assist_pipeline", "conversation", "frontend", "hassio", "tts"],
   "codeowners": ["@zmnatz"],
   "config_flow": true,
   "dependencies": ["homeassistant", "http", "llm", "media_source"],

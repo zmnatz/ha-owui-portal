@@ -9,8 +9,6 @@ CONF_APP = "app"
 LOGGER = logging.getLogger(__package__)
 
 POLL_INTERVAL = timedelta(seconds=15)
-# How often to look for new code on disk, which needs a restart.
-CODE_CHECK_INTERVAL = timedelta(seconds=20)
 # Pages warn that they are not live after three missed heartbeats.
 HEARTBEAT = timedelta(seconds=60)
 PUSH_COOLDOWN = 1.0

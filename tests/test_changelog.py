@@ -159,3 +159,19 @@ def test_the_app_gets_a_copy(repo, tmp_path):
     repo.git("fetch", "-q", "origin")
     assert repo.git("show", "origin/app:portal/CHANGELOG.md") == LOG
     assert "CHANGELOG.md" not in repo.git("ls-tree", "--name-only", "origin/app").splitlines()
+
+
+def test_the_app_comes_without_the_integration(repo, tmp_path, monkeypatch):
+    repo.git("init", "-q", "--bare", str(tmp_path / "origin"))
+    repo.git("remote", "add", "origin", str(tmp_path / "origin"))
+    repo.git("push", "-q", "origin", "develop:main")
+    monkeypatch.setenv("BUILD", "57")
+    build = repo.script("app-build", "app-develop")
+    assert build.returncode == 0, build.stderr
+    repo.git("fetch", "-q", "origin")
+    files = repo.git("ls-tree", "-r", "--name-only", "origin/app-develop").splitlines()
+    assert "portal/run.py" in files and not [name for name in files if "manifest.json" in name]
+    config = (repo.path / "portal" / "config.yaml").read_text()
+    released = next(line for line in config.splitlines() if line.startswith("version: "))
+    built = repo.git("show", "origin/app-develop:portal/config.yaml").splitlines()
+    assert released.removesuffix('"') + '.57"' in built

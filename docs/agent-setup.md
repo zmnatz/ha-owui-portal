@@ -14,7 +14,7 @@ The user already runs Home Assistant OS. If they turn out to run Home Assistant 
 
 ## Before you start
 
-Tell the user that this is alpha software: it can break, and a screen is no way to check that a door is locked. They must be a Home Assistant administrator. Then ask them:
+Tell the user that this is alpha software: it can break, and a screen is no way to check that a door is locked. They must be a Home Assistant administrator, and need a GitHub account for the Marketplace. Then ask them:
 
 1. **Which AI app will make the displays?** Claude, ChatGPT, Gemini, Open WebUI or another one that supports MCP. It is probably the one you are.
 2. **Which version is in Settings > About?** Read out the installation method and the Core version.
@@ -29,10 +29,13 @@ Have them make a backup in **Settings** > **System** > **Backups**.
 
 1. Open [this link](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fzmnatz%2Fha-owui-portal%23app) and confirm adding the repository. By hand, add `https://github.com/zmnatz/ha-owui-portal#app` to the repositories in the app store, in **Settings** > **Apps** > **Install app**. The `#app` at the end is needed.
 2. Open **Open WebUI Portal** in the app store and select **Install**. This can take a few minutes.
-3. Select **Start**. Within a minute or so, Home Assistant shows a notification that asks for a restart.
-4. Restart from **Settings** > **System**: select the power button in the upper-right corner, then **Restart Home Assistant**. The app then connects Portal by itself.
+3. Select **Start**. Within a minute or so, Home Assistant shows a notification that asks for the integration.
+4. Open [the integration in the Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=zmnatz&repository=ha-owui-portal&category=integration), from this link or the notification. By hand: **Settings** > **Marketplace** > **Add from link**, and enter `https://github.com/zmnatz/ha-owui-portal`.
+5. The first time, they accept a warning about community content and connect a GitHub account, with a code that Home Assistant shows. They enter that code on GitHub, not here.
+6. Select **Install**, and **Install** again. If Home Assistant asks for a restart, do that.
+7. The setup page of the integration finds the app. Select **Submit** to connect. It must not ask for an address: if it does, see [If something goes wrong](#if-something-goes-wrong). If the page doesn't open, use **Settings** > **Devices & services** > **Add integration** > **Open WebUI Portal**.
 
-If they already have the integration from the Marketplace, they update it there before they start the app. If it is up to date, there is no notification to restart.
+If the integration is there already, because an earlier version of the app installed it, do steps 4 to 6 anyway. Their screens and dashboards stay.
 
 **Done when:** **Open WebUI Portal** is set up in **Settings** > **Devices & services**.
 
@@ -76,9 +79,9 @@ Setup is complete. If they want one of these, open its guide:
 | What the user sees | What to do |
 | --- | --- |
 | No **Open WebUI Portal** in the app store | Check that the repository address ends in `#app`, then reload the page. |
-| No request to restart | See if **Open WebUI Portal** is already set up. If not, read the app's **Log** tab. |
-| "Your Open WebUI Portal integration is too old for the app" | Update it in **Settings** > **Marketplace**, then restart Home Assistant. |
-| `/portal` doesn't open on the screen | Restart Home Assistant if that was skipped in step 1. The screen must be on the home network. Behind a reverse proxy, Home Assistant must [see the real addresses](https://www.home-assistant.io/integrations/http/#reverse-proxies). |
+| No notification from the app | Go on with the Marketplace link. If that doesn't help, read the app's **Log** tab. |
+| The integration asks for an address and key | The app isn't running yet. Close the page, start the app, wait a minute, and add the integration again. |
+| `/portal` doesn't open on the screen | Check that step 1 is done: the integration opens this address. The screen must be on the home network. Behind a reverse proxy, Home Assistant must [see the real addresses](https://www.home-assistant.io/integrations/http/#reverse-proxies). |
 | The screen isn't discovered | Keep its page open. The app must be running, and **Open WebUI Portal** must be in **Devices & services**. |
 | The AI app can't connect, or shows no tools | See "If an app can't connect" in [the steps for each app](https://raw.githubusercontent.com/zmnatz/ha-owui-portal/main/docs/ai-apps.md). |
 | Values on the page don't change | The app made a page of its own. Ask again for a "live Home Assistant dashboard". |

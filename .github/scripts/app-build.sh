@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build an app branch from the checked-out commit: portal/, with a copy of the
-# integration in it, as Home Assistant builds the app from that folder alone.
+# Build an app branch from the checked-out commit: portal/ alone, because the
+# Marketplace installs the integration.
 #   app-build.sh app          the release, from its tag, with the changelog
 #   app-build.sh app-develop  a test build. Needs BUILD, a number that rises.
 # Needs a full clone that can push.
@@ -18,21 +18,17 @@ git fetch -q origin "+refs/heads/*:refs/remotes/origin/*"
 tree="$(mktemp -d)"
 trap 'rm -rf "$tree"' EXIT
 git archive "$source" portal | tar x -C "$tree"
-mkdir "$tree/portal/integration"
-git archive "$source:custom_components/openwebui_portal" | tar x -C "$tree/portal/integration"
 cp .github/app/repository.yaml .github/app/README.md "$tree/"
-manifest="$tree/portal/integration/manifest.json"
-version="$(jq -r .version "$manifest")"
+version="$(sed -n 's/^version: "\(.*\)"$/\1/p' "$tree/portal/config.yaml")"
 
 if [ "$branch" = app-develop ]; then
   [[ "${BUILD:-}" =~ ^[0-9]+$ ]] || { echo "not a number: ${BUILD:-}" >&2; exit 1; }
   # 0.2.3.57 is newer than 0.2.3 and older than 0.2.4.
   version="$version.$BUILD"
-  sed -i.bak "s/\"version\": \".*\"/\"version\": \"$version\"/" "$manifest"
   sed -i.bak -e "s/^version: .*/version: \"$version\"/" \
     -e "s/^name: .*/name: Open WebUI Portal (develop)/" "$tree/portal/config.yaml"
   sed -i.bak "s/^name: .*/name: Open WebUI Portal (develop)/" "$tree/repository.yaml"
-  rm "$manifest.bak" "$tree/portal/config.yaml.bak" "$tree/repository.yaml.bak"
+  rm "$tree/portal/config.yaml.bak" "$tree/repository.yaml.bak"
   {
     printf '# Changelog\n\n## %s\n\nTest build of develop at %s. Not released yet:\n\n' "$version" "${source:0:7}"
     git log --no-merges --format='- %s' "origin/main..$source"

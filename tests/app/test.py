@@ -2,7 +2,6 @@
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -14,7 +13,7 @@ ROOT = Path(__file__).parents[2]
 HERE = Path(__file__).parent
 NAME = "portal-app-test"
 IMAGE = f"{NAME}:latest"
-INTEGRATION = "/private/homeassistant/custom_components/openwebui_portal"
+INTEGRATION = "/config/custom_components/openwebui_portal"
 # Set in CI, on a machine with AppArmor. The test loads the profile, plus a
 # shell, which it needs to look around.
 APPARMOR = os.environ.get("APPARMOR") == "1"
@@ -41,6 +40,13 @@ def options(**values):
     )
 
 
+def config(command):
+    """Change Home Assistant's configuration folder, which the app can only read."""
+    return docker(
+        *("run", "--rm", "--user", "0", "-v", f"{NAME}-config:/config", IMAGE, "sh", "-c", command)
+    )
+
+
 def start(*extra):
     docker("rm", "-f", NAME, check=False)
     if APPARMOR:
@@ -49,7 +55,7 @@ def start(*extra):
         *("run", "-d", "--init", "--name", NAME, "--hostname", "abc-portal"),
         *("--network", NAME, "-e", "SUPERVISOR_TOKEN=supervisor-token"),
         *("-p", "127.0.0.1::8000", "-v", f"{NAME}-data:/data"),
-        *("-v", f"{NAME}-config:/private/homeassistant", *extra, IMAGE),
+        *("-v", f"{NAME}-config:/private/homeassistant:ro", *extra, IMAGE),
     )
     port = docker("port", NAME, "8000").split(":")[-1]
     return f"http://127.0.0.1:{port}"
@@ -110,11 +116,6 @@ def denials():
 
 def main():
     clean()
-    # As .github/scripts/app-build.sh does.
-    copy = ROOT / "portal" / "integration"
-    shutil.rmtree(copy, ignore_errors=True)
-    source = ROOT / "custom_components" / "openwebui_portal"
-    shutil.copytree(source, copy, ignore=shutil.ignore_patterns("__pycache__"))
     docker("build", "-q", "-t", IMAGE, str(ROOT / "portal"))
     docker("network", "create", "--ipv6", NAME)
     docker(
@@ -134,18 +135,20 @@ def main():
         subprocess.run(["sudo", "dmesg", "--clear"], check=True)
         load_profile(shell=True)
 
-    # The first start installs, announces Portal, and asks for a restart.
-    options(install_integration=True)
+    # The first start announces Portal, and asks for the integration.
+    options()
     url = start()
     first, second = wait(lambda: len(sent()) >= 2 and sent(), "first messages")
     assert first["path"] == "/discovery" and first["ok"], first
     assert first["body"]["service"] == "openwebui_portal"
-    config = first["body"]["config"]
-    assert (config["host"], config["port"]) == ("abc-portal", 8000), config
-    key = config["api_key"]
+    address = first["body"]["config"]
+    assert (address["host"], address["port"]) == ("abc-portal", 8000), address
+    key = address["api_key"]
     assert second["path"].endswith("persistent_notification/create") and second["ok"], second
     assert viewers(url, key) == 200 and viewers(url, "wrong") == 401
-    assert json.loads(sh(f"cat {INTEGRATION}/manifest.json"))["domain"] == "openwebui_portal"
+    message = second["body"]["message"]
+    assert "add the integration from the Marketplace](https://my.home-assistant.io/" in message
+    assert not config("ls /config"), "wrote to Home Assistant's configuration"
     assert key not in docker("logs", NAME)
 
     # Names like homeassistant.local can lead to either.
@@ -185,69 +188,35 @@ def main():
             "portal//ingress (enforce)",
         }, labels
 
-    # It stops quickly, and a restart changes nothing.
+    # It stops quickly. With the integration from the Marketplace, it only announces Portal.
     began = time.monotonic()
     docker("stop", "-t", "20", NAME)
     assert time.monotonic() - began < 8, "slow to stop"
     assert docker("inspect", "-f", "{{.State.ExitCode}}", NAME) == "0"
-    url = start()
+    config(f"mkdir -p {INTEGRATION} && echo '{{}}' > {INTEGRATION}/manifest.json")
+    start()
     third = wait(lambda: len(sent()) >= 3 and sent()[2], "second announcement")
     assert third["body"] == first["body"]
     time.sleep(2)
-    assert len(sent()) == 3, "asked for a restart again"
+    assert len(sent()) == 3, "asked for the integration again"
 
-    # An outdated copy of its own is updated. This one cannot ask for a restart.
-    sh(
-        f"cd {INTEGRATION} && rm -f updates.py && echo '# old' >> const.py && python -IB -c \"import sys;"
-        "sys.path.insert(0,'/private'); import run; from pathlib import Path;"
-        "p=Path('.'); (p/run.MARKER).write_text(run.digest(p))\""
-    )
-    start()
-    wait(lambda: len(sent()) >= 5, "update")
-    assert "# old" not in sh(f"cat {INTEGRATION}/const.py")
-
-    # One that can is updated without a notification.
-    sh(
-        f"cd {INTEGRATION} && echo '# old' >> const.py && touch updates.py && python -IB -c"
-        " \"import sys;sys.path.insert(0,'/private'); import run; from pathlib import Path;"
-        "p=Path('.'); (p/run.MARKER).write_text(run.digest(p))\""
-    )
+    # A copy that an earlier version of the app installed is left alone, but the
+    # user is told where its updates are now.
+    config(f"echo hash > {INTEGRATION}/.portal_app")
+    before = config(f"ls -la {INTEGRATION}")
     count = len(sent())
     start()
-    wait(lambda: len(sent()) > count, "announcement after an update")
-    time.sleep(2)
-    assert [m["path"] for m in sent()[count:]] == ["/discovery"], sent()[count:]
-    assert "# old" not in sh(f"cat {INTEGRATION}/const.py")
+    wait(lambda: any("no longer updates" in str(m["body"]) for m in sent()[count:]), "notice")
+    assert config(f"ls -la {INTEGRATION}") == before
+    config(f"rm {INTEGRATION}/.portal_app")
 
-    # A new version of the same code is copied without asking for a restart.
-    sh(
-        f"cd {INTEGRATION} && sed -i 's/\"version\": .*/\"version\": \"0.1.0\"/' manifest.json"
-        " && python -IB -c \"import sys;sys.path.insert(0,'/private'); import run;"
-        " from pathlib import Path; p=Path('.'); (p/run.MARKER).write_text(run.digest(p))\""
-    )
-    count = len(sent())
-    start()
-    wait(lambda: len(sent()) > count, "announcement after a new version")
-    time.sleep(2)
-    assert [m["path"] for m in sent()[count:]] == ["/discovery"], sent()[count:]
-    assert "0.1.0" not in sh(f"cat {INTEGRATION}/manifest.json")
-
-    # Someone else's copy is not. The user's own key replaces the generated one.
-    sh(f"echo '# mine' >> {INTEGRATION}/const.py")
+    # The user's own key replaces the generated one. An option of an earlier version is ignored.
     options(install_integration=True, admin_api_key="my-own-key")
     count = len(sent())
     url = start()
     last = wait(lambda: len(sent()) > count and sent()[count], "own key")
     assert last["body"]["config"]["api_key"] == "my-own-key"
     assert viewers(url, "my-own-key") == 200 and viewers(url, key) == 401
-    assert "# mine" in sh(f"cat {INTEGRATION}/const.py")
-
-    # An old copy from elsewhere is left alone too, but the user is told.
-    sh(f"sed -i 's/\"version\": .*/\"version\": \"0.1.0\"/' {INTEGRATION}/manifest.json")
-    count = len(sent())
-    start()
-    wait(lambda: any("too old" in str(m["body"]) for m in sent()[count:]), "notice")
-    assert "0.1.0" in sh(f"cat {INTEGRATION}/manifest.json")
 
     # Without IPv6 it still starts.
     url = start("--sysctl", "net.ipv6.conf.all.disable_ipv6=1")

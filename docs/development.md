@@ -8,19 +8,20 @@
 
 ## Test develop in Home Assistant
 
-Every push to `develop` builds the app with that integration, on the generated [`app-develop`](https://github.com/zmnatz/ha-owui-portal/tree/app-develop) branch. Home Assistant sees it as a separate app, with its own key, screens and saved pages. Only run one of the two: they use the same port and the same integration folder.
+Every push to `develop` builds the app, on the generated [`app-develop`](https://github.com/zmnatz/ha-owui-portal/tree/app-develop) branch. Home Assistant sees it as a separate app, with its own key, screens and saved pages. Only run one of the two. The integration is not part of the app, so you copy that by hand.
 
-1. Back up Home Assistant. If the integration came from the Marketplace or HACS, remove it there, or the app leaves that copy alone.
+1. Back up Home Assistant.
 2. If you have the released app, stop it and turn off **Start on boot**.
-3. Delete the **Open WebUI Portal** entry in **Settings** > **Devices & services**.
+3. Delete the **Open WebUI Portal** entry in **Settings** > **Devices & services**, and uninstall the integration in the Marketplace.
 4. Add the app repository:
 
    [![Add the develop app repository to your Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fzmnatz%2Fha-owui-portal%23app-develop)
 
    By hand, add `https://github.com/zmnatz/ha-owui-portal#app-develop`, including `#app-develop`, in the app store.
-5. Install **Open WebUI Portal (develop)**, start it, and restart Home Assistant when it asks.
+5. Install **Open WebUI Portal (develop)** and start it.
+6. Copy [`custom_components/openwebui_portal`](https://github.com/zmnatz/ha-owui-portal/tree/develop/custom_components/openwebui_portal) from `develop` to `/config/custom_components/`, and restart Home Assistant. Then add **Open WebUI Portal** under **Discovered**.
 
-New builds show up as updates, such as `0.2.3.57`. To get one at once, select **Check for updates** in the app store. To go back, stop the develop app and turn off its **Start on boot**, delete the entry again, start the released app and restart Home Assistant. If Portal is then offered under **Discovered**, select **Add**.
+New builds of the app show up as updates, such as `0.2.3.57`. To get one at once, select **Check for updates** in the app store. Copy the integration again when that changed. To go back, stop the develop app and turn off its **Start on boot**, delete the entry and the folder, start the released app, and install the integration from the Marketplace.
 
 ## Contribute and release
 
