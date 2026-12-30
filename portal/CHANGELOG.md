@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.3.0.21
+## 0.3.0.22
 
-Test build of develop at 909537e. Not released yet:
+Test build of develop at a63aa86. Not released yet:
 
+- docs: the app's next changelog, and no more port 8000 (#65)
 - chore(deps): bump astral-sh/setup-uv from 6.8.0 to 10.4.2 (#64)
 - chore(deps): bump actions/checkout from 5.1.0 to 7.0.1 (#63)
 - ci: pin actions to commits (#62)
