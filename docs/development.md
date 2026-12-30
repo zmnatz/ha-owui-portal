@@ -10,6 +10,8 @@
 
 Every push to `develop` builds the app, on the generated [`app-develop`](https://github.com/zmnatz/ha-owui-portal/tree/app-develop) branch. Home Assistant sees it as a separate app, with its own key, screens and saved pages. Only run one of the two. The integration is not part of the app: the Marketplace installs it, from `develop` with an action, because its page only offers releases and pre-releases.
 
+If the develop app is already connected, and only the integration is not from `develop`, do steps 6 to 8.
+
 1. Back up Home Assistant.
 2. If you have the released app, stop it and turn off **Start on boot**.
 3. Delete the **Open WebUI Portal** entry in **Settings** > **Devices & services**. The integration itself can stay.
@@ -30,7 +32,7 @@ Every push to `develop` builds the app, on the generated [`app-develop`](https:/
      version: develop
    ```
 
-8. Restart Home Assistant. Then add **Open WebUI Portal** under **Discovered**.
+8. Restart Home Assistant. If it isn't connected yet, add **Open WebUI Portal** under **Discovered**.
 
 New builds of the app show up as updates, such as `0.2.3.57`. To get one at once, select **Check for updates** in the app store. When the integration changed, run the action again and restart.
 

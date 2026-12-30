@@ -30,6 +30,14 @@ if [ "$branch" = app-develop ]; then
   sed -i.bak "s/^name: .*/name: Open WebUI Portal (develop)/" "$tree/repository.yaml"
   sed -i.bak "s/^TEST_BUILD = False$/TEST_BUILD = True/" "$tree/portal/run.py"
   rm "$tree/portal/config.yaml.bak" "$tree/repository.yaml.bak" "$tree/portal/run.py.bak"
+  # The app's own pages are about the release.
+  for page in README.md DOCS.md; do
+    {
+      printf '**This is a test build of develop.** Install the integration from `develop` too, not from the Marketplace page: see [how to test develop](%s).\n\n' \
+        "https://github.com/zmnatz/ha-owui-portal/blob/develop/docs/development.md#test-develop-in-home-assistant"
+      git show "$source:portal/$page"
+    } > "$tree/portal/$page"
+  done
   {
     printf '# Changelog\n\n## %s\n\nTest build of develop at %s. Not released yet:\n\n' "$version" "${source:0:7}"
     git log --no-merges --format='- %s' "origin/main..$source"
