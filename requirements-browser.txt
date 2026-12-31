@@ -3,3 +3,7 @@ playwright
 # test.sh takes the version that goes with Home Assistant. The login page of a
 # newer one fails.
 home-assistant-frontend
+# What Home Assistant's own assist_pipeline needs. The frontend does not start
+# without the list of actions, and Home Assistant loads assist_satellite to make it.
+pymicro-vad
+pyspeex-noise

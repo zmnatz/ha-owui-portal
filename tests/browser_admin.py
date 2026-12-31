@@ -107,14 +107,18 @@ class Home:
 
 
 @pytest.fixture
-async def unconnected_home(hass, local_auth, hass_client_no_auth):
-    """Start Home Assistant with its frontend, and a browser to open it in."""
+async def unconnected_home(request, hass, local_auth, hass_client_no_auth):
+    """Start Home Assistant with its frontend, and a browser to open it in.
+
+    A test can give the components to start as this fixture's parameter.
+    """
+    components = getattr(request, "param", ("frontend", "config", "media_player", DOMAIN))
     for name in ("admin", "readonly"):
         local_auth.data.add_auth(name, PASSWORD)
-    onboarding = "homeassistant.components.onboarding.async_is_user_onboarded"
+    onboarding = "homeassistant.components.onboarding.async_is_onboarded"
     with patch(onboarding, return_value=True):
         # All before the server starts, which takes no more static files after that.
-        for component in ("frontend", "media_player", DOMAIN):
+        for component in components:
             assert await async_setup_component(hass, component, {})
         client = await hass_client_no_auth()
         async with async_playwright() as playwright:
