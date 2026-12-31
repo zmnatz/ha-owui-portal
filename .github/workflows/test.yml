@@ -6,15 +6,33 @@ on:
 permissions:
   contents: read
 jobs:
-  test:
-    # The name that develop and main require to pass.
-    name: test (current)
+  integration:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - run: ./test.sh -q
-      - run: ./test.sh --browser -q
+      - run: ./test.sh -q -n auto
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          # It installs more than the job above.
+          cache-suffix: browser
+      - run: ./test.sh --browser -q -n auto
+  test:
+    # The name that develop and main require to pass.
+    name: test (current)
+    needs: [integration, browser]
+    # A skipped job counts as passed, so this also runs after a failure.
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "$INTEGRATION" = success && test "$BROWSER" = success
+        env:
+          INTEGRATION: ${{ needs.integration.result }}
+          BROWSER: ${{ needs.browser.result }}
   app:
     strategy:
       fail-fast: false
