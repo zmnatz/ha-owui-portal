@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.3.0.41
+## 0.3.0.42
 
-Test build of develop at 8d68baa. Not released yet:
+Test build of develop at 81e52c4. Not released yet:
 
+- Changelog: put what users must do for 0.4.0 first
 - Integration: draw image screens in Home Assistant's timezone
 - Upgrade skill: lean on Portal, and check what CI cannot see
 - App: cast to displays from the app too
