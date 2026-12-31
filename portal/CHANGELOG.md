@@ -1,9 +1,11 @@
 # Changelog
 
-## 0.3.0.42
+## 0.3.0.43
 
-Test build of develop at 81e52c4. Not released yet:
+Test build of develop at ce70dea. Not released yet:
 
+- Share the helper for links that open a new tab
+- Test the ways to Admin that start in Home Assistant's own frontend
 - Changelog: put what users must do for 0.4.0 first
 - Integration: draw image screens in Home Assistant's timezone
 - Upgrade skill: lean on Portal, and check what CI cannot see
