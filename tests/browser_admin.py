@@ -38,7 +38,7 @@ expect.set_options(timeout=15_000)
 
 
 class Tab:
-    """A browser of its own, with one tab for Admin."""
+    """A tab for Admin, and the browser that it is in."""
 
     def __init__(self, url, context, page):
         self.url, self.context, self.page = url, context, page
@@ -57,6 +57,12 @@ class Tab:
         """Wait for the sign-in page with a message."""
         await expect(self.page.locator("#text")).to_contain_text(text)
         await expect(self.button).to_be_visible()
+
+    async def opened_by(self, link, **options):
+        """Click a link that opens a new tab, and return that tab."""
+        async with self.context.expect_page() as opened:
+            await link.click(**options)
+        return Tab(self.url, self.context, await opened.value)
 
     async def log_in(self, name):
         """Fill in Home Assistant's own login page."""
@@ -107,14 +113,18 @@ class Home:
 
 
 @pytest.fixture
-async def unconnected_home(hass, local_auth, hass_client_no_auth):
-    """Start Home Assistant with its frontend, and a browser to open it in."""
+async def unconnected_home(request, hass, local_auth, hass_client_no_auth):
+    """Start Home Assistant with its frontend, and a browser to open it in.
+
+    A test can give the components to start as this fixture's parameter.
+    """
+    components = getattr(request, "param", ("frontend", "config", "media_player", DOMAIN))
     for name in ("admin", "readonly"):
         local_auth.data.add_auth(name, PASSWORD)
-    onboarding = "homeassistant.components.onboarding.async_is_user_onboarded"
+    onboarding = "homeassistant.components.onboarding.async_is_onboarded"
     with patch(onboarding, return_value=True):
         # All before the server starts, which takes no more static files after that.
-        for component in ("frontend", "media_player", DOMAIN):
+        for component in components:
             assert await async_setup_component(hass, component, {})
         client = await hass_client_no_auth()
         async with async_playwright() as playwright:
@@ -333,9 +343,7 @@ async def opens_the_viewer(tab, link):
     """Click a link to Portal, middle-click it, and check the address that the browser has for it."""
     await expect(link).to_be_visible()
     for options in ({}, {"button": "middle"}):
-        async with tab.context.expect_page() as opened:
-            await link.click(**options)
-        page = await opened.value
+        page = (await tab.opened_by(link, **options)).page
         await page.wait_for_url(f"{tab.url}/api/{DOMAIN}/screen/")
         await page.close()
     assert await link.evaluate("(link) => link.href") == f"{tab.url}/portal"
