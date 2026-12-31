@@ -1,6 +1,6 @@
 """Run the integration against a real Portal server.
 
-PORTAL_COMMAND is the `oportal` to start, for example `uvx oportal@0.4.3`. Without
+PORTAL_COMMAND is the `oportal` to start, such as one from a checkout. Without
 it, the version in requirements-portal.txt is started.
 """
 
@@ -12,6 +12,7 @@ import os
 import shlex
 import socket
 import subprocess
+import sys
 import time
 import urllib.request
 from http.cookies import SimpleCookie
@@ -19,31 +20,40 @@ from pathlib import Path
 
 import aiohttp
 
-# Before the test harness adds its own package of the same name.
+# Before anything adds another package of the same name.
 import custom_components  # noqa: F401
 import pytest
 import pytest_socket
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 DOMAIN = "openwebui_portal"
 ADMIN = "admin-key"
+APP_SERVER = Path(__file__).parent.parent / "portal" / "portal_server.py"
+FAKE_CAST = Path(__file__).parent / "fake_cast"
 _addresses = itertools.count()
 
 
-def _portal_command() -> str:
+def _portal_command(app: bool) -> str:
     pins = Path(__file__).parent.parent / "requirements-portal.txt"
     version = next(
         line.removeprefix("oportal==")
         for line in pins.read_text().splitlines()
         if line.startswith("oportal==")
     )
+    if app:
+        return f"uvx --from oportal=={version} python {shlex.quote(str(APP_SERVER))}"
     return f"uvx oportal@{version}"
 
 
 @contextlib.contextmanager
-def serve(folder, key=ADMIN, port=None, approval=True):
-    """Run Portal with its data in a folder, on a free port unless one is given."""
+def serve(folder, key=ADMIN, port=None, approval=True, chromium="/bin/false", cast=False, app=None):
+    """Run Portal with its data in a folder, on a free port unless one is given.
+
+    It can add image screens, but only draws them with a real Chromium. With cast,
+    it finds the display in tests/fake_cast, which keeps what it does in the folder.
+    With app, it starts as in the app, with these settings from run.py.
+    """
     pytest_socket.enable_socket()
     if port is None:
         with socket.socket() as probe:
@@ -51,7 +61,7 @@ def serve(folder, key=ADMIN, port=None, approval=True):
             port = probe.getsockname()[1]
     process = subprocess.Popen(
         [
-            *shlex.split(os.environ.get("PORTAL_COMMAND") or _portal_command()),
+            *shlex.split(os.environ.get("PORTAL_COMMAND") or _portal_command(app is not None)),
             *("--isolated", "--host", "127.0.0.1", "--port", str(port)),
             *("--admin-api-key", key, "--cwd", str(folder)),
         ],
@@ -60,6 +70,14 @@ def serve(folder, key=ADMIN, port=None, approval=True):
             **os.environ,
             "PORTAL_FORWARDED_ALLOW_IPS": "127.0.0.1",
             "PORTAL_REQUIRE_APPROVAL": str(approval).lower(),
+            "PORTAL_CHROMIUM": chromium,
+            # run.py also gives the app its key and folder like this.
+            **(
+                {}
+                if app is None
+                else {"PORTAL_ADMIN_API_KEY": key, "PORTAL_DATA": str(folder / "data"), **app}
+            ),
+            **({"PYTHONPATH": str(FAKE_CAST), "FAKE_CAST": str(folder)} if cast else {}),
         },
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -118,7 +136,7 @@ class Portal:
     async def pair(self, name):
         """Pair a browser and leave it offline."""
         pairing, cookie = await self.ask(name)
-        await self.call("POST", "/admin/viewers", {"id": pairing["id"], "name": name})
+        await self.call("POST", "/admin/devices", {"id": pairing["id"], "name": name})
         value = next(iter(cookie.values()))
         return pairing["id"], {"Cookie": f"{value.key}={value.value}"}
 
@@ -145,6 +163,12 @@ class Portal:
         self.readers.append(asyncio.create_task(self._draw(viewer, client, stream, headers)))
         return viewer
 
+    async def image_screen(self, name, **options):
+        """Add a screen for a device without a browser. Return its ID and link."""
+        body = {"name": name, "image": {"width": 800, "height": 480, **options}}
+        made = await self.call("POST", "/admin/screens", body)
+        return made["id"], made["url"]
+
     async def _draw(self, viewer, client, stream, headers):
         """Answer pages that wait for one, as a browser does, unless it is frozen."""
         event = None
@@ -168,8 +192,6 @@ class Portal:
     async def data(self, viewer):
         """Return what the integration sent to the page on screen."""
         screen = await self.screen(viewer)
-        if "data" in screen:  # Portal 0.4
-            return screen["data"]
         return json.loads(screen["state"].get("home_assistant", "null"))
 
     async def show(self, viewer, content):
@@ -199,16 +221,11 @@ async def portal(portal_url, socket_enabled):
             stream.close()
         for key in await server.call("GET", "/admin/keys"):
             await server.call("DELETE", f"/admin/keys/{key['id']}")
-        listing = await server.call("GET", "/admin/viewers")
+        listing = await server.call("GET", "/admin/devices")
         for viewer in listing["paired"]:
-            await server.call("DELETE", f"/admin/viewers/{viewer['id']}")
+            await server.call("DELETE", f"/admin/devices/{viewer['id']}")
         for request in listing["pending"]:
             await server.call("DELETE", f"/admin/pairings/{request['id']}")
-
-
-@pytest.fixture(autouse=True)
-def custom_integrations(enable_custom_integrations):
-    """Load this repository's integration."""
 
 
 @pytest.fixture

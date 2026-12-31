@@ -14,7 +14,10 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_create_clientsession, async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
+from .admin import async_setup_admin
 from .api import PortalClient
+from .area_tags import async_remove_store
+from .cameras import CameraVideoView
 from .cards import CardViewers, async_remove_all
 from .checks import ScreenChecks
 from .const import DOMAIN
@@ -23,7 +26,7 @@ from .dashboards import DashboardManager
 from .describe import async_setup_describe
 from .frame import async_setup_cards, async_update_cards
 from .mcp import PortalMcpView
-from .screen import AdminShortUrlView, AdminView, ScreenView, ShortUrlView
+from .screen import async_setup_screens
 from .services import async_setup_services
 from .timers import ScreenTimers
 
@@ -52,16 +55,12 @@ type PortalConfigEntry = ConfigEntry[PortalData]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the actions, the card, and the addresses for MCP and screens."""
+    """Register what does not need Portal."""
     async_setup_services(hass)
-    for view in (
-        PortalMcpView(),
-        ScreenView(hass),
-        ShortUrlView(),
-        AdminView(hass),
-        AdminShortUrlView(),
-    ):
+    for view in (CameraVideoView(), PortalMcpView()):
         hass.http.register_view(view)
+    async_setup_screens(hass)
+    async_setup_admin(hass)
     await async_setup_cards(hass)
     async_setup_describe(hass)
     return True
@@ -78,7 +77,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: PortalConfigEntry) -> bo
     entry.async_on_unload(coordinator.async_withdraw_all)
     cards = CardViewers(hass, coordinator)
     await cards.async_load()
+    await coordinator.area_tags.async_load()
     await coordinator.async_config_entry_first_refresh()
+    entry.async_on_unload(
+        hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, coordinator.async_device_updated)
+    )
     manager = DashboardManager(hass, coordinator, cards)
     await manager.async_start()
     entry.async_on_unload(manager.async_stop)
@@ -95,6 +98,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: PortalConfigEntry) -> bo
 
 async def async_remove_entry(hass: HomeAssistant, entry: PortalConfigEntry) -> None:
     """Delete the viewers behind cards from Portal. The dashboards stay."""
+    await async_remove_store(hass)
     await async_remove_all(
         hass,
         PortalClient(

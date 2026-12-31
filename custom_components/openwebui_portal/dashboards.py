@@ -30,7 +30,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
 from homeassistant.util.json import json_loads
 
-from . import pages
+from . import cameras, pages
 from .api import PortalError, PortalForbiddenError, PortalNotFoundError, SavedPage
 from .calendars import DashboardStores, calendars
 from .cards import CardViewers
@@ -148,6 +148,7 @@ class DashboardManager:
         self.stores = DashboardStores(hass, self.client)
         self.ticks = TickStores(hass, self.client, self._may_tick)
         self.forecasts = Forecasts(hass)
+        self.pictures = cameras.Pictures(hass)
         self._stop_states: Callable[[], None] | None = None
         self._stop_lists: list[Callable[[], None]] = []
         self._stop_heartbeat: Callable[[], None] | None = None
@@ -604,6 +605,8 @@ class DashboardManager:
                 states[name] = describe_state(self.hass, state)
                 if forecast := self.forecasts.get(entity_id):
                     states[name]["forecast"] = forecast
+                if source := cameras.source(self.hass, entity_id):
+                    states[name]["camera"] = source
             else:
                 states[name] = None
         # Without a store, lists go with the values and nothing can be ticked.
@@ -617,6 +620,15 @@ class DashboardManager:
             if _size(values) > STATE_LIMIT:
                 for forecast in forecasts:
                     forecast.pop(kind, None)
+        screen = self.coordinator.data.get(viewer)
+        if screen and screen.image:
+            sources = [
+                (dashboard.entities[name], item["camera"])
+                for name, item in states.items()
+                if item and "camera" in item
+            ]
+            room = STATE_LIMIT - _size(values)
+            await self.pictures.async_replace(sources, screen, room)
         return values
 
     @callback

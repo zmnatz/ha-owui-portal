@@ -1,15 +1,47 @@
 name: publish
-# The GitHub release for a v* tag, which is the version the Marketplace offers.
+# The GitHub release and app for a stable vX.Y.Z tag, which is what the
+# Marketplace offers by default. app-develop.yml publishes pre-releases.
 on:
   push:
     tags: ["v*"]
 permissions:
   contents: write
 jobs:
+  stable:
+    runs-on: ubuntu-latest
+    outputs:
+      yes: ${{ steps.check.outputs.yes }}
+    steps:
+      - id: check
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          fi
   release:
+    needs: stable
+    if: needs.stable.outputs.yes == 'true'
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "$GITHUB_REF_NAME" --generate-notes
+        run: |
+          .github/scripts/changelog.sh notes "${GITHUB_REF_NAME#v}" > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "$GITHUB_REF_NAME" \
+            --notes-file "$RUNNER_TEMP/notes.md"
+  # The app branch is what Home Assistant installs the app from.
+  app:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: .github/scripts/app-build.sh app

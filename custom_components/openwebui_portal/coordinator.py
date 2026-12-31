@@ -3,18 +3,20 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import replace
 
 from homeassistant.config_entries import SOURCE_INTEGRATION_DISCOVERY, ConfigEntry
-from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.exceptions import ConfigEntryAuthFailed, ServiceValidationError
+from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import discovery_flow
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import (
+    CastDisplay,
     PendingScreen,
     PortalAuthError,
     PortalClient,
@@ -23,11 +25,18 @@ from .api import (
     SavedPage,
     Viewer,
 )
+from .area_tags import AreaTags
 from .const import DOMAIN, LOGGER, POLL_INTERVAL
-
+from .screen import picture_link
 
 # Starts the identifier of a dashboard's device. Portal's viewer IDs have no colon.
 _DASHBOARD = "dashboard:"
+_IMAGE_MODEL = "Portal image screen"
+
+
+def model_of(viewer: Viewer) -> str:
+    """Return the model of a screen's device, which also tells what it was while offline."""
+    return _IMAGE_MODEL if viewer.image else "Portal viewer"
 
 
 @callback
@@ -59,6 +68,7 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
             update_interval=POLL_INTERVAL,
         )
         self.client = client
+        self.area_tags = AreaTags(hass, client)
         # The pages that Portal saved, by viewer.
         self.library: dict[str, list[SavedPage]] = {}
         # Viewers behind cards, which are not screens.
@@ -119,7 +129,12 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
             dr.async_get(self.hass), self.config_entry.entry_id
         ):
             if viewer_id := viewer_of(device):
-                known[viewer_id] = Viewer(viewer_id, device.name or viewer_id, False)
+                known[viewer_id] = Viewer(
+                    viewer_id,
+                    device.name or viewer_id,
+                    False,
+                    image=device.model == _IMAGE_MODEL,
+                )
         return known
 
     async def _async_update_data(self) -> dict[str, Viewer]:
@@ -147,8 +162,11 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
 
         for viewer_id, viewer in viewers.items():
             device = self.device(viewer_id)
-            if device and device.name != viewer.name:
-                registry.async_update_device(device.id, name=viewer.name)
+            if device and (device.name, device.model) != (viewer.name, model_of(viewer)):
+                registry.async_update_device(
+                    device.id, name=viewer.name, model=model_of(viewer)
+                )
+        await self.area_tags.async_sync(listing.tags, self._areas(viewers))
         pages = await asyncio.gather(*(self._async_library(viewer_id) for viewer_id in viewers))
         self.library = dict(zip(viewers, pages, strict=True))
         return viewers
@@ -189,6 +207,77 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
         """Stop offering screens, because nothing can add them now."""
         for viewer_id in list(self._offered):
             self._withdraw(viewer_id)
+
+    @callback
+    def _areas(self, viewers: Iterable[str]) -> dict[str, str | None]:
+        """Return the names of the areas that screens are in."""
+        registry = ar.async_get(self.hass)
+        areas: dict[str, str | None] = {}
+        for viewer_id in viewers:
+            if device := self.device(viewer_id):
+                area = registry.async_get_area(device.area_id) if device.area_id else None
+                areas[viewer_id] = area.name if area else None
+        return areas
+
+    @callback
+    def async_device_updated(self, event: Event[dr.EventDeviceRegistryUpdatedData]) -> None:
+        """Update a screen's tag right after it moved to another area."""
+        if event.data["action"] != "update" or "area_id" not in event.data["changes"]:
+            return
+        device = dr.async_get(self.hass).async_get(event.data["device_id"])
+        if device and device.config_entry_id == self.config_entry.entry_id and viewer_of(device):
+            self.config_entry.async_create_task(self.hass, self.async_refresh())
+
+    async def async_add_image_screen(self, name: str, width: int, height: int) -> tuple[str, str]:
+        """Add a screen for a device without a browser. Return its ID and picture link."""
+        viewer_id, link = await self.client.async_create_image_screen(
+            name, width, height, self.hass.config.time_zone
+        )
+        # So that its device is there right away.
+        await self.async_refresh()
+        return viewer_id, picture_link(self.hass, link)
+
+    async def async_cast(self, name: str) -> str:
+        """Have Portal show its screen on a Google Cast display. Return the screen's ID.
+
+        Portal stops once another app is on the display, and nothing here starts it
+        again. It cannot tell when something else uses the same app, Google's default
+        media receiver.
+        """
+        display = await self._async_find_cast(name)
+        if display.screen:
+            viewer_id, error = display.screen, None
+            try:
+                await self.client.async_show_cast(viewer_id)
+            except PortalError as err:
+                error = str(err)
+        else:
+            viewer_id, error = await self.client.async_add_cast(
+                display, self.hass.config.time_zone
+            )
+        # So that its device is there right away, also when only casting failed.
+        await self.async_refresh()
+        if error:
+            raise PortalError(f"Portal could not cast to {display.name}: {error}")
+        return viewer_id
+
+    async def _async_find_cast(self, name: str) -> CastDisplay:
+        """Return the Google Cast display with a name."""
+        # Portal knows where those with a screen are, without a search.
+        for search in (self.client.async_added_casts, self.client.async_cast_displays):
+            found = await search()
+            for display in found:
+                if display.name.casefold() == name.casefold():
+                    return display
+        if found:
+            names = ", ".join(display.name for display in found)
+            raise ServiceValidationError(
+                f"Portal found no Google Cast display named {name}, only: {names}"
+            )
+        raise ServiceValidationError(
+            "Portal found no Google Cast displays. It must have Google Cast support, "
+            "and be on the same network as the displays"
+        )
 
     async def async_add_screen(self, screen: PendingScreen, name: str, area: str | None) -> None:
         """Approve a screen and make its device."""

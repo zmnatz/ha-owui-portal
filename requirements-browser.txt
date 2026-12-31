@@ -1,0 +1,5 @@
+# For the browser tests, next to requirements-test.txt.
+playwright
+# test.sh takes the version that goes with Home Assistant. The login page of a
+# newer one fails.
+home-assistant-frontend

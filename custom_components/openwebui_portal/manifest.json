@@ -1,7 +1,7 @@
 {
   "domain": "openwebui_portal",
   "name": "Open WebUI Portal",
-  "after_dependencies": ["assist_pipeline", "conversation", "frontend", "tts"],
+  "after_dependencies": ["assist_pipeline", "camera", "conversation", "frontend", "hassio", "tts"],
   "codeowners": ["@zmnatz"],
   "config_flow": true,
   "dependencies": ["homeassistant", "http", "llm", "media_source"],
@@ -9,6 +9,6 @@
   "integration_type": "hub",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/zmnatz/ha-owui-portal/issues",
-  "requirements": [],
-  "version": "0.3.0"
+  "requirements": ["segno==1.6.6"],
+  "version": "0.4.0"
 }

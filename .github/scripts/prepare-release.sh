@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Set the integration's version on a release or hotfix branch, and print it.
+# Set the version of the integration, the app and the changelog's unreleased
+# section on a release or hotfix branch, and print it.
 # Takes patch, minor, major, or the new version.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -15,4 +16,15 @@ esac
 # Not with jq, which would reformat the whole file.
 sed -i.bak "s/\"version\": \".*\"/\"version\": \"$version\"/" "$manifest"
 rm "$manifest.bak"
+sed -i.bak "s/^version: .*/version: \"$version\"/" portal/config.yaml
+rm portal/config.yaml.bak
+log=CHANGELOG.md
+if grep -q '^## Unreleased$' "$log"; then
+  sed -i.bak "s/^## Unreleased$/## $version/" "$log"
+  rm "$log.bak"
+else
+  # Empty, so that the release check fails until it says what changed.
+  awk -v v="$version" 'NR == 1 { print; printf "\n## %s\n", v; next } 1' "$log" > "$log.new"
+  mv "$log.new" "$log"
+fi
 echo "$version"

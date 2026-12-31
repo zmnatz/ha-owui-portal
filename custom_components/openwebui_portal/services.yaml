@@ -50,3 +50,61 @@ delete_dashboard:
       example: Front door
       selector:
         text:
+show_camera:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          domain: camera
+    device_id:
+      required: true
+      selector:
+        device:
+          multiple: true
+          filter:
+            integration: openwebui_portal
+            model: Portal viewer
+    seconds:
+      default: 30
+      selector:
+        number:
+          min: 1
+          max: 300
+          unit_of_measurement: s
+create_image_screen:
+  fields:
+    name:
+      required: true
+      example: ESP32 Display
+      selector:
+        text:
+    width:
+      required: true
+      example: 800
+      selector:
+        number:
+          min: 64
+          max: 3840
+          mode: box
+          unit_of_measurement: px
+    height:
+      required: true
+      example: 480
+      selector:
+        number:
+          min: 64
+          max: 2160
+          mode: box
+          unit_of_measurement: px
+cast:
+  fields:
+    name:
+      required: true
+      example: Kitchen display
+      selector:
+        text:
+    dashboard:
+      example: Front door
+      selector:
+        text:

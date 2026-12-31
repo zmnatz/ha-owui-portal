@@ -1,21 +1,21 @@
-"""Portal's viewer and Admin at a Home Assistant address, so they need no other one."""
+"""Portal's viewer at a Home Assistant address, so that screens need no other one."""
 
 from __future__ import annotations
 
 import json
+import logging
 import re
 from collections.abc import Callable
 from http import HTTPStatus
 from ipaddress import ip_address
-from urllib.parse import urlencode
 
 import aiohttp
 from aiohttp import hdrs, web
 from homeassistant.components.http import KEY_HASS, HomeAssistantView
 from homeassistant.const import CONF_URL
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
-from homeassistant.helpers.network import is_cloud_connection
+from homeassistant.helpers.network import NoURLAvailableError, get_url, is_cloud_connection
 from homeassistant.util.network import is_local
 from yarl import URL
 
@@ -23,13 +23,14 @@ from .api import cookie_name
 from .const import DOMAIN
 
 SHORT_URL = "/portal"
-ADMIN_SHORT_URL = "/portal/admin"
+# Followed by what Portal has after /screen/, in the link of a device that can only
+# show pictures. A person may have to type it into that device.
+PICTURE_URL = f"{SHORT_URL}/screen"
 # A browser is one screen. With ?screen=<name> it can be several, each with a
 # cookie of its own, for frames next to each other on one page.
 _SCREEN = "[a-z0-9]{1,32}"
 # Under /api, where Home Assistant's service worker does not cache anything.
 BASE = f"/api/{DOMAIN}/screen"
-ADMIN_BASE = f"/api/{DOMAIN}/admin"
 COOKIE = f"{DOMAIN}_screen"
 COOKIE_SECONDS = 34560000
 
@@ -38,39 +39,25 @@ NAME = r"[\w%.~-]+"
 VIEWER = rf"/|/_app/(?:{NAME}/)*{NAME}|/pwa/{NAME}|/events"
 VIEWER_EVENTS = "viewer=true&register=true"
 PAGE_FILES = rf"/files/{NAME}|/proxy"
-_SCREEN_ROUTES = {
+# The same, at the address that a login has for them. See Login.page.
+PAGE_FILE = re.compile(rf"/page-([\w-]+)({PAGE_FILES})")
+_ROUTES = {
     "GET": re.compile(rf"{VIEWER}|{PAGE_FILES}|/pairings/{NAME}"),
     "POST": re.compile(rf"/pairings|/viewers/{NAME}(?:/media)?"),
 }
-# What Admin's page asks for. Portal wants its admin key for all but the page.
-_ADMIN_ROUTES = {
-    "GET": re.compile(
-        rf"/admin|/_app/(?:{NAME}/)*{NAME}|/pwa/{NAME}|/events|/files/{NAME}|/proxy"
-        rf"|/admin/(?:viewers|keys|stores)|/stores/{NAME}|/portal/history(?:/{NAME})?"
-    ),
-    "POST": re.compile(rf"/admin/(?:viewers|keys)|/portal/history(?:/{NAME})?"),
-    "PATCH": re.compile(
-        rf"/admin/(?:viewers|keys|stores)/{NAME}|/stores/{NAME}|/portal/history/{NAME}"
-    ),
-    "DELETE": re.compile(
-        rf"/admin/(?:pairings|viewers|keys|stores)/{NAME}|/portal/history(?:/{NAME})?"
-    ),
+_PICTURE_ROUTES = {
+    "GET": re.compile(r"/[\w-]+\.(?:jpg|png)"),
+    "POST": re.compile(r"/[\w-]+/input"),
 }
 _REQUEST = (
     *("Accept", "Content-Length", "Content-Type", "If-Modified-Since", "If-None-Match"),
     *("If-Range", "Last-Event-ID", "Range", "User-Agent"),
     *("X-Portal-Error", "X-Portal-Token"),
 )
-_RESPONSE = (
+RESPONSE_HEADERS = (
     *("Accept-Ranges", "Access-Control-Allow-Origin", "Cache-Control", "Content-Length"),
     *("Content-Range", "Content-Type", "ETag", "Last-Modified", "Retry-After", "X-Viewer-Id"),
     "X-Accel-Buffering",
-)
-# Also for Admin, which sends the key that the user signed in with.
-_ADMIN_REQUEST = (*_REQUEST, "X-API-Key")
-_ADMIN_RESPONSE = (
-    *(*_RESPONSE, "Referrer-Policy", "X-Frame-Options"),
-    *("X-Proxy-Access", "X-Updated-At", "X-Updated-By"),
 )
 # No total: an event stream stays open for as long as the screen does.
 _TIMEOUT = aiohttp.ClientTimeout(total=None, connect=10)
@@ -116,15 +103,28 @@ _SHIM = """<script>(() => {
 })();</script>"""
 
 
-def _allowed(hass: HomeAssistant, request: web.Request) -> bool:
-    """Tell whether a request comes from the home network.
-
-    A new screen has no login, so the internet should not get to ask for one.
-    """
+def refuse_away(request: web.Request) -> web.Response | None:
+    """Refuse a request that does not come from the home network."""
     try:
-        return is_local(ip_address(request.remote or "")) and not is_cloud_connection(hass)
+        if is_local(ip_address(request.remote or "")) and not is_cloud_connection(
+            request.app[KEY_HASS]
+        ):
+            return None
     except ValueError:
-        return False
+        pass
+    return web.Response(
+        status=HTTPStatus.FORBIDDEN,
+        text="Portal only opens on your home network. If this device is on it, "
+        f"Home Assistant sees another address: {request.remote}",
+    )
+
+
+def not_connected() -> web.Response:
+    """Say that there is no Portal to pass a request on to."""
+    return web.Response(
+        status=HTTPStatus.SERVICE_UNAVAILABLE,
+        text="Portal is not connected. Add it in Settings > Devices & services.",
+    )
 
 
 def same_origin(request: web.Request) -> bool:
@@ -161,37 +161,17 @@ class ShortUrlView(HomeAssistantView):
         )
 
 
-class AdminShortUrlView(HomeAssistantView):
-    """An address for Admin that is easy to type."""
-
-    name = f"{DOMAIN}:admin_short"
-    url = ADMIN_SHORT_URL
-    requires_auth = False
-
-    async def get(self, request: web.Request) -> web.Response:
-        """Go to Admin."""
-        return web.Response(
-            status=HTTPStatus.FOUND,
-            headers={"Location": f"{ADMIN_BASE}/admin", "Cache-Control": "no-store"},
-        )
-
-
 class PortalPageView(HomeAssistantView):
     """Pass the requests of one of Portal's pages on to it.
 
-    This has no login, so a subclass checks who asks, and for what. It never
-    adds Home Assistant's Portal key.
+    This has no login, so a subclass checks who asks, and for what.
     """
 
     requires_auth = False
     page: str
-    routes: dict[str, re.Pattern[str]]
-    request_headers = _REQUEST
-    response_headers = _RESPONSE
+    response_headers = RESPONSE_HEADERS
     # Portal only lets a viewer pair or rename itself from Portal's own origin.
     sends_origin = True
-    # Added to the page.
-    extra_head = ""
 
     def __init__(self, hass: HomeAssistant) -> None:
         """Initialize the view."""
@@ -216,13 +196,18 @@ class PortalPageView(HomeAssistantView):
         *,
         base: str,
         token: str | None = None,
+        api_key: str | None = None,
+        extra_head: str = "",
         page_base: str | None = None,
+        rewrite: Callable[[bytes], bytes] | None = None,
         may_go_on: Callable[[], bool] = lambda: True,
     ) -> web.StreamResponse:
-        """Answer with what Portal has at a path, for the viewer with this token.
+        """Answer with what Portal has at a path, for the viewer or the key given.
 
         The browser finds Portal at `base`, and the files of the pages it shows
-        at `page_base`. The answer ends once `may_go_on` says no.
+        at `page_base`. `extra_head` is added to the page itself. `rewrite` changes
+        a successful answer that is not the page. The answer ends once
+        `may_go_on` says no.
         """
         query = request.rel_url.raw_query_string
         if path == "/events":
@@ -230,11 +215,13 @@ class PortalPageView(HomeAssistantView):
             query = self._events_query(request)
         target = f"{str(server).rstrip('/')}{path}{'?' if query else ''}{query}"
         headers = {
-            name: request.headers[name] for name in self.request_headers if name in request.headers
+            name: request.headers[name] for name in _REQUEST if name in request.headers
         }
         headers["Accept-Encoding"] = "identity"
         if self.sends_origin and hdrs.ORIGIN in request.headers:
             headers["Origin"] = str(server.origin())
+        if api_key:
+            headers["X-API-Key"] = api_key
         if token:
             headers["Cookie"] = f"{cookie_name(server)}={token}"
 
@@ -253,13 +240,18 @@ class PortalPageView(HomeAssistantView):
                     for name in self.response_headers
                     if name in upstream.headers
                 }
-                if path == self.page and upstream.status == HTTPStatus.OK:
-                    kept.pop("Content-Length", None)
-                    kept.pop("ETag", None)
-                    kept.pop("Last-Modified", None)
+                is_page = path == self.page
+                changes = upstream.status == HTTPStatus.OK and (is_page or rewrite)
+                if changes or (rewrite and upstream.status == HTTPStatus.CREATED):
+                    # These are about what Portal sent.
+                    for name in ("Content-Length", "ETag", "Last-Modified"):
+                        kept.pop(name, None)
+                    if rewrite and not is_page:
+                        body = rewrite(await upstream.read())
+                        return web.Response(status=upstream.status, body=body, headers=kept)
                     shim = _SHIM % (json.dumps(base), json.dumps(page_base or base))
                     page = (await upstream.text()).replace(
-                        "<head>", "<head>" + shim + self.extra_head, 1
+                        "<head>", "<head>" + shim + extra_head, 1
                     )
                     page = re.sub(r'(href|src)="/(?=_app/|pwa/)', rf'\1="{base}/', page)
                     return web.Response(body=page.encode(), headers=kept)
@@ -285,43 +277,15 @@ class PortalPageView(HomeAssistantView):
             return web.Response(status=HTTPStatus.BAD_GATEWAY, text="Cannot reach Portal")
 
 
-class _HomePageView(PortalPageView):
-    """A page without a login, which only opens on the home network."""
+class ScreenView(PortalPageView):
+    """A screen. Portal's own approval guards what it may see, with a cookie.
 
-    async def _pass_on(
-        self, request: web.Request, base: str, token: str | None = None
-    ) -> web.StreamResponse:
-        hass = request.app[KEY_HASS]
-        path = request.rel_url.raw_path.removeprefix(base)
-        if not self.routes[request.method].fullmatch(path) or goes_up(path):
-            raise web.HTTPNotFound
-        if not _allowed(hass, request):
-            return web.Response(
-                status=HTTPStatus.FORBIDDEN,
-                text="Portal only opens on your home network. If this device is on it, "
-                f"Home Assistant sees another address: {request.remote}",
-            )
-        if request.method != "GET" and not same_origin(request):
-            raise web.HTTPForbidden
-        entries = hass.config_entries.async_loaded_entries(DOMAIN)
-        if not entries:
-            return web.Response(
-                status=HTTPStatus.SERVICE_UNAVAILABLE,
-                text="Portal is not connected. Add it in Settings > Devices & services.",
-            )
-
-        return await self._fetch(
-            request, URL(entries[0].data[CONF_URL]), path, base=base, token=token
-        )
-
-
-class ScreenView(_HomePageView):
-    """A screen. Portal's own approval guards what it may see, with a cookie."""
+    A new one has no login, so the internet should not get to ask for approval.
+    """
 
     name = f"api:{DOMAIN}:screen"
     url = f"/api/{DOMAIN}/{{screen:screen(?:-{_SCREEN})?}}{{path:/.*}}"
     page = "/"
-    routes = _SCREEN_ROUTES
 
     def _events_query(self, request: web.Request) -> str:
         return VIEWER_EVENTS
@@ -340,37 +304,97 @@ class ScreenView(_HomePageView):
         )
 
     async def get(self, request: web.Request, screen: str, path: str) -> web.StreamResponse:
-        """Pass on a page, a file or the event stream."""
-        return await self._pass_on(
-            request, f"/api/{DOMAIN}/{screen}", request.cookies.get(COOKIE)
+        """Pass on a page, a file or the event stream, or a request for approval or report."""
+        base = f"/api/{DOMAIN}/{screen}"
+        path = request.rel_url.raw_path.removeprefix(base)
+        if goes_up(path) or not _ROUTES[request.method].fullmatch(path):
+            raise web.HTTPNotFound
+        if (refused := refuse_away(request)) is not None:
+            return refused
+        if request.method != "GET" and not same_origin(request):
+            raise web.HTTPForbidden
+        entries = request.app[KEY_HASS].config_entries.async_loaded_entries(DOMAIN)
+        if not entries:
+            return not_connected()
+        return await self._fetch(
+            request,
+            URL(entries[0].data[CONF_URL]),
+            path,
+            base=base,
+            token=request.cookies.get(COOKIE),
         )
 
-    async def post(self, request: web.Request, screen: str, path: str) -> web.StreamResponse:
-        """Pass on a request for approval, or a report from the screen."""
-        return await self._pass_on(
-            request, f"/api/{DOMAIN}/{screen}", request.cookies.get(COOKIE)
-        )
+    post = get
 
 
-class AdminView(_HomePageView):
-    """Admin. The user signs in there with Portal's admin key.
+class PictureView(PortalPageView):
+    """Pictures of a screen, for a device without a browser, and what is tapped on it.
 
-    The page sends that key with each request, and Portal checks it.
+    The secret in the link is all that such a device has, and Portal checks it.
     """
 
-    name = f"api:{DOMAIN}:admin"
-    url = f"{ADMIN_BASE}{{path:/.*}}"
-    page = "/admin"
-    routes = _ADMIN_ROUTES
-    request_headers = _ADMIN_REQUEST
-    response_headers = _ADMIN_RESPONSE
-
-    def _events_query(self, request: web.Request) -> str:
-        viewer = request.query.get("viewer")
-        return urlencode({"admin": "true"} | ({"viewer": viewer} if viewer else {}))
+    name = f"{DOMAIN}:picture"
+    url = f"{PICTURE_URL}{{path:/.*}}"
+    # None of what this passes on is a page.
+    page = ""
+    response_headers = (*RESPONSE_HEADERS, "X-Content-Type-Options")
 
     async def get(self, request: web.Request, path: str) -> web.StreamResponse:
-        """Pass on the page, or a request that it makes."""
-        return await self._pass_on(request, ADMIN_BASE)
+        """Pass on a picture, or an input."""
+        path = request.rel_url.raw_path.removeprefix(PICTURE_URL)
+        if not _PICTURE_ROUTES[request.method].fullmatch(path):
+            raise web.HTTPNotFound
+        if (refused := refuse_away(request)) is not None:
+            return refused
+        if request.method != "GET" and not same_origin(request):
+            raise web.HTTPForbidden
+        entries = request.app[KEY_HASS].config_entries.async_loaded_entries(DOMAIN)
+        if not entries:
+            return not_connected()
+        server = URL(entries[0].data[CONF_URL])
+        return await self._fetch(request, server, f"/screen{path}", base=PICTURE_URL)
 
-    post = patch = delete = get
+    post = get
+
+
+@callback
+def picture_link(hass: HomeAssistant, link: str) -> str:
+    """Return Portal's picture link at Home Assistant's address, which devices can reach."""
+    try:
+        home = get_url(hass, allow_cloud=False)
+    except NoURLAvailableError:
+        home = ""
+    return f"{home}{PICTURE_URL}/{URL(link).name}"
+
+
+class _HideLinks(logging.Filter):
+    """Keep the links to pictures out of the log. Whoever has one can see the screen."""
+
+    _secret = re.compile(rf"({PICTURE_URL}/)[\w-]+")
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        """Take the secret out of a message, and let it through."""
+        message = record.getMessage()
+        if PICTURE_URL in message:
+            record.msg, record.args = self._secret.sub(r"\1...", message), ()
+        return True
+
+
+_HIDE_LINKS = _HideLinks()
+# Those that write the address of a request. A filter only sees what its own logger gets.
+_REQUEST_LOGGERS = (
+    "aiohttp.access",
+    "homeassistant.components.http.ban",
+    "homeassistant.components.http.security_filter",
+    "homeassistant.components.http.auth",
+    "homeassistant.helpers.http",
+)
+
+
+@callback
+def async_setup_screens(hass: HomeAssistant) -> None:
+    """Register the addresses that screens use."""
+    for name in _REQUEST_LOGGERS:
+        logging.getLogger(name).addFilter(_HIDE_LINKS)
+    for view in (ScreenView(hass), ShortUrlView(), PictureView(hass)):
+        hass.http.register_view(view)

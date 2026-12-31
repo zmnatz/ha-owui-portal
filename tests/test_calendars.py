@@ -8,7 +8,7 @@ from homeassistant.components.calendar.const import DATA_COMPONENT
 from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant.common import async_fire_time_changed
 
 from .conftest import ADMIN, DOMAIN
 from .test_assist import tools  # noqa: F401
@@ -45,8 +45,6 @@ class Family(CalendarEntity):
 
 @pytest.fixture
 async def family(hass, portal):
-    if "data" in await portal.call("GET", "/portal"):
-        pytest.skip("Portal 0.4 has no stores")
     for store in await portal.call("GET", "/stores"):
         await portal.call("DELETE", f"/admin/stores/{store['id']}")
     assert await async_setup_component(hass, "calendar", {})

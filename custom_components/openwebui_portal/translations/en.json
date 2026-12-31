@@ -30,13 +30,13 @@
         }
       },
       "user": {
-        "description": "In Portal's Admin, under API Keys, create a key and select the viewers Home Assistant may use.",
+        "description": "In Portal's Admin, under API Keys, create a key and select the devices Home Assistant may use.",
         "data": {
           "api_key": "API key",
           "url": "Portal address"
         },
         "data_description": {
-          "api_key": "A key for selected viewers is enough. The admin key also works, and adds new viewers on its own, but it can manage all of Portal.",
+          "api_key": "A key for selected devices is enough. The admin key also works, and adds new screens on its own, but it can manage all of Portal.",
           "url": "The address you open on your screens."
         }
       },
@@ -100,12 +100,13 @@
         "menu_options": {
           "admin": "Open Portal's Admin page",
           "ai_apps": "Add Portal to an AI app",
-          "timers": "Voice timers"
+          "timers": "Voice timers",
+          "image_screen": "Create image screen"
         }
       },
       "admin": {
         "title": "Portal's Admin page",
-        "description": "Open {link} and sign in with this admin key:\n\n```\n{key}\n```\n\nThe key manages all of Portal, so don't share it. The page only opens on your home network, at your Home Assistant address followed by `{path}`.\n\nTo choose your own key, set **Admin key** in the app's configuration and restart the app.",
+        "description": "Open {link}. It uses your Home Assistant login, so you don't need a key. The page only opens for administrators on your home network, at your Home Assistant address followed by `{path}`.\n\nThis is Portal's admin key, for other apps that need it:\n\n```\n{key}\n```\n\nIt manages all of Portal, so don't share it.\n\nTo choose your own key, set **Admin key** in the app's configuration and restart the app.",
         "submit": "Close"
       },
       "ai_apps": {
@@ -131,10 +132,47 @@
         "data_description": {
           "timers": "A timer set on a voice satellite counts down on the screen in the same area."
         }
+      },
+      "image_screen": {
+        "title": "Create image screen",
+        "description": "For a device without a browser, such as an e-ink frame or an ESP32, which shows a picture of the screen.",
+        "data": {
+          "name": "Name",
+          "width": "Width",
+          "height": "Height"
+        },
+        "data_description": {
+          "name": "The screen's name in Portal.",
+          "width": "In pixels.",
+          "height": "In pixels."
+        }
       }
+    },
+    "abort": {
+      "cannot_connect": "Portal is not connected. Try again later.",
+      "cannot_draw": "Portal cannot draw image screens: {reason}",
+      "image_screen_created": "{name} was created. Give your device this picture address:\n\n`{url}`\n\nCopy it now, because it is not shown again. Anyone on your home network who has it can see the screen."
+    },
+    "error": {
+      "name_needed": "Enter a name.",
+      "refused": "{error}"
     }
   },
   "services": {
+    "cast": {
+      "name": "Cast to a display",
+      "description": "Shows a Portal screen as a picture on a Google Cast display, such as a Nest Hub or Chromecast, until another app opens on the display.",
+      "fields": {
+        "name": {
+          "name": "Display",
+          "description": "The display's name in Google Home."
+        },
+        "dashboard": {
+          "name": "Portal",
+          "description": "The Portal to show on it. Leave empty for what the screen showed last."
+        }
+      }
+    },
     "delete_dashboard": {
       "name": "Delete Portal",
       "description": "Deletes a saved Portal and clears the screens that show it.",
@@ -175,6 +213,24 @@
         }
       }
     },
+    "show_camera": {
+      "name": "Show camera",
+      "description": "Shows a camera's live video over whatever is on the chosen screens, for a while.",
+      "fields": {
+        "device_id": {
+          "name": "Screens",
+          "description": "Where to show it."
+        },
+        "entity_id": {
+          "name": "Camera",
+          "description": "The camera to show."
+        },
+        "seconds": {
+          "name": "Duration",
+          "description": "How long it stays. What was on the screen is still there afterwards."
+        }
+      }
+    },
     "show_dashboard": {
       "name": "Show Portal",
       "description": "Shows a saved Portal.",
@@ -186,6 +242,24 @@
         "name": {
           "name": "Name",
           "description": "The Portal to show."
+        }
+      }
+    },
+    "create_image_screen": {
+      "name": "Create image screen",
+      "description": "Creates an image screen for a device without a browser (e.g., ESP32, e-ink display).",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "The screen's name in Portal."
+        },
+        "width": {
+          "name": "Width",
+          "description": "Screen width in pixels."
+        },
+        "height": {
+          "name": "Height",
+          "description": "Screen height in pixels."
         }
       }
     }

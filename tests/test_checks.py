@@ -9,7 +9,7 @@ from homeassistant.components import media_source
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.openwebui_portal import media_player
 from custom_components.openwebui_portal.api import PortalClient

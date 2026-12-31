@@ -7,8 +7,12 @@ from typing import Any
 from urllib.parse import urlencode
 
 import probatio
+from aiohasupervisor import SupervisorError
+from homeassistant.components import persistent_notification
+from homeassistant.components.hassio import get_supervisor_client
 from homeassistant.config_entries import (
     ConfigEntry,
+    ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlowWithReload,
@@ -16,6 +20,7 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_API_KEY, CONF_HOST, CONF_NAME, CONF_PORT, CONF_URL
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.hassio import is_hassio
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.selector import (
     AreaSelector,
@@ -25,8 +30,8 @@ from homeassistant.helpers.selector import (
 )
 
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
-from homeassistant.helpers.storage import Store
 
+from .admin import SHORT_URL as ADMIN_URL
 from .api import (
     PendingScreen,
     PortalAuthError,
@@ -36,9 +41,8 @@ from .api import (
     PortalNotFoundError,
     normalize_url,
 )
-from .const import CONF_APP, CONF_TIMERS, DOMAIN
+from .const import CONF_APP, CONF_TIMERS, DOMAIN, IMAGE_HEIGHT, IMAGE_WIDTH
 from .mcp import PortalMcpView
-from .screen import ADMIN_SHORT_URL
 
 _URL = TextSelector(TextSelectorConfig(type=TextSelectorType.URL))
 _KEY = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
@@ -101,8 +105,39 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
         """Set up the server."""
         if self._async_current_entries(include_ignore=False):
             return self.async_abort(reason="single_instance_allowed")
+        if user_input is None and await self._async_find_app():
+            return await self.async_step_hassio_confirm()
         form, data = await self._async_form("user", user_input, {})
         return form or self.async_create_entry(title="Open WebUI Portal", data=data)
+
+    async def _async_find_app(self, slug: str | None = None) -> bool:
+        """Use an app that runs, or the one with this slug, as the Supervisor knows it now.
+
+        Home Assistant only discovers an app again after a restart, but it opens this
+        flow as soon as the integration is installed.
+        """
+        if not is_hassio(self.hass):
+            return False
+        try:
+            found = await get_supervisor_client(self.hass).discovery.list()
+        except SupervisorError:
+            return False
+        for message in found:
+            if message.service != DOMAIN or slug not in (None, message.addon):
+                continue
+            self._set_app(message.addon, message.config)
+            if not await self._async_check(self._app):
+                # The same app can be offered under Discovered.
+                await self.async_set_unique_id(message.addon, raise_on_progress=False)
+                return True
+        return False
+
+    def _set_app(self, slug: str, config: Mapping[str, Any]) -> None:
+        self._app = {
+            CONF_URL: f"http://{config[CONF_HOST]}:{config[CONF_PORT]}",
+            CONF_API_KEY: config[CONF_API_KEY],
+            CONF_APP: slug,
+        }
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
@@ -110,6 +145,9 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
         """Change the address or key."""
         entry = self._get_reconfigure_entry()
         form, data = await self._async_form("reconfigure", user_input, entry.data)
+        if data and data[CONF_URL] != entry.data[CONF_URL]:
+            # Another server, so the app must not take its place at the next start.
+            data.pop(CONF_APP, None)
         return form or self.async_update_reload_and_abort(entry, data=data)
 
     async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
@@ -126,12 +164,7 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_hassio(self, discovery_info: HassioServiceInfo) -> ConfigFlowResult:
         """Handle a Portal server that runs as an app."""
-        config = discovery_info.config
-        self._app = {
-            CONF_URL: f"http://{config[CONF_HOST]}:{config[CONF_PORT]}",
-            CONF_API_KEY: config[CONF_API_KEY],
-            CONF_APP: discovery_info.slug,
-        }
+        self._set_app(discovery_info.slug, discovery_info.config)
         for entry in self._async_current_entries(include_ignore=False):
             if entry.data.get(CONF_APP) == discovery_info.slug:
                 # The app has a new key or name.
@@ -144,18 +177,7 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_abort(reason="single_instance_allowed")
         await self.async_set_unique_id(discovery_info.slug)
         self._abort_if_unique_id_configured()
-        # Installing the app is asking for this, so it needs no confirmation. But
-        # Home Assistant announces an app again when its entry is deleted. Then
-        # it is only offered, or nobody could delete it.
-        store: Store[dict[str, list[str]]] = Store(self.hass, 1, f"{DOMAIN}.apps")
-        added = (await store.async_load() or {}).get("added", [])
-        if discovery_info.slug not in added and not await self._async_check(self._app):
-            await store.async_save({"added": [*added, discovery_info.slug]})
-            return self._async_create_app_entry()
         return await self.async_step_hassio_confirm()
-
-    def _async_create_app_entry(self) -> ConfigFlowResult:
-        return self.async_create_entry(title="Open WebUI Portal", data=self._app)
 
     async def async_step_hassio_confirm(
         self, user_input: dict[str, Any] | None = None
@@ -165,8 +187,12 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             if self._async_current_entries(include_ignore=False):
                 return self.async_abort(reason="single_instance_allowed")
-            if not (errors := await self._async_check(self._app)):
-                return self._async_create_app_entry()
+            errors = await self._async_check(self._app)
+            # The app can have a new key since it was offered.
+            if not errors or await self._async_find_app(self._app[CONF_APP]):
+                # The app asks for the integration in a notification with this ID.
+                persistent_notification.async_dismiss(self.hass, DOMAIN)
+                return self.async_create_entry(title="Open WebUI Portal", data=self._app)
             errors = {"base": next(iter(errors.values()))}
         self._set_confirm_only()
         return self.async_show_form(step_id="hassio_confirm", errors=errors)
@@ -222,7 +248,7 @@ class PortalConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class PortalOptionsFlow(OptionsFlowWithReload):
-    """Show the way into Admin, how to add Portal to AI apps, and the voice timers' switch.
+    """Show the way into Admin and AI apps, add image screens, and switch voice timers.
 
     Home Assistant only opens this for administrators, and does not log or keep
     what it shows, such as the key.
@@ -241,10 +267,18 @@ class PortalOptionsFlow(OptionsFlowWithReload):
             return None
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Choose what to show. Only the app makes a key that the user has not seen."""
+        """Choose what to show. Only the app makes a key that the user has not seen.
+
+        Only an admin key can add image screens.
+        """
         options = ["admin"] if CONF_APP in self.config_entry.data else []
         options.append("ai_apps")
-        # Home Assistant only has voice timers to show since 2026.12.
+        if (
+            self.config_entry.state is ConfigEntryState.LOADED
+            and self.config_entry.runtime_data.coordinator.client.is_admin
+        ):
+            options.append("image_screen")
+        # Only there once Home Assistant has something that keeps timers.
         if "timer_list" in self.hass.config.components:
             options.append("timers")
         if len(options) > 1:
@@ -264,17 +298,64 @@ class PortalOptionsFlow(OptionsFlowWithReload):
     def _async_close(self) -> ConfigFlowResult:
         return self.async_create_entry(data=dict(self.config_entry.options))
 
+    async def async_step_image_screen(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Add a screen for a device without a browser, and show its link."""
+        if self.config_entry.state is not ConfigEntryState.LOADED:
+            return self.async_abort(reason="cannot_connect")
+        coordinator = self.config_entry.runtime_data.coordinator
+        errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {}
+        try:
+            if user_input is None:
+                if reason := await coordinator.client.async_why_no_image_screens():
+                    return self.async_abort(
+                        reason="cannot_draw", description_placeholders={"reason": reason}
+                    )
+            elif name := user_input[CONF_NAME].strip():
+                viewer_id, url = await coordinator.async_add_image_screen(
+                    name, user_input["width"], user_input["height"]
+                )
+                return self.async_abort(
+                    reason="image_screen_created",
+                    description_placeholders={"name": name, "viewer_id": viewer_id, "url": url},
+                )
+            else:
+                errors[CONF_NAME] = "name_needed"
+        except PortalError as err:
+            # Portal says what is wrong, such as a name that is in use.
+            errors["base"] = "refused"
+            placeholders["error"] = str(err)
+        size = {
+            "width": (IMAGE_WIDTH, 800),
+            "height": (IMAGE_HEIGHT, 480),
+        }
+        fields: dict[Any, Any] = {probatio.Required(CONF_NAME): TextSelector()}
+        for key, (limits, default) in size.items():
+            fields[probatio.Required(key, default=default)] = probatio.All(
+                probatio.Coerce(int), probatio.Range(*limits)
+            )
+        return self.async_show_form(
+            step_id="image_screen",
+            data_schema=self.add_suggested_values_to_schema(
+                probatio.Schema(fields), user_input or {}
+            ),
+            errors=errors,
+            description_placeholders=placeholders,
+        )
+
     async def async_step_admin(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Show the app's admin key, and where to use it."""
+        """Show the way into Admin, and the app's admin key."""
         if user_input is not None:
             return self._async_close()
         return self.async_show_form(
             step_id="admin",
             description_placeholders={
                 "key": self.config_entry.data[CONF_API_KEY],
-                "path": ADMIN_SHORT_URL,
+                "path": ADMIN_URL,
                 # Without a target, Home Assistant looks for a page of its own.
-                "link": f'<a href="{ADMIN_SHORT_URL}" target="_blank">Admin</a>',
+                "link": f'<a href="{ADMIN_URL}" target="_blank">Admin</a>',
             },
         )
 

@@ -1,4 +1,4 @@
-"""HTML sent to Portal. Live values arrive separately, as portal.state, or portal.data before Portal 0.5.0."""
+"""HTML sent to Portal. Live values arrive separately, as portal.state."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ def load() -> None:
 
 def custom_page(html: str) -> str:
     """Add the live value helper to a page, before any of its own scripts."""
-    runtime = f"<script>{_cache['runtime.js']}</script>"
+    runtime = f"<script>{_cache['runtime.js']}{_cache['camera.js']}</script>"
     if match := _HEAD.search(html) or _DOCTYPE.match(html):
         return html[: match.end()] + runtime + html[match.end() :]
     return runtime + html
@@ -81,3 +81,13 @@ def timer_overlay(timers: list[dict[str, Any]]) -> str:
     """Return the countdowns to show over a screen, which count by themselves."""
     encoded = json.dumps(timers).replace("<", "\\u003c")
     return _cache["timers.html"].replace("__TIMERS__", encoded)
+
+
+def camera_overlay(name: str, source: dict[str, Any]) -> str:
+    """Return a pop-up with a camera's live video."""
+    encoded = json.dumps({"name": name, "source": source}).replace("<", "\\u003c")
+    return (
+        _cache["camera.html"]
+        .replace("__SCRIPT__", _cache["camera.js"])
+        .replace("__CAMERA__", encoded)
+    )

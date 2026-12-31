@@ -1,8 +1,15 @@
-# Pins the Home Assistant version it was made for.
-pytest-homeassistant-custom-component
+# Home Assistant's own, with the Home Assistant of the same version. The oldest one
+# here is what hacs.json and portal/config.yaml ask for.
+pytest-homeassistant>=2026.12
 gazetteer-matcher
 hassil
 home-assistant-intents
 # What Home Assistant's own tts needs.
 mutagen
 ha-ffmpeg
+# What Home Assistant's own camera needs.
+PyTurboJPEG
+# What Home Assistant's own hassio needs, which the app's discovery uses.
+aiohasupervisor
+# What the integration needs. The same version as in its manifest.json.
+segno==1.6.6

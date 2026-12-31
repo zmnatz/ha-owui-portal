@@ -10,7 +10,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.openwebui_portal.api import PortalClient, PortalError
 from custom_components.openwebui_portal.coordinator import viewer_of
@@ -40,7 +40,7 @@ async def heartbeat(hass):
 
 
 async def paired(portal):
-    listing = await portal.call("GET", "/admin/viewers")
+    listing = await portal.call("GET", "/admin/devices")
     assert not listing["pending"]
     return {viewer["name"]: viewer["id"] for viewer in listing["paired"]}
 
@@ -279,7 +279,7 @@ async def test_a_frame_only_reaches_what_a_viewer_needs(
     await browser.connect()
     for path in ("/admin", "/portal", "/mcp", "/files/a.png", "/proxy", f"/pairings/{viewer.id}"):
         assert (await browser.request("GET", path)).status == 404
-    for path in ("/portal", "/admin/viewers", f"/viewers/{browser.id}/media", "/_app/%2e%2e/admin"):
+    for path in ("/portal", "/admin/devices", f"/viewers/{browser.id}/media", "/_app/%2e%2e/admin"):
         assert (await browser.request("POST", path)).status == 404
     rename = {"action": "rename", "name": "Mine"}
     response = await browser.request("POST", f"/viewers/{browser.id}", json=rename)
@@ -348,7 +348,7 @@ async def test_the_dashboard_is_put_back(hass, portal, setup, card, frame, hass_
     assert (await portal.data(viewer))["states"]["lock.front"]["state"] == "locked"
 
     # Also when it was gone from Portal altogether.
-    await portal.call("DELETE", f"/admin/viewers/{viewer}")
+    await portal.call("DELETE", f"/admin/devices/{viewer}")
     await heartbeat(hass)
     renewed = (await paired(portal))["Card: Doors"]
     assert renewed != viewer and (await portal.screen(renewed))["content"] == before

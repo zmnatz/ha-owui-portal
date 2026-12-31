@@ -1,13 +1,15 @@
 """Screens that open Portal at Home Assistant's address."""
 
 import asyncio
+import logging
 from unittest.mock import patch
 
 import pytest
+from aiohttp import web
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 from yarl import URL
 
 from .conftest import ADMIN, DOMAIN
@@ -54,7 +56,7 @@ async def test_pair_and_show(portal, browser):
     assert cookie["httponly"] and cookie["samesite"] == "Strict" and cookie["path"] == BASE
     assert (await client.get(f"{BASE}/events")).status == 401
 
-    await portal.call("POST", "/admin/viewers", {"id": pairing["id"], "name": "Hall"})
+    await portal.call("POST", "/admin/devices", {"id": pairing["id"], "name": "Hall"})
     assert (await (await client.get(f"{BASE}/pairings/{pairing['id']}")).json())[
         "status"
     ] == "approved"
@@ -115,7 +117,7 @@ async def test_adopt_from_home_assistant(hass, portal, browser):
     await hass.async_block_till_done()
 
     # Portal lets the screen in, and it is a device with entities.
-    paired = (await portal.call("GET", "/admin/viewers"))["paired"]
+    paired = (await portal.call("GET", "/admin/devices"))["paired"]
     assert [(v["id"], v["name"]) for v in paired] == [(pairing["id"], "Hall")]
     stream = await client.get(f"{BASE}/events")
     assert stream.status == 200
@@ -131,7 +133,7 @@ async def test_adopt_from_home_assistant(hass, portal, browser):
 @pytest.mark.parametrize(
     "path",
     [
-        *("/admin", "/admin/viewers", "/portal", "/mcp", "/files", "/openapi.json", "/docs"),
+        *("/admin", "/admin/devices", "/portal", "/mcp", "/files", "/openapi.json", "/docs"),
         *("/_app/%2e%2e/admin", "/_app/%2e%2e%2fadmin", "//example.com", "/viewers/x"),
     ],
 )
@@ -169,76 +171,74 @@ async def test_not_connected(hass, hass_client_no_auth):
     assert (await client.get(f"{BASE}/")).status == 503
 
 
-ADMIN_BASE = f"/api/{DOMAIN}/admin"
-KEY = {"X-API-Key": ADMIN}
+SECRET = "s3cret_Link-of-an-image-screen"
 
 
-async def test_admin_page(browser):
+@pytest.fixture
+def passed_on():
+    """Record what goes on to Portal, which only draws pictures with Chromium."""
+    with patch(
+        f"custom_components.{DOMAIN}.screen.PortalPageView._fetch",
+        side_effect=lambda *_, **__: web.Response(),
+    ) as fetch:
+        yield fetch
+
+
+async def test_pictures_for_a_device_without_a_browser(portal, browser):
     client = await browser()
-    response = await client.get("/portal/admin")
-    assert response.status == 200 and response.url.path == f"{ADMIN_BASE}/admin"
-    assert response.headers["X-Frame-Options"] in ("DENY", "SAMEORIGIN")
-    page = await response.text()
-    assert "Sign in to Portal" in page and ADMIN not in page and 'href="/_app' not in page
-    script = page.split('import("./')[1].split('"')[0]
-    assert (await client.get(f"{ADMIN_BASE}/{script}")).status == 200
+    _, link = await portal.image_screen("Frame", input=True)
+    path = f"/portal{URL(link).path}"
+    # Portal finds the screen, and has no Chromium to draw it with.
+    assert (await client.get(path)).status == 503
+    assert (await client.get(path.replace(".jpg", ".png"))).status == 503
+    tap = {"type": "pointer", "x": 0.5, "y": 0.5}
+    entry = path.removesuffix(".jpg") + "/input"
+    assert (await client.post(entry, json=tap)).status == 503
+    assert (await client.post(entry, json={"type": "swipe"})).status == 422
+    assert (await client.get(f"/portal/screen/{SECRET}.jpg")).status == 404
 
 
-async def test_admin_manages_portal_with_its_key(portal, browser):
+async def test_pictures_only_on_the_home_network(browser, passed_on):
     client = await browser()
-    viewer, _ = await portal.pair("Hall")
-    path = f"{ADMIN_BASE}/admin/viewers"
-    assert (await (await client.get(path, headers=KEY)).json())["paired"][0]["name"] == "Hall"
-    response = await client.patch(f"{path}/{viewer}", headers=KEY, json={"name": "Den"})
-    assert response.status == 200, await response.text()
-    async with asyncio.timeout(5):
-        # Whatever a request asks for, it is Admin's stream.
-        stream = await client.get(f"{ADMIN_BASE}/events?agent=true", headers=KEY)
-        assert stream.status == 200 and await stream.content.readline()
-    stream.close()
-    response = await client.delete(f"{path}/{viewer}", headers=KEY)
-    assert response.status < 300
-    assert not (await portal.call("GET", "/admin/viewers"))["paired"]
-
-
-@pytest.mark.parametrize(
-    "path",
-    [
-        *("/admin/viewers", "/admin/keys", "/admin/stores", "/events", "/portal/history"),
-        *("/files/secret.png", "/stores/x"),
-    ],
-)
-async def test_admin_lends_no_key(portal, browser, path):
-    if "stores" in path and "data" in await portal.call("GET", "/portal"):
-        pytest.skip("Portal 0.4 has no stores")
-    client = await browser()
-    for headers in ({}, {"X-API-Key": "wrong"}, {"Cookie": f"{DOMAIN}_screen=x"}):
-        response = await client.get(f"{ADMIN_BASE}{path}", headers=headers)
-        assert response.status == 401 and "Set-Cookie" not in response.headers
-
-
-@pytest.mark.parametrize(
-    "path",
-    [
-        *("/", "/mcp", "/portal", "/files", "/openapi.json", "/docs", "//example.com"),
-        *("/admin/other", "/_app/%2e%2e/mcp"),
-    ],
-)
-async def test_admin_has_only_what_its_page_needs(browser, path):
-    client = await browser()
-    url = URL(f"{client.make_url('/')}".rstrip("/") + ADMIN_BASE + path, encoded=True)
-    assert (await client.session.get(url, headers=KEY)).status in (400, 404)
-
-
-async def test_admin_from_other_sites_and_networks(browser):
-    client = await browser()
-    response = await client.post(
-        f"{ADMIN_BASE}/admin/keys",
-        json={"name": "x"},
-        headers={**KEY, "Origin": "https://evil.example"},
-    )
-    assert response.status == 403
+    paths = (("GET", f"{SECRET}.jpg"), ("GET", f"{SECRET}.png"), ("POST", f"{SECRET}/input"))
     for name, value in (("is_local", False), ("is_cloud_connection", True)):
         with patch(f"custom_components.{DOMAIN}.screen.{name}", return_value=value):
-            for path in ("/admin", "/admin/viewers"):
-                assert (await client.get(f"{ADMIN_BASE}{path}", headers=KEY)).status == 403
+            for method, path in paths:
+                assert (await client.request(method, f"/portal/screen/{path}")).status == 403
+    headers = {"Origin": "https://evil.example"}
+    response = await client.post(f"/portal/screen/{SECRET}/input", json={}, headers=headers)
+    assert response.status == 403
+    passed_on.assert_not_called()
+    for method, path in paths:
+        assert (await client.request(method, f"/portal/screen/{path}")).status == 200
+    assert [call.args[2] for call in passed_on.call_args_list] == [
+        f"/screen/{path}" for _, path in paths
+    ]
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        *(("GET", f"{SECRET}.gif"), ("GET", SECRET), ("GET", f"{SECRET}/input")),
+        *(("POST", f"{SECRET}.jpg"), ("GET", "%2e%2e/admin.jpg"), ("GET", "a/b.jpg")),
+    ],
+)
+async def test_only_pictures_and_input(browser, passed_on, method, path):
+    client = await browser()
+    url = URL(f"{client.make_url('/')}portal/screen/{path}", encoded=True)
+    assert (await client.session.request(method, url)).status in (400, 404)
+    passed_on.assert_not_called()
+
+
+async def test_a_links_secret_is_not_in_the_log(browser, passed_on, caplog, hass_access_token):
+    for name in ("", "aiohttp.access"):
+        caplog.set_level(logging.DEBUG, name)
+    client = await browser()
+    for query in ("", "?wait=1", "?x=../../etc", "?x=%09"):
+        url = URL(f"{client.make_url('/')}portal/screen/{SECRET}.jpg{query}", encoded=True)
+        await client.session.get(url, headers={"Referer": str(url)})
+    headers = {"Authorization": f"Bearer {hass_access_token}"}
+    await client.post(f"/portal/screen/{SECRET}/input", json={}, headers=headers)
+    assert "/portal/screen/" in caplog.text
+    assert "aiohttp.access" in {record.name for record in caplog.records}
+    assert SECRET not in caplog.text
