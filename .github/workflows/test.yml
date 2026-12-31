@@ -20,7 +20,7 @@ jobs:
         with:
           # It installs more than the job above.
           cache-suffix: browser
-      - run: ./test.sh --browser -q -n auto
+      - run: ./test.sh --browser -q
   test:
     # The name that develop and main require to pass.
     name: test (current)
