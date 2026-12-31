@@ -2,15 +2,13 @@
 
 Screens reach Portal over the network, so it runs as its own user, without the
 Supervisor token and without access to Home Assistant's files. Only this script,
-which takes no input from the network, has those.
+which takes no input from the network, has the token, and can read those files.
 """
 
 import contextlib
-import hashlib
 import json
 import os
 import secrets
-import shutil
 import signal
 import socket
 import subprocess
@@ -25,9 +23,25 @@ PORT = 8000
 PORTAL_USER = 10001
 ANY_ADDRESS = "portal-any-address"
 DATA = Path("/data")
-SOURCE = Path("/private/integration")
 CONFIG = Path("/private/homeassistant")
+# In a copy of the integration that an earlier version of the app installed.
 MARKER = ".portal_app"
+MARKETPLACE = (
+    "https://my.home-assistant.io/redirect/marketplace_repository/"
+    "?owner=zmnatz&repository=ha-owui-portal&category=integration"
+)
+GUIDE = "https://github.com/zmnatz/ha-owui-portal#1-install-the-app"
+# app-build.sh turns this on for app-develop. A test build points to how to
+# get the integration's pre-release from the Marketplace.
+TEST_BUILD = False
+TEST_GUIDE = (
+    "https://github.com/zmnatz/ha-owui-portal/blob/develop/docs/development.md"
+    "#test-develop-in-home-assistant"
+)
+TEST_NOTICE = (
+    f"This is a test build of Portal. It needs the integration's pre-release from "
+    f"develop too: [turn on pre-releases in the Marketplace]({TEST_GUIDE})."
+)
 
 
 class Stopped(BaseException):
@@ -49,102 +63,67 @@ def admin_key(options: dict) -> str:
     return path.read_text().strip()
 
 
-def digest(folder: Path) -> str:
-    """Return a hash of an integration's files, without what Python adds."""
-    result = hashlib.sha256()
-    for path in sorted(folder.rglob("*")):
-        if path.is_file() and path.name != MARKER and "__pycache__" not in path.parts:
-            result.update(f"{path.relative_to(folder)}\0".encode())
-            result.update(hashlib.sha256(path.read_bytes()).digest())
-    return result.hexdigest()
+def missing_integration() -> str | None:
+    """Return what to ask the user, unless the Marketplace has the integration.
 
-
-def version(folder: Path) -> tuple[int, ...]:
-    """Return an integration's version, or nothing if it has no usable one."""
-    try:
-        text = json.loads((folder / "manifest.json").read_text())["version"]
-        return tuple(int(part) for part in text.split("."))
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return ()
-
-
-def same_code(one: Path, other: Path) -> bool:
-    """Tell whether two copies differ in nothing but their version.
-
-    The integration has the app's version, so it changes with every update.
+    The app only reads: installing and updating the integration is up to the user.
     """
-
-    def files(folder: Path) -> dict[str, object]:
-        found: dict[str, object] = {}
-        for path in folder.rglob("*"):
-            if path.is_file() and path.name != MARKER and "__pycache__" not in path.parts:
-                content: object = path.read_bytes()
-                if path == folder / "manifest.json":
-                    with contextlib.suppress(ValueError, TypeError, AttributeError):
-                        content = json.loads(content)
-                        content.pop("version", None)
-                found[str(path.relative_to(folder))] = content
-        return found
-
-    return files(one) == files(other)
-
-
-def outdated() -> bool:
-    """Tell whether Home Assistant has an older integration than the app needs."""
-    target = CONFIG / "custom_components" / DOMAIN
-    return (
-        target.exists() and version(target) < version(SOURCE) and not same_code(target, SOURCE)
-    )
+    folder = CONFIG / "custom_components" / DOMAIN
+    if not (folder / "manifest.json").is_file():
+        log("Home Assistant does not have the integration yet.")
+        if TEST_BUILD:
+            return TEST_NOTICE
+        return (
+            f"Portal is running. To connect it, [add the integration from the Marketplace]"
+            f"({MARKETPLACE}), then confirm the connection. [Steps]({GUIDE})"
+        )
+    if (folder / MARKER).is_file():
+        log("An earlier version of the app installed the integration. It gets no more updates.")
+        if TEST_BUILD:
+            return TEST_NOTICE
+        return (
+            f"The app no longer updates the integration. To keep getting updates, [install it "
+            f"from the Marketplace]({MARKETPLACE}), over the one you have. Your screens and "
+            f"dashboards stay. [Steps]({GUIDE})"
+        )
+    return None
 
 
-def install_integration() -> bool:
-    """Copy the integration to Home Assistant. Return whether to ask for a restart.
-
-    An integration with updates.py sees that it was replaced, and asks for the
-    restart itself, in Settings > Updates.
-
-    The marker holds the hash of what the app installed. Without it, or when the
-    files differ from it, the copy belongs to the Marketplace or the user.
-    """
-    parent = CONFIG / "custom_components"
-    target = parent / DOMAIN
-    if target.is_symlink() or target.exists():
-        marker = target / MARKER
-        if not marker.is_file() or marker.read_text().strip() != digest(target):
-            log("The integration was installed another way. Leaving it alone.")
-            return False
-        if digest(target) == digest(SOURCE):
-            return False
-    restart = not (target.exists() and same_code(target, SOURCE))
-    asks_itself = (target / "updates.py").is_file()
-    parent.mkdir(exist_ok=True)
-    new, old = parent / f".{DOMAIN}.new", parent / f".{DOMAIN}.old"
-    for path in (new, old):
-        shutil.rmtree(path, ignore_errors=True)
-    shutil.copytree(SOURCE, new)
-    (new / MARKER).write_text(digest(new))
-    if target.exists():
-        target.rename(old)
-    new.rename(target)
-    shutil.rmtree(old, ignore_errors=True)
-    if restart:
-        log("Installed the integration. Restart Home Assistant to load it.")
-    else:
-        log("Updated the integration's version. No restart is needed.")
-    return restart and not asks_itself
-
-
-def supervisor(path: str, body: dict) -> None:
+def supervisor(path: str, body: dict | None = None) -> dict:
+    """Send something to the Supervisor, or ask it something without a body."""
     request = urllib.request.Request(
         f"http://supervisor/{path}",
-        json.dumps(body).encode(),
+        None if body is None else json.dumps(body).encode(),
         {
             "Authorization": f"Bearer {os.environ['SUPERVISOR_TOKEN']}",
             "Content-Type": "application/json",
         },
     )
-    with urllib.request.urlopen(request, timeout=30):
-        pass
+    with urllib.request.urlopen(request, timeout=30) as response:
+        # What Home Assistant answers is not always an object, and never needed.
+        return json.load(response) if body is None else {}
+
+
+def reachable_at() -> dict[str, str]:
+    """Return where the network finds Portal, for portal_server.py.
+
+    That is the machine's IPv4 addresses, the main one first, and the port that
+    the user gave the app there, unless it is closed.
+    """
+    try:
+        port = supervisor("addons/self/info")["data"]["network"].get(f"{PORT}/tcp")
+        interfaces = supervisor("network/info")["data"]["interfaces"]
+        interfaces.sort(key=lambda item: not item["primary"])
+        addresses = [
+            address
+            for item in interfaces
+            if item["connected"] and item["ipv4"]
+            for address in item["ipv4"]["address"]
+        ]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as err:
+        log(f"Cannot cast to displays, because the machine's address is unknown: {err!r}")
+        return {}
+    return {"APP_PORT": str(port), "APP_ADDRESSES": " ".join(addresses)} if port else {}
 
 
 def tell(what: str, path: str, body: dict, tries: int = 1) -> bool:
@@ -194,18 +173,22 @@ def start_portal(options: dict, key: str) -> subprocess.Popen:
     folder = DATA / "portal"
     folder.mkdir(mode=0o700, exist_ok=True)
     os.chown(folder, PORTAL_USER, PORTAL_USER)
-    env = {name: os.environ[name] for name in ("PATH", "TZ") if name in os.environ}
+    # The image says how to start Chromium, as a user of its own.
+    passed = ("PATH", "TZ", "PORTAL_CHROMIUM", "PORTAL_CHROMIUM_ISOLATED")
+    env = {name: os.environ[name] for name in passed if name in os.environ}
     env |= {
         "HOME": str(folder),
         "PYTHONDONTWRITEBYTECODE": "1",
         "PYTHONUNBUFFERED": "1",
         "PORTAL_ADMIN_API_KEY": key,
         "PORTAL_DATA": str(folder),
+        **reachable_at(),
     }
     if proxies := (options.get("trusted_proxies") or "").strip():
         env["PORTAL_FORWARDED_ALLOW_IPS"] = proxies
     return subprocess.Popen(
-        ["oportal", "--isolated", "--host", listen_address(), "--port", str(PORT)],
+        # By name, for its AppArmor profile.
+        ["/opt/portal_server.py", "--isolated", "--host", listen_address(), "--port", str(PORT)],
         cwd=folder,
         env=env,
         user=PORTAL_USER,
@@ -217,7 +200,7 @@ def start_portal(options: dict, key: str) -> subprocess.Popen:
 def start_ingress() -> subprocess.Popen:
     """Start what Open Web UI opens, without anything that is private."""
     return subprocess.Popen(
-        [sys.executable, "-I", "/opt/ingress.py"],
+        ["/opt/ingress.py"],  # by name, for its AppArmor profile
         cwd="/",
         env={},
         user=PORTAL_USER,
@@ -226,14 +209,14 @@ def start_ingress() -> subprocess.Popen:
     )
 
 
-def connect(portal: subprocess.Popen, key: str, notice: str | None) -> None:
-    """Announce Portal to Home Assistant."""
+def connect(portal: subprocess.Popen, key: str) -> None:
+    """Announce Portal to Home Assistant, and ask for the integration if it is missing."""
     if wait_until_ready(portal):
         # Home Assistant shows this once the integration is there. It keeps it
         # through restarts, and only announces it again when it changed.
         config = {"host": os.uname().nodename, "port": PORT, "api_key": key}
         tell("announce Portal", "discovery", {"service": DOMAIN, "config": config}, 3)
-        if notice:
+        if notice := missing_integration():
             message = {
                 "title": "Open WebUI Portal",
                 "message": notice,
@@ -253,24 +236,6 @@ def main() -> int:
     options = json.loads((DATA / "options.json").read_text())
     key = admin_key(options)
 
-    installed = False
-    if options.get("install_integration", True):
-        try:
-            installed = install_integration()
-        except OSError as err:
-            log(f"Could not install the integration: {err}")
-
-    notice = None
-    if installed:
-        notice = "Restart Home Assistant to finish. Portal is then connected by itself."
-    elif outdated():
-        log("The installed integration is too old to connect by itself.")
-        notice = (
-            "Your Open WebUI Portal integration is too old for the app. Update it where you "
-            "installed it, such as Settings > Marketplace, and restart Home Assistant. "
-            "Portal is then connected by itself."
-        )
-
     def stop(*_: object) -> None:
         raise Stopped
 
@@ -279,7 +244,7 @@ def main() -> int:
     portal = start_portal(options, key)
     ingress = start_ingress()
     try:
-        connect(portal, key, notice)
+        connect(portal, key)
         # Portal stopped by itself, which the Supervisor should see as a failure.
         return portal.wait() or 1
     except Stopped:

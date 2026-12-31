@@ -1,18 +1,15 @@
 configuration:
-  install_integration:
-    name: Install the integration
-    description: >-
-      Adds the Open WebUI Portal integration to Home Assistant, and keeps it up
-      to date. A copy from the Marketplace is left alone.
   admin_api_key:
     name: Admin key
     description: >-
-      What you sign in with on Portal's Admin page. Without it, the app makes a
-      key, which the integration shows under Configure.
+      Manages all of Portal. Home Assistant uses it for you. Without it, the app
+      makes a key, which the integration shows under Configure.
   trusted_proxies:
     name: Trusted proxies
     description: >-
       Addresses of your reverse proxy, separated by commas, if screens open
       Portal through one.
 network:
-  8000/tcp: Portal, for your screens
+  8000/tcp: >-
+    Portal's own address, for apps that use an API key and for Google Cast
+    displays. Leave it empty to only allow access through Home Assistant.

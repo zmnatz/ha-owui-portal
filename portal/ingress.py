@@ -1,3 +1,4 @@
+#!/usr/local/bin/python3 -IB
 """Answer "Open Web UI" in Home Assistant with Portal's Admin, and a link to its viewer.
 
 The integration serves Admin at Home Assistant's own address, whatever that is.
@@ -25,7 +26,6 @@ PAGE = b"""<!doctype html>
   <a target="_blank" rel="noopener" href="/portal">Open the viewer, to use this browser as a screen</a>
 </nav>
 <p id="text">Opening Portal's Admin page...</p>
-<p id="direct" hidden>On your home network you can also <a target="_blank" rel="noopener">open Admin at the app's own port</a>.</p>
 <script>
 (async () => {
   const admin = '/portal/admin', text = document.getElementById('text');
@@ -39,15 +39,12 @@ PAGE = b"""<!doctype html>
       return text.replaceWith(frame);
     }
     problem = response.status === 404
-      ? 'Home Assistant does not have this page yet. Restart it if you just installed or updated the app. Otherwise the integration needs an update.'
+      ? 'Portal is not connected to Home Assistant yet. Add the Open WebUI Portal integration from Settings > Marketplace, and confirm the connection. If it is there already, update it, and restart Home Assistant if it asks.'
       : await response.text();
   } catch {
     problem = 'Home Assistant did not answer. Try again in a moment.';
   }
   text.textContent = problem;
-  const direct = document.getElementById('direct');
-  direct.querySelector('a').href = `http://${location.hostname}:8000/admin`;
-  direct.hidden = false;
 })();
 </script>
 </html>
