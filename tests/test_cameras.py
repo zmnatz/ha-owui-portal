@@ -15,7 +15,7 @@ from homeassistant.components.camera import (
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant.common import async_fire_time_changed
 from webrtc_models import RTCIceCandidateInit
 
 from custom_components.openwebui_portal import cameras

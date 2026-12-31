@@ -9,7 +9,7 @@ from homeassistant.components.weather.const import DATA_COMPONENT
 from homeassistant.const import UnitOfTemperature
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.openwebui_portal import forecasts
 

@@ -1,7 +1,7 @@
 """Take the screenshots of docs/use-cases.md, in a browser on a real Portal.
 
     ./test.sh -q
-    python="${XDG_CACHE_HOME:-$HOME/.cache}/portal-ha-integration/bin/python"
+    python="${XDG_CACHE_HOME:-$HOME/.cache}/portal-ha-tests/bin/python"
     uv pip install --python "$python" playwright
     "$python" -m playwright install chromium
     ./test.sh tests/screenshots.py
@@ -847,7 +847,7 @@ async def test_timer(hass, tablet, tools):  # noqa: F811
         screen="Kitchen tablet",
     )
     await kitchen.shows("Locked")
-    # A stand-in: the test harness has no timer lists yet.
+    # The stand-in of the timer tests.
     satellite(hass, entry, "Kitchen").change(running("Pasta", 9))
     await kitchen.shows("Pasta")
     await kitchen.shoot("timer")

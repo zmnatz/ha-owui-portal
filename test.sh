@@ -14,13 +14,13 @@ if [ "${1:-}" = --browser ]; then
   set -- -n 2 tests/browser_*.py "$@"
 fi
 
-venv="${XDG_CACHE_HOME:-$HOME/.cache}/portal-ha-integration"
+venv="${XDG_CACHE_HOME:-$HOME/.cache}/portal-ha-tests"
 python="$venv/bin/python"
 [ -x "$python" ] || uv venv --quiet --python 3.14 "$venv"
 uv pip install --quiet --python "$python" -r requirements-test.txt
 # The harness pins Home Assistant, but not the libraries that go with it.
 ha="$("$python" -c 'import homeassistant, os; print(os.path.dirname(homeassistant.__file__))')"
-uv pip install --quiet --python "$python" "${requirements[@]}" habluetooth \
+uv pip install --quiet --python "$python" "${requirements[@]}" \
   -c "$ha/package_constraints.txt"
 
 if [ -n "${browser:-}" ]; then

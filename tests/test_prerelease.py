@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import stat
 
 import pytest
@@ -78,10 +79,21 @@ class GitHub:
         }
 
 
+def set_version(work, version):
+    """Give the integration a version, whatever version this repo is at."""
+    manifest = work.path / "custom_components/openwebui_portal/manifest.json"
+    text, count = re.subn(r'"version": "[^"]*"', f'"version": "{version}"', manifest.read_text())
+    assert count == 1
+    manifest.write_text(text)
+    work.commit()
+    return manifest
+
+
 @pytest.fixture
 def repo(tmp_path, monkeypatch):
-    """A copy of this repo with a bare origin that already has a release."""
+    """A copy of this repo at 0.3.0, with a bare origin that already has that release."""
     work = Repo(tmp_path / "repo")
+    set_version(work, "0.3.0")
     work.git("tag", "v0.3.0")
     origin = str(tmp_path / "origin")
     work.git("init", "-q", "--bare", origin)
@@ -104,9 +116,7 @@ def test_a_push_publishes_a_prerelease_of_the_next_version(
     repo, tmp_path, monkeypatch, current, expected
 ):
     work, _ = repo
-    manifest = work.path / "custom_components/openwebui_portal/manifest.json"
-    manifest.write_text(manifest.read_text().replace('"version": "0.3.0"', f'"version": "{current}"'))
-    work.commit()
+    manifest = set_version(work, current)
     work.git("push", "-q", "origin", "develop:main")
     github = GitHub(tmp_path / "gh-test", monkeypatch, [{"tagName": f"v{current}", "isPrerelease": False}])
 
