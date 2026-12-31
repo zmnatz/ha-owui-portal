@@ -38,7 +38,7 @@ expect.set_options(timeout=15_000)
 
 
 class Tab:
-    """A browser of its own, with one tab for Admin."""
+    """A tab for Admin, and the browser that it is in."""
 
     def __init__(self, url, context, page):
         self.url, self.context, self.page = url, context, page
@@ -57,6 +57,12 @@ class Tab:
         """Wait for the sign-in page with a message."""
         await expect(self.page.locator("#text")).to_contain_text(text)
         await expect(self.button).to_be_visible()
+
+    async def opened_by(self, link, **options):
+        """Click a link that opens a new tab, and return that tab."""
+        async with self.context.expect_page() as opened:
+            await link.click(**options)
+        return Tab(self.url, self.context, await opened.value)
 
     async def log_in(self, name):
         """Fill in Home Assistant's own login page."""
@@ -337,9 +343,7 @@ async def opens_the_viewer(tab, link):
     """Click a link to Portal, middle-click it, and check the address that the browser has for it."""
     await expect(link).to_be_visible()
     for options in ({}, {"button": "middle"}):
-        async with tab.context.expect_page() as opened:
-            await link.click(**options)
-        page = await opened.value
+        page = (await tab.opened_by(link, **options)).page
         await page.wait_for_url(f"{tab.url}/api/{DOMAIN}/screen/")
         await page.close()
     assert await link.evaluate("(link) => link.href") == f"{tab.url}/portal"

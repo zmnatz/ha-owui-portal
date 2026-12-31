@@ -57,7 +57,10 @@ def answer_for_the_supervisor(hass, connection, msg):
     """Answer what the frontend asks before it frames an app's page."""
     answers = {
         f"/addons/{SLUG}/info": {
-            **{"name": NAME, "slug": SLUG, "version": "1.0.0", "state": "started"},
+            "name": NAME,
+            "slug": SLUG,
+            "version": "1.0.0",
+            "state": "started",
             "ingress_url": INGRESS,
         },
         "/ingress/session": {"session": "a-session"},
@@ -74,22 +77,15 @@ async def sign_in(home, path, *, keep):
     context = await home.context()
     tab = Tab(home.url, context, await context.new_page())
     await tab.page.goto(home.url + path)
-    kept = tab.page.get_by_role("checkbox", name="Keep me logged in")
-    await expect(kept).to_be_checked()
+    keep_login = tab.page.get_by_role("checkbox", name="Keep me logged in")
+    await expect(keep_login).to_be_checked()
     if not keep:
         # An icon covers the checkbox itself.
         await tab.page.get_by_text("Keep me logged in").click()
-        await expect(kept).not_to_be_checked()
+        await expect(keep_login).not_to_be_checked()
     await tab.log_in("admin")
     await tab.page.wait_for_url(f"{home.url}{path}*")
     return tab
-
-
-async def opened_by(tab, link):
-    """Click a link that opens a new tab, and return that tab."""
-    async with tab.context.expect_page() as opened:
-        await link.click()
-    return Tab(tab.url, tab.context, await opened.value)
 
 
 @pytest.fixture(autouse=True)
@@ -135,7 +131,7 @@ async def test_open_web_ui(entry, open_web_ui):
     navigation = admin_in(page).get_by_role("navigation", name="Admin navigation")
     await expect(navigation).to_be_visible()
 
-    new = await opened_by(tab, page.get_by_role("link", name="Open Admin in a new tab"))
+    new = await tab.opened_by(page.get_by_role("link", name="Open Admin in a new tab"))
     await new.shows_admin()
 
 
@@ -150,7 +146,7 @@ async def test_open_web_ui_while_portal_is_not_connected(open_web_ui):
     # The first time, Admin's own page signs in, and then says it.
     await expect(admin_in(page).get_by_text("Portal is not connected.")).to_be_visible()
     # From then on, the app's page gets the answer itself.
-    await page.locator("body").evaluate("() => location.reload()")
+    await page.locator("body").evaluate("() => { setTimeout(() => location.reload()); }")
     await expect(page.locator("#text")).to_contain_text("Portal is not connected.")
 
 
@@ -164,8 +160,8 @@ async def test_configure_links_to_admin(entry, unconnected_home):  # noqa: F811
     path = f"/config/integrations/integration/{DOMAIN}"
     # A new tab only has a login that the browser keeps.
     tab = await sign_in(unconnected_home, path, keep=True)
-    await tab.page.get_by_role("button", name="Configure").click()
+    await tab.page.get_by_role("button", name="Configure", exact=True).click()
     await tab.page.get_by_text("Open Portal's Admin page").click()
     await expect(tab.page.get_by_text(ADMIN, exact=True)).to_be_visible()
-    new = await opened_by(tab, tab.page.get_by_role("link", name="Admin", exact=True))
+    new = await tab.opened_by(tab.page.get_by_role("link", name="Admin", exact=True))
     await new.shows_admin()
