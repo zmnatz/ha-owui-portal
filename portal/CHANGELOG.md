@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.3.0.39
+## 0.3.0.40
 
-Test build of develop at bbf5974. Not released yet:
+Test build of develop at 3efe220. Not released yet:
 
+- Upgrade skill: lean on Portal, and check what CI cannot see
 - App: cast to displays from the app too
 - Cast: say when Portal cannot tell that it lost the display
 - Integration: cast a dashboard to a Google Cast display
