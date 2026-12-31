@@ -230,7 +230,9 @@ class PortalCoordinator(DataUpdateCoordinator[dict[str, Viewer]]):
 
     async def async_add_image_screen(self, name: str, width: int, height: int) -> tuple[str, str]:
         """Add a screen for a device without a browser. Return its ID and picture link."""
-        viewer_id, link = await self.client.async_create_image_screen(name, width, height)
+        viewer_id, link = await self.client.async_create_image_screen(
+            name, width, height, self.hass.config.time_zone
+        )
         # So that its device is there right away.
         await self.async_refresh()
         return viewer_id, picture_link(self.hass, link)

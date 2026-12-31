@@ -297,14 +297,15 @@ class PortalClient:
         return None if answer["available"] else answer["reason"]
 
     async def async_create_image_screen(
-        self, name: str, width: int, height: int
+        self, name: str, width: int, height: int, timezone: str
     ) -> tuple[str, str]:
         """Add a screen for a device without a browser. Requires admin key.
 
         Return its ID and picture link, at Portal's own address. Portal only keeps
         a hash of the secret in the link, so nothing can ask for it again.
         """
-        body = {"name": name, "image": {"width": width, "height": height}}
+        image = {"width": width, "height": height, "timezone": timezone}
+        body = {"name": name, "image": image}
         made = await self._request("POST", "/admin/screens", json=body)
         return made["id"], made["url"]
 

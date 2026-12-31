@@ -81,6 +81,13 @@ async def test_action(hass, portal, entry):
             await create(hass, **{"name": "Other", **wrong})
 
 
+async def test_it_has_home_assistants_timezone(hass, portal, entry):
+    await hass.config.async_set_time_zone("America/New_York")
+    await create(hass)
+    [screen] = (await portal.call("GET", "/admin/devices"))["paired"]
+    assert screen["image"]["timezone"] == "America/New_York"
+
+
 async def test_action_is_for_administrators(hass, entry, hass_read_only_user):
     with pytest.raises(Unauthorized):
         await create(hass, context=Context(user_id=hass_read_only_user.id))
