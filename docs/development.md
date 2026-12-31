@@ -2,7 +2,7 @@
 
 ## Test
 
-`./test.sh` runs the tests against a real Portal server, which it starts with `uvx`. It is the version in `requirements-portal.txt`, the only one that is supported. Set `PORTAL_COMMAND` to try another. The test harness trails Home Assistant by a release or two, so it can be older than the 2026.12 that the integration needs.
+`./test.sh` runs the tests against a real Portal server, which it starts with `uvx`. It is the version in `requirements-portal.txt`, the only one that is supported. Set `PORTAL_COMMAND` to try another. The test harness is Home Assistant's own, `pytest-homeassistant`, which brings the newest stable Home Assistant with it.
 
 `./test.sh --browser` runs the browser tests of Admin, of cards, of image screens and of casting, in `tests/browser_*.py`. The first time, it downloads Chromium and Home Assistant's own frontend. CI runs both.
 

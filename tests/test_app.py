@@ -16,7 +16,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 from homeassistant.setup import async_setup_component
 from homeassistant.util.yaml import load_yaml_dict
-from pytest_homeassistant_custom_component.common import async_get_persistent_notifications
+from pytest_homeassistant.common import async_get_persistent_notifications
 from yarl import URL
 
 from custom_components.openwebui_portal import config_flow
