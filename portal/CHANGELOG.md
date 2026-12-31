@@ -1,9 +1,10 @@
 # Changelog
 
-## 0.3.0.40
+## 0.3.0.41
 
-Test build of develop at 3efe220. Not released yet:
+Test build of develop at 8d68baa. Not released yet:
 
+- Integration: draw image screens in Home Assistant's timezone
 - Upgrade skill: lean on Portal, and check what CI cannot see
 - App: cast to displays from the app too
 - Cast: say when Portal cannot tell that it lost the display
