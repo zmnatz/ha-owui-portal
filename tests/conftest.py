@@ -20,12 +20,12 @@ from pathlib import Path
 
 import aiohttp
 
-# Before the test harness adds its own package of the same name.
+# Before anything adds another package of the same name.
 import custom_components  # noqa: F401
 import pytest
 import pytest_socket
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 DOMAIN = "openwebui_portal"
 ADMIN = "admin-key"
@@ -226,11 +226,6 @@ async def portal(portal_url, socket_enabled):
             await server.call("DELETE", f"/admin/devices/{viewer['id']}")
         for request in listing["pending"]:
             await server.call("DELETE", f"/admin/pairings/{request['id']}")
-
-
-@pytest.fixture(autouse=True)
-def custom_integrations(enable_custom_integrations):
-    """Load this repository's integration."""
 
 
 @pytest.fixture

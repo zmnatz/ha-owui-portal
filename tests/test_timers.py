@@ -1,8 +1,8 @@
 """Voice timers over the screen in the same room.
 
-The test harness has Home Assistant 2026.10, without `timer_list`, so most of
-these use a stand-in with the same names as `TimerListEntity` and `TimerItem` in
-2026.12. The last test uses the real one, and is skipped until the harness has it.
+Most of these use a stand-in with the same names as Home Assistant's own
+`TimerListEntity` and `TimerItem`, to put timers in any state. The last test uses
+the real one.
 """
 
 import asyncio
@@ -10,12 +10,13 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 import pytest
+from homeassistant.components import timer_list
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.openwebui_portal import timers
 from custom_components.openwebui_portal.api import PortalError
@@ -358,7 +359,6 @@ async def test_nothing_without_timer_lists(hass, portal, kitchen, shown):
 
 
 async def test_home_assistants_own_timer_list(hass, portal, kitchen, shown):
-    timer_list = pytest.importorskip("homeassistant.components.timer_list")
     viewer, entry = kitchen
     assert await async_setup_component(hass, "timer_list", {})
     entity = timer_list.InMemoryTimerListEntity()

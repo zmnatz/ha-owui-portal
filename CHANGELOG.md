@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - **Update the app and the integration together,** then restart Home Assistant. One does not work with an older version of the other.
   - **The integration now comes from the Marketplace,** and the app no longer installs or updates it. If the app installed yours, [install it from the Marketplace](https://github.com/zmnatz/ha-owui-portal#add-it-from-the-marketplace) once, over the one you have. Your screens and dashboards stay.
