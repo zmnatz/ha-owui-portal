@@ -31,6 +31,7 @@ pytestmark = pytest.mark.usefixtures("no_ban", "login")
 SLUG = "abc_portal"
 NAME = "Open WebUI Portal"
 INGRESS = "/api/hassio_ingress/a-token/"
+SESSION = "a-session"
 
 
 class IngressView(HomeAssistantView):
@@ -45,31 +46,38 @@ class IngressView(HomeAssistantView):
 
 
 @websocket_api.websocket_command(
+    {probatio.Required("type"): "supervisor/ingress/info", probatio.Required("slug"): SLUG}
+)
+@websocket_api.callback
+def ingress_info(hass, connection, msg):
+    """Tell the frontend about the app, before it frames the app's page."""
+    app_info = {
+        "name": NAME,
+        "slug": SLUG,
+        "version": "1.0.0",
+        "state": "started",
+        "ingress_url": INGRESS,
+    }
+    connection.send_result(msg["id"], app_info)
+
+
+@websocket_api.websocket_command(
+    {probatio.Required("type"): "supervisor/ingress/session", probatio.Required("slug"): SLUG}
+)
+@websocket_api.callback
+def ingress_session(hass, connection, msg):
+    connection.send_result(msg["id"], {"session": SESSION})
+
+
+@websocket_api.websocket_command(
     {
-        probatio.Required("type"): "supervisor/api",
-        probatio.Required("endpoint"): str,
-        probatio.Required("method"): str,
-        probatio.Optional("data"): dict,
+        probatio.Required("type"): "supervisor/ingress/validate_session",
+        probatio.Required("session"): SESSION,
     }
 )
 @websocket_api.callback
-def answer_for_the_supervisor(hass, connection, msg):
-    """Answer what the frontend asks before it frames an app's page."""
-    answers = {
-        f"/addons/{SLUG}/info": {
-            "name": NAME,
-            "slug": SLUG,
-            "version": "1.0.0",
-            "state": "started",
-            "ingress_url": INGRESS,
-        },
-        "/ingress/session": {"session": "a-session"},
-        "/ingress/validate_session": {},
-    }
-    if msg["endpoint"] in answers:
-        connection.send_result(msg["id"], answers[msg["endpoint"]])
-    else:
-        connection.send_error(msg["id"], "unknown_error", msg["endpoint"])
+def ingress_validate_session(hass, connection, msg):
+    connection.send_result(msg["id"])
 
 
 async def sign_in(home, path, *, keep):
@@ -106,7 +114,8 @@ async def entry(hass, portal, unconnected_home):  # noqa: F811
 @pytest.fixture
 def open_web_ui(hass, unconnected_home):  # noqa: F811
     """Return a function that opens the app's page, with a login that is only in memory."""
-    websocket_api.async_register_command(hass, answer_for_the_supervisor)
+    for command in (ingress_info, ingress_session, ingress_validate_session):
+        websocket_api.async_register_command(hass, command)
     # As Home Assistant does for the panel of an app.
     frontend.async_register_built_in_panel(
         hass, "app", NAME, "mdi:monitor-dashboard", frontend_url_path=SLUG, config={"addon": SLUG}
