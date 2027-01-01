@@ -23,9 +23,9 @@ from yarl import URL
 
 from .const import DOMAIN
 from .logins import Logins
-from .screen import ADMIN_SHORT_URL as SHORT_URL
 from .screen import SHORT_URL as SCREEN_URL
 from .screen import (
+    ADMIN_SHORT_URL,
     NAME,
     PAGE_FILE,
     PAGE_FILES,
@@ -228,7 +228,7 @@ class AdminShortUrlView(HomeAssistantView):
     """An address for Admin that is easy to type."""
 
     name = f"{DOMAIN}:admin_short"
-    url = SHORT_URL
+    url = ADMIN_SHORT_URL
     requires_auth = False
 
     async def get(self, request: web.Request) -> web.Response:
@@ -331,7 +331,7 @@ class AdminView(PortalPageView):
                 return web.Response(text=_SIGN_IN, content_type="text/html", headers=_NO_LOGIN)
             return web.Response(
                 status=HTTPStatus.UNAUTHORIZED,
-                text=f"Open {SHORT_URL} to sign in as a Home Assistant administrator.",
+                text=f"Open {ADMIN_SHORT_URL} to sign in as a Home Assistant administrator.",
                 headers=_NO_LOGIN,
             )
         if request.method != "GET" and not same_origin(request):

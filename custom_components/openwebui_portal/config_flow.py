@@ -31,7 +31,7 @@ from homeassistant.helpers.selector import (
 
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 
-from .admin import SHORT_URL as ADMIN_URL
+from .screen import ADMIN_SHORT_URL as ADMIN_URL
 from .api import (
     PendingScreen,
     PortalAuthError,

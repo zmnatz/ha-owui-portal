@@ -98,11 +98,15 @@ class Home:
         context.set_default_timeout(15_000)
         return context
 
-    async def tab(self, token=None):
-        """Open Admin in a new browser, which may keep a login as the frontend does."""
+    async def signed_in(self, token):
+        """Open a new browser which keeps a login as the frontend does."""
         kept = [{"name": "hassTokens", "value": json.dumps({"refresh_token": token})}]
         state = {"cookies": [], "origins": [{"origin": self.url, "localStorage": kept}]}
-        context = await self.context(storage_state=state if token else None)
+        return await self.context(storage_state=state)
+
+    async def tab(self, token=None):
+        """Open Admin in a new browser, which may keep a login."""
+        context = await (self.signed_in(token) if token else self.context())
         tab = Tab(self.url, context, await context.new_page())
         await tab.open()
         return tab
@@ -339,17 +343,18 @@ async def test_adding_devices(home, portal, admin):
     assert device["name"] == "Doorbell button"
 
 
-async def approves_from_the_screen(home, portal, sign_in):
-    """Open a screen, follow its link to Admin, and approve it there."""
-    context = await home.context()
+async def approves_from_the_screen(home, portal, context, sign_in=None):
+    """Open a screen in a browser, follow its link to Admin, and approve it there."""
     screen = Tab(home.url, context, await context.new_page())
     await screen.page.goto(f"{home.url}/portal")
     code = screen.page.get_by_text(re.compile(r"^\d{3} \d{3}$"))
     await expect(code).to_be_visible()
+    number = await code.inner_text()
     admin = await screen.opened_by(screen.page.get_by_role("link", name="Portal Admin → Devices"))
-    await sign_in(admin)
+    if sign_in:
+        await sign_in(admin)
     await admin.shows_admin()
-    await expect(admin.page.get_by_text(await code.inner_text())).to_be_visible()
+    await expect(admin.page.get_by_text(number)).to_be_visible()
     await admin.page.get_by_role("button", name="Approve").click()
     await expect(code).to_be_hidden()
     assert len((await portal.call("GET", "/admin/devices"))["paired"]) == 1
@@ -360,22 +365,11 @@ async def test_a_screen_links_to_admin(home, portal):
         await admin.button.click()
         await admin.log_in("admin")
 
-    await approves_from_the_screen(home, portal, sign_in)
+    await approves_from_the_screen(home, portal, await home.context(), sign_in)
 
 
 async def test_a_screen_links_to_admin_for_who_is_signed_in(home, portal, login):
-    context = home.context
-
-    async def signed_in(**options):
-        kept = [{"name": "hassTokens", "value": json.dumps({"refresh_token": login.token})}]
-        state = {"cookies": [], "origins": [{"origin": home.url, "localStorage": kept}]}
-        return await context(storage_state=state, **options)
-
-    async def nothing(admin):
-        pass
-
-    home.context = signed_in
-    await approves_from_the_screen(home, portal, nothing)
+    await approves_from_the_screen(home, portal, await home.signed_in(login.token))
 
 
 async def opens_the_viewer(tab, link):

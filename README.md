@@ -206,7 +206,7 @@ Copy `custom_components/openwebui_portal` to `/config/custom_components/` and re
 - The only thing a person at a screen can do is [tick off to-do items](docs/use-cases.md#the-shopping-list). Nothing else can be tapped to control your home.
 - Screens have no Home Assistant login, so anyone who can touch one can tick and untick the lists on it. Ticking needs approval of new screens in Portal. Without it, lists are view only.
 - Portal can list a tablet as connected for a while after it drops off the network, and so can its connection sensor. When an assistant shows something, the integration checks that the screen responds, and [every two minutes](docs/screens.md#notice-a-frozen-screen) besides.
-- It needs Portal 0.8.0, which the app includes. Older versions don't work.
+- It needs Portal 0.8.0 or later. The app includes 0.8.1. Older versions don't work.
 - Portal can also have devices without a screen, such as buttons, and show screens as pictures on [devices without a browser](docs/screens.md#devices-without-a-browser). The integration leaves the first out.
 - With a limited key, calendar events and ticking need one that can write to all stores.
 - AI can only show what it can see: the entities exposed to Assist.
