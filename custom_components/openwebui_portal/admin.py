@@ -23,6 +23,7 @@ from yarl import URL
 
 from .const import DOMAIN
 from .logins import Logins
+from .screen import ADMIN_SHORT_URL as SHORT_URL
 from .screen import SHORT_URL as SCREEN_URL
 from .screen import (
     NAME,
@@ -32,12 +33,12 @@ from .screen import (
     RESPONSE_HEADERS,
     PortalPageView,
     goes_up,
+    move_links,
     refuse_away,
     not_connected,
     same_origin,
 )
 
-SHORT_URL = "/portal/admin"
 # Under /api, where Home Assistant's service worker does not cache anything.
 BASE = f"/api/{DOMAIN}/admin"
 COOKIE = f"{DOMAIN}_admin"
@@ -85,13 +86,8 @@ _RENEW = """<script>(() => {
 })();</script>"""
 
 # Portal's viewer is at the root of its own address, and Admin links to it there.
-# At this address, that is Home Assistant. Portal's code makes the links later on,
-# so this points them to the viewer as they appear.
-_MOVE_LINKS = """<script>(() => {
-  new MutationObserver(() => {
-    for (const link of document.querySelectorAll('a[href="/"]')) link.setAttribute('href', %s);
-  }).observe(document, { childList: true, subtree: true });
-})();</script>""" % json.dumps(SCREEN_URL)
+# At this address, that is Home Assistant.
+_MOVE_LINKS = move_links("/", SCREEN_URL)
 
 # Fills in Portal's form, also when it comes back because Portal restarted. An
 # event from a script does not send a form by itself, so this repeats until
@@ -133,6 +129,9 @@ _SIGN_IN = """<!doctype html>
 <script>
 (async () => {
   const base = %(base)s, page = base + %(page)s, client = location.origin + '/', stateKey = %(state)s;
+  // A link can name a page of Admin, such as #devices, which Home Assistant's login page drops.
+  const pageKey = %(page_key)s;
+  if (location.hash) sessionStorage.setItem(pageKey, location.hash);
   const text = document.getElementById('text'), button = document.getElementById('button');
   const send = (refresh_token) => fetch(base, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token }),
@@ -186,7 +185,12 @@ _SIGN_IN = """<!doctype html>
   try {
     const response = await fromLoginPage() ?? await fromAround() ?? await fromBrowser();
     if (response?.ok) {
-      if (!(await fetch(page, { cache: 'no-store' })).headers.has('X-Login-Needed')) return location.replace(page);
+      if (!(await fetch(page, { cache: 'no-store' })).headers.has('X-Login-Needed')) {
+        // Going to another part of the same page would not load it again.
+        history.replaceState(null, '', page + (sessionStorage.getItem(pageKey) ?? ''));
+        sessionStorage.removeItem(pageKey);
+        return location.reload();
+      }
       problem = 'You are signed in, but this browser did not keep the cookie. Allow cookies for this address, then try again.';
     } else if (response) problem = await response.text();
   } catch {
@@ -201,6 +205,7 @@ _SIGN_IN = """<!doctype html>
     "base": json.dumps(BASE),
     "page": json.dumps(PAGE),
     "state": json.dumps(f"{DOMAIN}_state"),
+    "page_key": json.dumps(f"{DOMAIN}_page"),
 }
 
 

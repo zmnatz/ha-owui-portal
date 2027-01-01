@@ -106,7 +106,7 @@ If an earlier version of the app installed the integration for you, install it f
 
 ### 2. Set up a screen
 
-On the screen, open your Home Assistant address followed by `/portal`, such as `https://home.example.com/portal`. It shows a code. Within about 15 seconds the screen is discovered in **Settings** > **Devices & services**. Select **Add**, check that the code is the same, and choose a name and area.
+On the screen, open your Home Assistant address followed by `/portal`, such as `https://home.example.com/portal`. It shows a code. Within about 15 seconds the screen is discovered in **Settings** > **Devices & services**. Select **Add**, check that the code is the same, and choose a name and area. The screen also links to [Portal's Admin page](docs/screens.md#open-portals-admin-page), where an administrator can approve it instead.
 
 This needs Portal's admin key, which the app sets up for you. To change the key later, [set your own in the app](docs/screens.md#open-portals-admin-page). Without the app, open the integration's three-dot menu > **Reconfigure**.
 

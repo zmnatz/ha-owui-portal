@@ -339,6 +339,45 @@ async def test_adding_devices(home, portal, admin):
     assert device["name"] == "Doorbell button"
 
 
+async def approves_from_the_screen(home, portal, sign_in):
+    """Open a screen, follow its link to Admin, and approve it there."""
+    context = await home.context()
+    screen = Tab(home.url, context, await context.new_page())
+    await screen.page.goto(f"{home.url}/portal")
+    code = screen.page.get_by_text(re.compile(r"^\d{3} \d{3}$"))
+    await expect(code).to_be_visible()
+    admin = await screen.opened_by(screen.page.get_by_role("link", name="Portal Admin → Devices"))
+    await sign_in(admin)
+    await admin.shows_admin()
+    await expect(admin.page.get_by_text(await code.inner_text())).to_be_visible()
+    await admin.page.get_by_role("button", name="Approve").click()
+    await expect(code).to_be_hidden()
+    assert len((await portal.call("GET", "/admin/devices"))["paired"]) == 1
+
+
+async def test_a_screen_links_to_admin(home, portal):
+    async def sign_in(admin):
+        await admin.button.click()
+        await admin.log_in("admin")
+
+    await approves_from_the_screen(home, portal, sign_in)
+
+
+async def test_a_screen_links_to_admin_for_who_is_signed_in(home, portal, login):
+    context = home.context
+
+    async def signed_in(**options):
+        kept = [{"name": "hassTokens", "value": json.dumps({"refresh_token": login.token})}]
+        state = {"cookies": [], "origins": [{"origin": home.url, "localStorage": kept}]}
+        return await context(storage_state=state, **options)
+
+    async def nothing(admin):
+        pass
+
+    home.context = signed_in
+    await approves_from_the_screen(home, portal, nothing)
+
+
 async def opens_the_viewer(tab, link):
     """Click a link to Portal, middle-click it, and check the address that the browser has for it."""
     await expect(link).to_be_visible()
