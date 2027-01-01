@@ -2,6 +2,16 @@
 
 What each Portal version meant for this repository, newest upgrade first. Written with the [`upgrade-portal`](../../.claude/skills/upgrade-portal/SKILL.md) skill.
 
+## 0.8.0 to 0.8.1 (2027-01-01)
+
+Only the web page changed. The server, the image's build and the REST API did not.
+
+### 0.8.1
+
+- **Broke:** a screen that waits for approval now links to `/admin#devices`. On a screen at `/portal`, that address is Home Assistant's. Our proxy now points the link to `/portal/admin#devices`, and Admin's sign-in keeps the `#devices`, which it dropped.
+- **Tests:** `test_a_screen_links_to_admin` and `test_a_screen_links_to_admin_for_who_is_signed_in`, in the browser.
+- **Nothing to do:** at Portal's own address, and in cards, where our proxy answers that the card is approved, so no code shows.
+
 ## 0.5.2 to 0.8.0 (2026-12-30)
 
 All 261 tests that existed passed on 0.8.0 without a change. None of what is under **Broke** was caught by one.

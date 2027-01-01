@@ -1,5 +1,5 @@
-# Portal 0.8.0, the image with Chromium, which draws screens for devices without a browser.
-FROM ghcr.io/open-webui/portal@sha256:7801efb6339baab99c465070bbb1ba228303f1c8b83196da0bb222fad18eaff9
+# Portal 0.8.1, the image with Chromium, which draws screens for devices without a browser.
+FROM ghcr.io/open-webui/portal@sha256:11fc5e67571a0e931d1018e55d9e1a2c04a512279aae95dded57a93a148e304b
 USER root
 RUN install -d -m 700 /private
 # Not in /private, because they run as Portal's user.

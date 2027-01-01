@@ -23,6 +23,7 @@ from .api import cookie_name
 from .const import DOMAIN
 
 SHORT_URL = "/portal"
+ADMIN_SHORT_URL = f"{SHORT_URL}/admin"
 # Followed by what Portal has after /screen/, in the link of a device that can only
 # show pictures. A person may have to type it into that device.
 PICTURE_URL = f"{SHORT_URL}/screen"
@@ -101,6 +102,22 @@ _SHIM = """<script>(() => {
     ...srcdoc, set(value) { srcdoc.set.call(this, page(value)); },
   });
 })();</script>"""
+
+
+def move_links(href: str, url: str) -> str:
+    """Return a script that points Portal's links to `href` to Home Assistant's address.
+
+    Portal's code makes the links later on, so this changes them as they appear.
+    """
+    return """<script>(() => {
+  new MutationObserver(() => {
+    for (const link of document.querySelectorAll(%s)) link.setAttribute('href', %s);
+  }).observe(document, { childList: true, subtree: true });
+})();</script>""" % (json.dumps(f'a[href="{href}"]'), json.dumps(url))
+
+
+# The screen that waits for approval links to Admin, on Portal's page of devices.
+_MOVE_ADMIN_LINK = move_links("/admin#devices", f"{ADMIN_SHORT_URL}#devices")
 
 
 def refuse_away(request: web.Request) -> web.Response | None:
@@ -322,6 +339,7 @@ class ScreenView(PortalPageView):
             path,
             base=base,
             token=request.cookies.get(COOKIE),
+            extra_head=_MOVE_ADMIN_LINK,
         )
 
     post = get

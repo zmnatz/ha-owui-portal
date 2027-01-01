@@ -32,7 +32,7 @@ Compare the diff with each **contract**, which is everything here that relies on
 | Limits that we copy | `const.py`, `area_tags.py`, `calendars.py` | `Field(` and `MAX_` in `oportal/` |
 | Every path that Admin asks for: the proxy has a list, and answers 404 to the rest | `_ROUTES` in `admin.py` | all `fetch`, `EventSource` and `api(` calls, and plain links (`href="/`), in `src/routes/admin/` |
 | Every path that the viewer asks for | `_ROUTES` in `screen.py`, `frame.py` | the same in `src/routes/+page.svelte`, `src/lib/` |
-| Labels, ids and page text that our scripts and styles look for | `_FILL_IN` in `admin.py`, `_HIDE_SETTINGS` in `frame.py`, `_SHIM` in `screen.py` | `src/` |
+| Labels, ids, links and page text that our scripts and styles look for | `_FILL_IN` and `_MOVE_LINKS` in `admin.py`, `_MOVE_ADMIN_LINK` in `screen.py`, `_HIDE_SETTINGS` in `frame.py`, `_SHIM` in `screen.py` | `src/` |
 | Addresses that Portal builds from its own host, which screens may not reach | `_with_address` and `_with_link` in `admin.py`, `picture_link` in `screen.py` | `base_url` in `oportal/` |
 | How Portal calls `pychromecast` and `zeroconf`, which `tests/fake_cast` stands in for, and when it stops casting | `tests/fake_cast/`, `async_cast` in `coordinator.py`, `cast.play` in `portal/portal_server.py` | `oportal/cast.py`, `oportal/images.py` |
 | `window.portal` in pages | `pages/` | `src/lib/portal.html` |

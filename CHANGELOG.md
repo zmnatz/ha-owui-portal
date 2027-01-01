@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+- Portal 0.8.1. A screen that waits for approval now links to the list of devices in Portal's Admin page, where an administrator can approve it. Update the integration and the app, in either order. With an older integration and the new app, that link doesn't lead to Portal.
+
 ## 0.4.0
 
 - **Update the app and the integration together,** then restart Home Assistant. One does not work with an older version of the other.

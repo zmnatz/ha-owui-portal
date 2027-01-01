@@ -136,7 +136,7 @@ The key manages all of Portal, so don't share it. If your Home Assistant address
 
 ## Portal's own address
 
-The app also has Portal on port 8000 of the machine that Home Assistant runs on, such as `http://homeassistant.local:8000`. Everything in [Portal's own guide](https://github.com/open-webui/portal/blob/v0.8.0/GUIDE.md) works there, for apps, scripts and devices that don't go through Home Assistant. They send an API key in the `X-API-Key` header. Make one for each in Admin > **API Keys**, limited to the devices it needs.
+The app also has Portal on port 8000 of the machine that Home Assistant runs on, such as `http://homeassistant.local:8000`. Everything in [Portal's own guide](https://github.com/open-webui/portal/blob/v0.8.1/GUIDE.md) works there, for apps, scripts and devices that don't go through Home Assistant. They send an API key in the `X-API-Key` header. Make one for each in Admin > **API Keys**, limited to the devices it needs.
 
 Home Assistant's checks don't apply at this address:
 
@@ -148,6 +148,6 @@ To close it, clear port 8000 under **Network** in the app's **Configuration** ta
 
 ## Send to a room with Portal's own tools
 
-Each screen gets a [tag](https://github.com/open-webui/portal/blob/v0.8.0/GUIDE.md#tags) in Portal with the name of its area in Home Assistant, such as `kitchen`. An AI app that uses Portal's tools can then send a page of its own to every screen in the room. The tag follows when you move the screen or rename the area. Tags that you set in Portal's Admin stay.
+Each screen gets a [tag](https://github.com/open-webui/portal/blob/v0.8.1/GUIDE.md#tags) in Portal with the name of its area in Home Assistant, such as `kitchen`. An AI app that uses Portal's tools can then send a page of its own to every screen in the room. The tag follows when you move the screen or rename the area. Tags that you set in Portal's Admin stay.
 
 This needs Portal's admin key, as the app has. A tag has up to 32 characters and no commas, so a longer name is cut off.

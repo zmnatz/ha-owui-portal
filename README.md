@@ -106,7 +106,7 @@ If an earlier version of the app installed the integration for you, install it f
 
 ### 2. Set up a screen
 
-On the screen, open your Home Assistant address followed by `/portal`, such as `https://home.example.com/portal`. It shows a code. Within about 15 seconds the screen is discovered in **Settings** > **Devices & services**. Select **Add**, check that the code is the same, and choose a name and area.
+On the screen, open your Home Assistant address followed by `/portal`, such as `https://home.example.com/portal`. It shows a code. Within about 15 seconds the screen is discovered in **Settings** > **Devices & services**. Select **Add**, check that the code is the same, and choose a name and area. The screen also links to [Portal's Admin page](docs/screens.md#open-portals-admin-page), where an administrator can approve it instead.
 
 This needs Portal's admin key, which the app sets up for you. To change the key later, [set your own in the app](docs/screens.md#open-portals-admin-page). Without the app, open the integration's three-dot menu > **Reconfigure**.
 
@@ -206,7 +206,7 @@ Copy `custom_components/openwebui_portal` to `/config/custom_components/` and re
 - The only thing a person at a screen can do is [tick off to-do items](docs/use-cases.md#the-shopping-list). Nothing else can be tapped to control your home.
 - Screens have no Home Assistant login, so anyone who can touch one can tick and untick the lists on it. Ticking needs approval of new screens in Portal. Without it, lists are view only.
 - Portal can list a tablet as connected for a while after it drops off the network, and so can its connection sensor. When an assistant shows something, the integration checks that the screen responds, and [every two minutes](docs/screens.md#notice-a-frozen-screen) besides.
-- It needs Portal 0.8.0, which the app includes. Older versions don't work.
+- It needs Portal 0.8.0 or later. The app includes 0.8.1. Older versions don't work.
 - Portal can also have devices without a screen, such as buttons, and show screens as pictures on [devices without a browser](docs/screens.md#devices-without-a-browser). The integration leaves the first out.
 - With a limited key, calendar events and ticking need one that can write to all stores.
 - AI can only show what it can see: the entities exposed to Assist.
