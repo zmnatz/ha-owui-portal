@@ -227,8 +227,10 @@ def _with_link(origin: URL, made: bytes) -> bytes:
 class AdminShortUrlView(HomeAssistantView):
     """An address for Admin that is easy to type, and the one that Portal links to.
 
-    A screen points its link to Admin to the first one. On a screen whose page
-    is from before that, the link leads to /admin at Home Assistant's address.
+    A screen's script moves its link to ADMIN_SHORT_URL. Where that did not
+    happen, such as on a page that was open before an update, the link still
+    leads to /admin. This takes that address from a sidebar panel of that name,
+    if there is one, when the panel is loaded directly.
     """
 
     name = f"{DOMAIN}:admin_short"
