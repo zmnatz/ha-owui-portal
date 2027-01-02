@@ -3,7 +3,11 @@ package io.github.zmnatz.portalviewer;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.view.Gravity;
 import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.TextView;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -24,6 +28,7 @@ import me.jxl.kiosk.plugins.PluginHost;
  */
 public final class PortalViewerPlugin implements KioskPlugin {
     private static final String OVERLAY = "viewer";
+    private static final String KEEPER = "keeper";
     private static final long POLL_MS = 1000;
     /** Shorter than the shortest screensaver delay. */
     private static final int STAY_ON_POLLS = 20;
@@ -39,6 +44,10 @@ public final class PortalViewerPlugin implements KioskPlugin {
     private String address = "";
     private boolean popups = true;
     private boolean stayOn = true;
+    private boolean closeButton;
+    /** How long a page stays without a touch. 0 for as long as it is on the screen. */
+    private long closeAfterMs;
+    private long lastUse;
     private boolean showing;
     private int polls;
     private String status;
@@ -52,6 +61,7 @@ public final class PortalViewerPlugin implements KioskPlugin {
         host.subscribe("browser.state");
         onMain(() -> {
             viewer = new Viewer(context, script);
+            host.showOverlay(KEEPER, dot(), new KeeperOverlay());
             apply(settings);
             poll();
         });
@@ -66,7 +76,7 @@ public final class PortalViewerPlugin implements KioskPlugin {
     @Override
     public void execute(String command, Map<String, Object> arguments) {
         onMain(() -> {
-            if (command.equals("show")) visibility.force();
+            if (command.equals("show")) visibility.restore();
             else visibility.dismiss();
             follow();
         });
@@ -112,7 +122,16 @@ public final class PortalViewerPlugin implements KioskPlugin {
         address = String.valueOf(settings.get("address")).trim();
         popups = Boolean.TRUE.equals(settings.get("popups"));
         stayOn = Boolean.TRUE.equals(settings.get("stayOn"));
+        closeButton = Boolean.TRUE.equals(settings.get("closeButton"));
+        closeAfterMs = closeAfter(String.valueOf(settings.get("closeAfter")));
         load();
+    }
+
+    /** Read a choice such as "30 seconds" or "5 minutes". "Leave open" has no number. */
+    private static long closeAfter(String choice) {
+        String[] parts = choice.split(" ");
+        if (!parts[0].matches("\\d+")) return 0;
+        return Long.parseLong(parts[0]) * (parts[1].startsWith("second") ? 1000 : 60_000);
     }
 
     private void readHomeAssistant() {
@@ -153,14 +172,23 @@ public final class PortalViewerPlugin implements KioskPlugin {
         viewer.read(state -> onMain(() -> {
             visibility.update(state, popups);
             follow();
+            // Pop-ups go away by themselves, and a code is there until someone approves it.
+            if (showing && closeAfterMs > 0 && state.is("page") && state.popups == 0
+                && SystemClock.elapsedRealtime() - lastUse >= closeAfterMs) close();
             report(state);
         }));
         if (showing && stayOn && ++polls % STAY_ON_POLLS == 0) control("postponeScreensaver");
     }
 
+    private void close() {
+        visibility.dismiss();
+        follow();
+    }
+
     /** Make the screen match what was decided. */
     private void follow() {
         boolean wake = visibility.takeWake();
+        if (wake || !showing) lastUse = SystemClock.elapsedRealtime();
         if (visibility.visible() != showing) {
             showing = !showing;
             if (showing) host.showOverlay(OVERLAY, spec(), new ViewerOverlay());
@@ -173,6 +201,12 @@ public final class PortalViewerPlugin implements KioskPlugin {
         // Over the calendar and the like, and under the screensaver, which is dismissed for it.
         return OverlaySpec.fullScreen().layer(OverlaySpec.LAYER_VIEWS)
             .enter(OverlaySpec.FADE).exit(OverlaySpec.FADE);
+    }
+
+    /** Over everything, also the screensaver, or it would be hidden along with what it is in. */
+    private static OverlaySpec dot() {
+        return OverlaySpec.at(OverlaySpec.BOTTOM_RIGHT).size(1, 1).layer(OverlaySpec.LAYER_TOP)
+            .touchable(false).closeOnBack(false);
     }
 
     private void control(String command) {
@@ -215,12 +249,46 @@ public final class PortalViewerPlugin implements KioskPlugin {
         }
     }
 
+    /** Portal has its own button in the other corner. */
+    private View buildCloseButton(Context context, KsTheme theme) {
+        TextView button = new TextView(context);
+        button.setText("\u2715");
+        button.setContentDescription("Close Portal");
+        button.setGravity(Gravity.CENTER);
+        theme.styleText(button, 20, 500, "onSurface");
+        button.setBackground(theme.card());
+        button.setAlpha(0.7f);
+        button.setOnClickListener(view -> onMain(this::close));
+        return button;
+    }
+
+    /** Has the viewer while nothing shows. */
+    private final class KeeperOverlay implements OverlayFactory {
+        @Override
+        public View create(Context context, KsTheme theme) {
+            return viewer == null ? new View(context) : viewer.keep(context);
+        }
+
+        @Override
+        public void onDestroy(View view) {
+            if (viewer != null) viewer.detach(view);
+        }
+    }
+
     /** Lends the one viewer to whichever overlay Kiosk Satellite builds. */
     private final class ViewerOverlay implements OverlayFactory {
         @Override
         public View create(Context context, KsTheme theme) {
             // The plugin can stop while Kiosk Satellite builds this.
-            return viewer == null ? new View(context) : viewer.attach(context);
+            if (viewer == null) return new View(context);
+            ViewerFrame frame = viewer.attach(context);
+            frame.listen(() -> lastUse = SystemClock.elapsedRealtime(), () -> onMain(PortalViewerPlugin.this::close));
+            if (!closeButton) return frame;
+            int size = theme.px(48);
+            FrameLayout.LayoutParams corner = new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.LEFT);
+            corner.setMargins(theme.px(12), theme.px(12), 0, 0);
+            frame.addView(buildCloseButton(context, theme), corner);
+            return frame;
         }
 
         @Override

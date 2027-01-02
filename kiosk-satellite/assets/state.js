@@ -13,6 +13,12 @@
         }
       }
     }).observe(document.documentElement, { childList: true, subtree: true });
+    // Without a page, let the dashboard show through instead of Portal's clock.
+    const style = document.createElement('style');
+    style.textContent = `
+      html, body { background: transparent !important }
+      div:has(> footer[aria-live]) { visibility: hidden !important }`;
+    document.head.append(style);
     return self;
   })();
 

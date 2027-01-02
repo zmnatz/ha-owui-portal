@@ -2,6 +2,7 @@ package io.github.zmnatz.portalviewer;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Color;
 import android.net.Uri;
 import android.util.DisplayMetrics;
 import android.view.View;
@@ -17,8 +18,8 @@ import android.widget.FrameLayout;
 /**
  * Portal's viewer in a WebView that outlives the overlays it is shown in.
  *
- * <p>Portal only sends to a screen that is connected. So while nothing shows, the WebView stays loaded
- * without a parent: to the page that is a hidden tab, which keeps its connection.
+ * <p>Portal only sends to a screen that is connected and answers. Without a window, a WebView stops
+ * answering after some minutes. So while nothing shows, it is in an overlay of one dot.
  */
 final class Viewer {
     interface Reader {
@@ -27,11 +28,15 @@ final class Viewer {
 
     /** Polls without a viewer, or without an answer, before it is loaded again. */
     private static final int RETRY_POLLS = 20;
+    private static final int FILL = ViewGroup.LayoutParams.MATCH_PARENT;
 
     private final Context context;
     private final String script;
     private WebView web;
-    private FrameLayout parent;
+    private ViewerFrame parent;
+    private FrameLayout keeper;
+    private int width;
+    private int height;
     private String address;
     private int failures;
 
@@ -56,13 +61,15 @@ final class Viewer {
         release();
         if (address == null) return;
         web = build();
-        if (parent != null) parent.addView(web);
+        place();
         web.loadUrl(address);
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     private WebView build() {
-        WebView view = new WebView(context);
+        WebView view = new Page(context);
+        // See the style in assets/state.js.
+        view.setBackgroundColor(Color.TRANSPARENT);
         WebSettings settings = view.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -93,10 +100,12 @@ final class Viewer {
         });
         // Portal tells pages the size of the screen, also before it was on it.
         DisplayMetrics screen = context.getResources().getDisplayMetrics();
+        width = screen.widthPixels;
+        height = screen.heightPixels;
         view.measure(
-            View.MeasureSpec.makeMeasureSpec(screen.widthPixels, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(screen.heightPixels, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, screen.widthPixels, screen.heightPixels);
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, width, height);
         return view;
     }
 
@@ -119,19 +128,47 @@ final class Viewer {
         });
     }
 
-    View attach(Context overlay) {
-        FrameLayout frame = new FrameLayout(overlay);
-        take();
-        parent = frame;
-        if (web != null) frame.addView(web);
-        return frame;
+    /** Make the place where the viewer is while nothing shows. */
+    FrameLayout keep(Context overlay) {
+        keeper = new FrameLayout(overlay);
+        // Enough to be drawn, and not to be seen.
+        keeper.setAlpha(0.01f);
+        place();
+        return keeper;
+    }
+
+    ViewerFrame attach(Context overlay) {
+        parent = new ViewerFrame(overlay);
+        place();
+        return parent;
     }
 
     /** An overlay went away. Another one may have the viewer by now. */
     void detach(View frame) {
-        if (frame != parent) return;
+        if (frame == parent) {
+            parent = null;
+            // Android's size of the screen can leave out its bars, which the overlay covers.
+            if (frame.getWidth() > 0 && frame.getHeight() > 0) {
+                width = frame.getWidth();
+                height = frame.getHeight();
+            }
+        } else if (frame == keeper) {
+            keeper = null;
+        } else {
+            return;
+        }
+        place();
+    }
+
+    /** Put the viewer where it belongs now. */
+    private void place() {
+        if (web == null) return;
+        FrameLayout place = parent != null ? parent : keeper;
+        if (place != null && web.getParent() == place) return;
         take();
-        parent = null;
+        // It keeps its size in the keeper, which is a dot. In the overlay it is under the close button.
+        if (place == keeper && place != null) place.addView(web, new FrameLayout.LayoutParams(width, height));
+        else if (place != null) place.addView(web, 0, new FrameLayout.LayoutParams(FILL, FILL));
     }
 
     private void take() {
@@ -149,5 +186,23 @@ final class Viewer {
         address = null;
         release();
         parent = null;
+        keeper = null;
+    }
+
+    /**
+     * A WebView that Kiosk Satellite does not take for its dashboard.
+     *
+     * <p>While something covers the dashboard, Kiosk Satellite hides every WebView in its window with a
+     * page of Home Assistant's address. The viewer has one too, and would cover the screen unseen.
+     */
+    private static final class Page extends WebView {
+        Page(Context context) {
+            super(context);
+        }
+
+        @Override
+        public String getUrl() {
+            return null;
+        }
     }
 }

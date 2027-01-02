@@ -3,7 +3,7 @@
   "apiVersion": 1,
   "id": "owui-portal-viewer",
   "name": "Viewer for Open WebUI Portal",
-  "version": "0.1.0",
+  "version": "0.1.6",
   "minAndroidSdk": 24,
   "minAppVersion": "2026.12.45",
   "entryClass": "io.github.zmnatz.portalviewer.PortalViewerPlugin",
@@ -18,6 +18,21 @@
       "title": "Portal address",
       "default": "",
       "description": "Leave empty to use /portal at this kiosk's Home Assistant address."
+    },
+    {
+      "key": "closeAfter",
+      "type": "select",
+      "title": "Close after",
+      "default": "Leave open",
+      "options": ["Leave open", "30 seconds", "1 minute", "2 minutes", "5 minutes", "10 minutes", "30 minutes", "60 minutes"],
+      "description": "Go back to the dashboard when nobody touched the page for this long. Leave open keeps it until it is cleared or closed."
+    },
+    {
+      "key": "closeButton",
+      "type": "boolean",
+      "title": "Show a close button",
+      "default": false,
+      "description": "You can also close Portal with a swipe in from the top, left or right edge."
     },
     {
       "key": "popups",
@@ -35,7 +50,7 @@
     }
   ],
   "commands": [
-    { "id": "show", "title": "Show Portal" },
+    { "id": "show", "title": "Show the closed page again" },
     { "id": "hide", "title": "Hide Portal" }
   ]
 }

@@ -2,7 +2,7 @@ package io.github.zmnatz.portalviewer;
 
 /** Decides when the viewer is on screen. It knows nothing about Android, so that it can be tested. */
 final class Visibility {
-    /** Polls, of a second each. Portal looks empty for a moment while it connects. */
+    /** Polls, of a second each. Portal looks empty for a moment after it reconnects. */
     static final int EMPTY_POLLS = 2;
     /** How long a page stays up while the connection is away. */
     static final int AWAY_POLLS = 15;
@@ -50,7 +50,6 @@ final class Visibility {
     private State dismissed;
     private boolean dismissedCode;
     private boolean dismissedPopups;
-    private boolean forced;
     private boolean visible;
     private boolean wake;
     private int polls;
@@ -84,15 +83,16 @@ final class Visibility {
             if (wanted && !visible) wake = true;
         } else if (state.is("empty")) {
             dismissedCode = false;
-            wanted = visible && polls < EMPTY_POLLS;
-            if (polls >= EMPTY_POLLS) {
+            boolean cleared = shown == null || state.connection.equals(shown.connection);
+            wanted = visible && !cleared && polls < EMPTY_POLLS;
+            if (cleared || polls >= EMPTY_POLLS) {
                 shown = null;
                 dismissed = null;
             }
         } else {
             wanted = visible && polls < AWAY_POLLS;
         }
-        visible = wanted || popup || forced;
+        visible = wanted || popup;
     }
 
     private boolean wantsPage(State page) {
@@ -114,7 +114,6 @@ final class Visibility {
 
     /** Someone closed the viewer. What it shows now stays away until something else is sent. */
     void dismiss() {
-        forced = false;
         visible = false;
         wake = false;
         dismissed = last.is("page") ? last : null;
@@ -122,11 +121,9 @@ final class Visibility {
         dismissedPopups = last.popups > 0;
     }
 
-    /** Someone asked for the viewer, which then stays until they close it. */
-    void force() {
-        forced = true;
-        visible = true;
-        wake = true;
+    /** Someone asked for what they closed. It comes up with the next update. */
+    void restore() {
+        shown = null;
         dismissed = null;
         dismissedCode = false;
         dismissedPopups = false;

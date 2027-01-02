@@ -71,3 +71,6 @@ async def test_the_kiosk_plugin_sees_what_portal_shows(portal, home):  # noqa: F
 
     await show(None)
     await read(page, "empty")
+    # Instead of a clock, the kiosk's dashboard shows through.
+    await expect(page.locator("main time")).to_be_hidden()
+    await expect(page.locator("body")).to_have_css("background-color", "rgba(0, 0, 0, 0)")

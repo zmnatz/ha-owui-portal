@@ -41,9 +41,15 @@ public final class VisibilityTest {
         screen.update(page("a", "2", "y"), true);
         expect(screen, true, true, "another page");
         screen.update(kind("empty"), true);
-        expect(screen, true, false, "empty for a moment");
-        screen.update(kind("empty"), true);
         expect(screen, false, false, "cleared");
+        screen.update(page("a", "3", "y"), true);
+        expect(screen, true, true, "the same page after clearing");
+        screen.update(page("b", "4", "y"), true);
+        screen.update(page("c", "5", "y"), true);
+        screen.update(kind("empty"), true);
+        expect(screen, true, false, "empty for a moment after reconnecting");
+        screen.update(kind("empty"), true);
+        expect(screen, false, false, "still empty");
     }
 
     private static void closedPagesStayAway() {
@@ -101,12 +107,14 @@ public final class VisibilityTest {
 
     private static void onRequest() {
         Visibility screen = new Visibility();
-        screen.force();
-        for (int i = 0; i < 5; i++) screen.update(kind("empty"), true);
-        expect(screen, true, true, "asked for");
-        screen.dismiss();
+        screen.restore();
         screen.update(kind("empty"), true);
-        expect(screen, false, false, "closed after asking");
+        expect(screen, false, false, "asked for nothing");
+        screen.update(page("a", "1", "x"), true);
+        screen.dismiss();
+        screen.restore();
+        screen.update(page("a", "1", "x"), true);
+        expect(screen, true, true, "asked for the closed page");
     }
 
     private static void answers() {
