@@ -225,10 +225,15 @@ def _with_link(origin: URL, made: bytes) -> bytes:
 
 
 class AdminShortUrlView(HomeAssistantView):
-    """An address for Admin that is easy to type."""
+    """An address for Admin that is easy to type, and the one that Portal links to.
+
+    A screen points its link to Admin to the first one. On a screen whose page
+    is from before that, the link leads to /admin at Home Assistant's address.
+    """
 
     name = f"{DOMAIN}:admin_short"
     url = ADMIN_SHORT_URL
+    extra_urls = [PAGE]
     requires_auth = False
 
     async def get(self, request: web.Request) -> web.Response:
