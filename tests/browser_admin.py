@@ -372,6 +372,12 @@ async def test_a_screen_links_to_admin_for_who_is_signed_in(home, portal, login)
     await approves_from_the_screen(home, portal, await home.signed_in(login.token))
 
 
+async def test_a_screen_links_to_admin_when_its_link_stays_as_it_is(home, portal, login):
+    """The screen's script did not move the link, such as on a page from before an update."""
+    with patch("custom_components.openwebui_portal.screen._MOVE_ADMIN_LINK", ""):
+        await approves_from_the_screen(home, portal, await home.signed_in(login.token))
+
+
 async def opens_the_viewer(tab, link):
     """Click a link to Portal, middle-click it, and check the address that the browser has for it."""
     await expect(link).to_be_visible()

@@ -67,6 +67,14 @@ def no_ban(hass):
     wrong.assert_not_called()
 
 
+@pytest.mark.parametrize("address", ["/portal/admin", "/admin"])
+async def test_the_addresses_of_admin(browser, address):
+    """/admin is where Portal's own links go, such as the one on a screen."""
+    admin = await browser()
+    response = await admin.client.get(address, allow_redirects=False)
+    assert response.status == 302 and response.headers["Location"] == f"{BASE}/admin"
+
+
 async def test_page(browser, hass_access_token):
     admin = await browser(hass_access_token)
     response = await admin.client.get("/portal/admin", headers=admin.cookie, allow_redirects=False)

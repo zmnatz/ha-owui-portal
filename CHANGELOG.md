@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Integration: fix: Home Assistant's address followed by `/admin` now opens Portal's Admin page. A waiting screen's link to Admin that leads there works too.
+
 ## 0.4.1
 
 - Portal 0.8.1. A screen that waits for approval now links to the list of devices in Portal's Admin page, where an administrator can approve it. Update the integration and the app, in either order. With an older integration and the new app, that link doesn't lead to Portal.
