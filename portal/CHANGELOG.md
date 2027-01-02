@@ -1,9 +1,11 @@
 # Changelog
 
-## 0.4.1.45
+## 0.4.1.46
 
-Test build of develop at c72f063. Not released yet:
+Test build of develop at 78d7122. Not released yet:
 
+- Changelog: list the /admin fix as unreleased
+- Integration: redirect /admin to Portal's Admin page (#106)
 - Address review findings and prepare the 0.4.1 patch release
 - Move to Portal 0.8.1
 - CI: leave the browser tests at two at a time
